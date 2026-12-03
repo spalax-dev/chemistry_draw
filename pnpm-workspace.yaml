@@ -6,6 +6,7 @@ patchedDependencies:
 # Security pins for transitive dependencies (docs/TOOLCHAIN.md §3).
 # pnpm 12 reads these settings from this file; package.json#pnpm is ignored.
 overrides:
+  cross-spawn: ^7.1.0
   fast-uri: ^3.1.9
   postcss: ^8.5.23
   nanoid: ^3.3.18
