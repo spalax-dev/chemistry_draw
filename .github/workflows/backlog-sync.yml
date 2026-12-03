@@ -23,7 +23,7 @@ jobs:
 
       - name: main and develop copies match
         run: |
-          if ! git diff --quiet origin/main:BACKLOG.md origin/develop:BACKLOG.md; then
+          if ! cmp -s <(git show origin/main:BACKLOG.md) <(git show origin/develop:BACKLOG.md); then
             echo "::error::BACKLOG.md differs between main and develop."
             echo "Edit it on main and port it with: git checkout main -- BACKLOG.md"
             exit 1
@@ -31,7 +31,7 @@ jobs:
 
       - name: The checked-out copy matches main
         run: |
-          if ! git diff --quiet BACKLOG.md origin/main:BACKLOG.md; then
+          if ! cmp -s <(git show origin/main:BACKLOG.md) BACKLOG.md; then
             echo "::error::This branch has a BACKLOG.md that differs from main."
             echo "Only main may edit the backlog; port the file instead of editing it here."
             exit 1
