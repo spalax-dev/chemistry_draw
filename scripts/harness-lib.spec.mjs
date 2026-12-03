@@ -12,6 +12,7 @@ import {
   claimErrors,
   classifyChangedFiles,
   currentBatch,
+  currentLineStories,
   describeMode,
   findStory,
   modeForStep,
@@ -20,6 +21,7 @@ import {
   planBatches,
   storyActivities,
   storyIsComplete,
+  storyLineMismatch,
   touchesOverlap,
   validateActivities,
 } from "./harness-lib.mjs";
@@ -28,6 +30,7 @@ const BACKLOG = `# Backlog
 
 ## US-001 — Log in
 - status: active
+- line: develop
 - value: access the product without asking support
 - acceptance:
   - email and password authenticate a user
@@ -37,6 +40,7 @@ const BACKLOG = `# Backlog
 
 ## US-002 — Export reports
 - status: pending
+- line: develop
 - value: deliver reports without opening the system
 - acceptance:
   - export the current report
@@ -99,12 +103,40 @@ test("parseBacklog reads id, title, status, value and bullets", () => {
   assert.equal(activeStory(stories).id, "US-001");
 });
 
+test("parseBacklog reads the line and rejects a missing or invalid one", () => {
+  const { stories } = parseBacklog(BACKLOG);
+  assert.equal(findStory(stories, "US-001").line, "develop");
+
+  const missing = parseBacklog(`## US-020 — No line\n- status: pending\n`);
+  assert.ok(missing.errors.some((error) => /missing "- line:/.test(error)));
+
+  const invalid = parseBacklog(`## US-021 — Bad line\n- status: pending\n- line: trunk\n`);
+  assert.ok(invalid.errors.some((error) => /invalid line/.test(error)));
+});
+
+test("currentLineStories and storyLineMismatch keep the lines apart", () => {
+  const { stories } = parseBacklog(BACKLOG);
+  const mainOnly = parseBacklog(`## US-100 — Main only\n- status: pending\n- line: main\n`).stories;
+  const merged = [...mainOnly, ...stories];
+
+  assert.deepEqual(
+    currentLineStories(merged, "develop").map((story) => story.id),
+    ["US-001", "US-002"],
+  );
+  assert.deepEqual(
+    currentLineStories(merged, "main").map((story) => story.id),
+    ["US-100"],
+  );
+  assert.equal(storyLineMismatch(findStory(merged, "US-100"), "develop"), true);
+  assert.equal(storyLineMismatch(findStory(merged, "US-001"), "develop"), false);
+});
+
 test("parseBacklog reports missing and invalid statuses", () => {
-  const { errors } = parseBacklog(`## US-010 — No status\n- value: x\n`);
+  const { errors } = parseBacklog(`## US-010 — No status\n- line: develop\n- value: x\n`);
   assert.equal(errors.length, 1);
   assert.match(errors[0], /missing "- status:"/);
 
-  const invalid = parseBacklog(`## US-011 — Wrong\n- status: doing\n`);
+  const invalid = parseBacklog(`## US-011 — Wrong\n- status: doing\n- line: develop\n`);
   assert.equal(invalid.errors.length, 1);
   assert.match(invalid.errors[0], /invalid status/);
 });

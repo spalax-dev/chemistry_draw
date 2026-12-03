@@ -57,6 +57,7 @@ import { fileURLToPath } from "node:url";
 import {
   activeStory,
   claimErrors,
+  currentLineStories,
   describeMode,
   findStory,
   modeForStep,
@@ -66,6 +67,7 @@ import {
   planBatches,
   storyActivities,
   storyIsComplete,
+  storyLineMismatch,
   validateActivities,
   STATE_PATHS,
 } from "./harness-lib.mjs";
@@ -171,7 +173,7 @@ const CONFIG = {
     // { dir, extensions, limit, exclude }
     maxLines: [
       // Baseline (2026-12-03): `src/App.tsx` predates this harness on the 0.x
-      // line at 1308 code lines. US-07 splits it and returns this to 1200.
+      // line at 1308 code lines. US-102 splits it and returns this to 1200.
       { dir: "src", extensions: [".ts", ".tsx"], limit: 1350, exclude: [/\.test\./] },
       { dir: "src-tauri/src", extensions: [".rs"], limit: 400 },
       { dir: "src-tauri/sidecar/src/service", extensions: [".rs"], limit: 1300 },
@@ -606,6 +608,11 @@ const stageState = (() => {
   }
 })();
 const stage = stageState.stage;
+const projectLine = stageState.line ?? null;
+if (projectLine && !["main", "develop"].includes(projectLine)) {
+  fail(`invalid line "${projectLine}" in .harness/state.json (expected main or develop)`);
+  process.exit(1);
+}
 if (stageState.missing) {
   warn("No .harness/state.json; assuming PLANNING. Run scripts/build_harness.mjs.");
 }
@@ -1023,12 +1030,21 @@ function resolveStory(ref) {
   for (const error of backlog.errors) {
     fail(`backlog: ${error}`);
   }
-  const story = ref ? findStory(backlog.stories, ref) : activeStory(backlog.stories);
+  const story = ref
+    ? findStory(backlog.stories, ref)
+    : activeStory(currentLineStories(backlog.stories, projectLine));
   if (!story) {
     fail(
       ref
         ? `story ${ref} not found in ${CONFIG.planning.stories}`
-        : "no active story; set one story to `- status: active`",
+        : "no active story on this line; set one story to `- status: active`",
+    );
+    process.exit(1);
+  }
+  if (storyLineMismatch(story, projectLine)) {
+    fail(
+      `story ${story.id} belongs to the ${story.line} line; this checkout is ` +
+        `${projectLine ?? "unassigned"}. Run it on that line.`,
     );
     process.exit(1);
   }
@@ -1125,7 +1141,8 @@ function releaseClaim(activityId) {
 async function commandStage() {
   console.log(`stage: ${stage}`);
   try {
-    const { stories } = loadBacklog();
+    const { stories: allStories } = loadBacklog();
+    const stories = currentLineStories(allStories, projectLine);
     const counts = {};
     for (const story of stories) {
       counts[story.status] = (counts[story.status] ?? 0) + 1;
@@ -1137,6 +1154,9 @@ async function commandStage() {
           .join(", ") || "none"
       })`,
     );
+    console.log(
+      `line: ${projectLine ?? "unassigned"} (${stories.length} of ${allStories.length} stories)`,
+    );
     const active = activeStory(stories);
     console.log(`active story: ${active ? `${active.id} — ${active.title}` : "none"}`);
   } catch (error) {
@@ -1146,7 +1166,7 @@ async function commandStage() {
   if (stage === "development") {
     try {
       const activities = loadActivities();
-      const active = activeStory(loadBacklog().stories);
+      const active = activeStory(currentLineStories(loadBacklog().stories, projectLine));
       if (active) {
         const { batches, blocked } = planBatches(activities, active.id);
         console.log(
@@ -1392,6 +1412,7 @@ async function commandStartDev() {
     startedAt: now,
     approvedBy: BY ?? "user",
     previousStage: "planning",
+    ...(projectLine ? { line: projectLine } : {}),
   });
   appendHistory(
     `## PLANNING -> DEVELOPMENT\n\n- at: ${now}\n- approved by: ${BY ?? "user"}\n- planning is closed: it cannot be re-entered.\n`,
