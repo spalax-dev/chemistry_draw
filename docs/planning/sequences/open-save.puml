@@ -1,0 +1,35 @@
+@startuml
+title Open and save a document (.ket)
+
+actor User
+participant "App.tsx" as App
+participant "Tauri host" as Host
+participant "Filesystem" as FS
+
+== Open ==
+User -> App : File → Open
+App -> Host : openDialog({ ket })
+Host -> FS : native picker
+FS --> Host : chosen path
+Host --> App : path
+App -> FS : readTextFile(path)
+FS --> App : .ket content
+App -> App : parse, create tab, set path
+
+== Save ==
+User -> App : File → Save
+alt tab has a path
+  App -> FS : writeTextFile(path, ket)
+else untitled tab
+  App -> Host : saveDialog(default name + .ket)
+  Host -> FS : native picker
+  FS --> Host : path
+  Host --> App : path
+  App -> FS : writeTextFile(path, ket)
+end
+App -> App : clear dirty flag, update recents
+note over App
+  Export never writes .ket and never
+  changes the path or the dirty flag.
+end note
+@enduml

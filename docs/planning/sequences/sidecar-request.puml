@@ -1,0 +1,28 @@
+@startuml
+title Ketcher → sidecar chemistry request
+
+participant "Ketcher\n(RemoteStructServiceProvider)" as K
+participant "indigo-server\ntransport/" as T
+participant "service/" as S
+participant "ffi/\n(Indigo)" as F
+
+K -> T : POST /v2/indigo/convert\n{ struct, outputFormat }
+T -> T : validate body
+T -> S : convert(struct, format)
+S -> S : init session
+S -> F : load structure
+alt load fails
+  F --> S : error
+  S --> T : 400 with code + message
+  T --> K : error JSON
+else load succeeds
+  S -> F : layout / convert
+  F --> S : result
+  S --> T : result
+  T --> K : 200 JSON
+end
+note over T,F
+  Layers point one way: transport → service → ffi.
+  No request reaches the network.
+end note
+@enduml

@@ -1,0 +1,16 @@
+@startuml
+title Chemistry Draw — system context (0.x)
+
+actor "Chemist / student" as User
+system "Chemistry Draw\n(desktop app)" as App
+system "Local filesystem\n(.ket documents)" as Files
+system "Native chemistry libraries\n(Indigo, Imago)" as Native
+
+User --> App : draws, opens, exports
+App --> Files : reads and writes .ket
+App --> Native : local FFI (no network)
+note right of App
+  Offline-first: no account, no cloud,
+  no telemetry. The only process is local.
+end note
+@enduml

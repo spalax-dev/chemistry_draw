@@ -1,14 +1,8 @@
 # Architecture
 
-> What "good work" means in this project.
-
-## Delivery order
-
-Changes land as **docs → test → implement → review**: documentation defines the
-contract, a failing test proves the gap, the minimal implementation closes it,
-and the reviewer verifies the result. `node scripts/harness.mjs` enforces the
-task phases declared in `activities.json` (docs-only activities run
-docs → review).
+> Container and component view of the 0.x line: what runs where, how the layers
+> depend on one another, and the flows the harness protects. Reconstructed from
+> the code on 2026-12-02 (see `adr/0001-adopt-two-stage-harness.md`).
 
 ---
 

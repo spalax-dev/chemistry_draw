@@ -48,3 +48,10 @@ models/
 activities.json
 progress/current.md
 
+
+# Harness output and generated files
+docs/generated/
+
+# Harness session state (only the stage is tracked)
+/.harness/*
+!/.harness/state.json

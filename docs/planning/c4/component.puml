@@ -1,0 +1,33 @@
+@startuml
+title Chemistry Draw — components (0.x)
+
+package "Frontend (src/)" {
+  component "App.tsx" as App
+  component "tabs.ts" as Tabs
+  component "document.ts" as Doc
+  component "ketcherOptions.ts" as KOpt
+  component "ui/backstage" as Backstage
+}
+
+package "Tauri host (src-tauri/src)" {
+  component "lib.rs\nlifecycle" as Host
+}
+
+package "indigo-server" {
+  component "transport/" as Transport
+  component "service/" as Service
+  component "ffi/" as Ffi
+  component "job/" as Job
+}
+
+App --> Tabs
+App --> Doc
+App --> KOpt
+App --> Backstage
+App --> Host : dialogs, fs
+App --> Transport : HTTP /v2
+Host --> Transport : spawn / supervise
+Transport --> Service
+Service --> Ffi : Indigo
+Service --> Job : Imago jobs
+@enduml
