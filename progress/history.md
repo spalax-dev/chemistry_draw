@@ -593,3 +593,11 @@ re-review.
 - backlog: created from `docs/ROADMAP-0x.md` as US-01..US-05.
 - branch: `chore/harness-two-stage-main` (based on `main`).
 - approval: pending (planning review, then `--start-dev`).
+- approval: Jorge, 2026-12-03 — foundation approved; transition to development
+  authorised.
+
+## PLANNING -> DEVELOPMENT
+
+- at: 2026-12-03T14:57:33.858Z
+- approved by: Jorge
+- planning is closed: it cannot be re-entered.

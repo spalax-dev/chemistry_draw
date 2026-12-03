@@ -1,7 +1,6 @@
 {
-  "stage": "planning",
-  "startedAt": "2026-12-02T20:20:00.000Z",
-  "approvedBy": null,
-  "previousStage": null,
-  "note": "Migrated from the v1 harness on the 0.x line (ADR 0001); foundation reconstructed from the code."
+  "stage": "development",
+  "startedAt": "2026-12-03T14:57:33.858Z",
+  "approvedBy": "Jorge",
+  "previousStage": "planning"
 }
