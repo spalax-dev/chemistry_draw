@@ -181,6 +181,27 @@
 
 ---
 
+## US-07 — Split `App.tsx` back under the structure limit
+
+- status: pending
+- branch: own new branch off `main`; confirm the merge target at close.
+- value: `src/App.tsx` is 1308 code lines against the 1200-line structure limit.
+  The harness baselines it at 1350 on 2026-12-03 so the gate stays honest; this
+  story pays the baseline down and removes the slack.
+- acceptance:
+  - extract the editor lifecycle, the file-menu wiring and the backstage wiring
+    into modules with their own tests, leaving `App.tsx` under 1200 code lines
+  - behaviour is unchanged: tabs, autosave, close guard, file menu and backstage
+    contracts keep their existing suites green
+  - the `maxLines` rule for `src` returns to 1200 and the comment is removed
+  - `node scripts/harness.mjs --fast` and `--story` are green
+- open questions:
+  - which seams come out first: backstage handlers, file-menu commands, or the
+    Ketcher lifecycle hooks?
+  - do the new modules keep colocated tests, or one suite per extracted seam?
+
+---
+
 ## How to add a story
 
 1. Append a `## US-00N — Title` section (numeric id; the backlog parser only

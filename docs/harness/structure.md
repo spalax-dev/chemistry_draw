@@ -109,3 +109,10 @@ If a file does not fit, the structure is wrong, not the folder.
 - [ ] The engine change has a unit test.
 - [ ] The docs that describe the tree are still true.
 - [ ] `node --test scripts/harness-lib.spec.mjs` is green.
+
+## Size baseline on the 0.x line
+
+`src/App.tsx` predates this harness at 1308 code lines. The `maxLines` rule for
+`src` is baselined at 1350 and returns to 1200 when **US-07** splits the file.
+The story is the owner of the baseline; without it the extra 150 lines would be
+an undocumented weakening.
