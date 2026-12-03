@@ -531,13 +531,6 @@
 
 ---
 
-## How to add a story
-
-1. Append a `## US-00N — Title` section.
-2. Fill `status`, `value`, `acceptance` and `open questions`.
-3. Do not write activities or tasks here; that is the orchestrator's job.
-4. Name the target line in `value` when it is not `develop`.
-
 ## US-101 — Burn down the documentation baseline
 
 - status: pending
