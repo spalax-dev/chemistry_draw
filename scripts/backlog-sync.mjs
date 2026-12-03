@@ -136,6 +136,10 @@ function syncStory(story) {
       ],
       body,
     );
+    if (story.status === "done" || story.status === "dropped") {
+      const number = url.split("/").pop();
+      gh(["issue", "close", String(number), "--repo", REPO]);
+    }
     console.log(`created ${title} ${url}`);
     return;
   }
