@@ -11,9 +11,16 @@
 >
 > **No story is active right now (2026-11-21).** These stories come from the open
 > work in `docs/ROADMAP.md` Phase D and E, not from the old activity list. Every
-> story targets the `develop` 1.x line unless it says otherwise. The 0.x line's
-> own maintenance (E1 on `main`) is not a 1.x story; US-07 is the 1.x adoption of
-> that upgrade.
+> story is 1.x work by default, but the `branch` line inside each story decides
+> the line it is based on and merged back to; do not assume `develop`. The 0.x
+> line's own maintenance (E1 on `main`) is not a 1.x story; US-07 is the 1.x
+> adoption of that upgrade.
+>
+> **US-12 to US-15 are recorded ahead of planning (2026-12-02).** They are user
+> requests, written coarse on purpose: implementation is deliberately unresolved
+> and each carries the open questions to settle before it is decomposed. Intended
+> order after US-12/US-13: US-14 (adaptive layout) before US-15 (Android), because
+> a usable phone layout is the precondition for the Android build.
 
 ---
 
@@ -209,6 +216,317 @@
   - is a catalog listing actually wanted before 1.0, or is the AppImage only for
     reviewers until then?
   - is this worth doing on 0.x at all, or should it be solved once for 1.0?
+
+---
+
+## US-12 — Search molecules locally, then fall back to online databases, and place one on the canvas
+
+- status: pending
+- target: `develop` (1.x). New capability, not a 0.x fix.
+- branch: own new branch. The base line is also the merge target, so ask which
+  one (`main` or `develop`) before branching and confirm it at close. Never
+  assume `develop`, and never merge into a line the branch was not based on.
+- decisions so far:
+  - **local first**: the structure library already loaded in the app (Ketcher's
+    `FunctionalGroupsProvider` + `SaltsAndSolventsProvider`, serialized to
+    `LibraryTemplate[]` in `App`) is searched first and needs no network
+  - when the local search has no usable hit, the same query goes to an online
+    source: **PubChem** for the first cut; more sources are added later behind
+    the same search contract
+  - search is **on by default and disclosed** (first use shows a notice); the
+    planning and architecture docs and a new ADR must record that the "only the
+    model download touches the network" promise no longer holds. Local hits
+    still work with no network at all.
+  - **IUPAC names are a required input**, not a nice-to-have; resolving them is
+    part of this story
+  - placement reuses the mechanism that already exists: Ketcher's template tool
+    (`{ tool: "template", opts: { struct } }`), the same path the Structure
+    Library uses today and that `src/ketcherOptions.ts` already reaches for
+    opening and cancelling
+- value: A user can find a known molecule without leaving the app or redrawing it
+  by hand. Common structures found locally appear instantly and offline; the rest
+  come from an open database with the same search box. The chosen result follows
+  the pointer and lands on the canvas as an editable structure, exactly like a
+  Structure Library entry does today.
+- acceptance:
+  - one search box searches the local library first and shows those hits
+    immediately, before any network call
+  - when the local search has no usable match, the same query is sent to PubChem;
+    the transition is visible, not a silent pause
+  - the box accepts free text ("aspirin", common words), exact names, standard
+    identifiers (SMILES, InChI/InChIKey, CAS where the source supports it,
+    formula) and **IUPAC names**, which must resolve to a structure
+  - results show enough to choose between them: structure preview, name and
+    source; duplicates are merged and attribution stays visible
+  - choosing a result arms it exactly like a Structure Library template: it
+    follows the pointer, a canvas click places it at that point as a normal
+    editable structure, and Escape (or opening the backstage) drops it without
+    changing the document
+  - a placed structure behaves like drawn content: select, move, edit, undo/redo,
+    save as `.ket` and export all work unchanged
+  - a slow, failing or rate-limited source never blocks the editor; timeouts and
+    errors are visible and retryable, and the local results stay usable
+  - with no network the local search still works and the remote fallback reports
+    that it is unavailable instead of hanging
+  - what is sent and to which source is disclosed, and only the query leaves the
+    machine, never the document; PubChem's terms, rate limits and user agent are
+    respected
+  - the full harness is green
+- open questions:
+  - IUPAC resolution path: Indigo's own name-to-structure if the bundled build
+    has it, or a dedicated local resolver (OPSIN-style)? Either way it must work
+    offline, so a PubChem-only fallback does not satisfy the requirement
+  - what does the local index match: display names only, or also aliases,
+    formulas and common abbreviations ("Boc", "THF")?
+  - should queries go through the Rust sidecar (one place for headers, rate
+    limits and timeouts, narrow capabilities) or straight from the frontend?
+  - what is the canonical identity used to merge results across sources
+    (InChIKey?), and which source wins when structures disagree?
+  - is the search UI our own dialog, or an extension of Ketcher's Structure
+    Library dialog (which would mean patching Ketcher again)?
+  - is placement click-to-arm only, or also drag-and-drop from the result list?
+  - should a result also open as a new document, or is placement the only action?
+  - is a local cache of recent or starred results wanted for repeat use offline?
+  - how far does the disclosure go: a first-use notice only, or a persistent
+    indicator while the online fallback is in use?
+
+---
+
+## US-13 — Name each open tab from what is drawn on it, common names first
+
+- status: pending
+- target: `develop` (1.x). New capability, not a 0.x fix.
+- branch: own new branch. The base line is also the merge target, so ask which
+  one (`main` or `develop`) before branching and confirm it at close. Never
+  assume `develop`, and never merge into a line the branch was not based on.
+- context: a tab is only named by its file path, then its `name`, then
+  `Untitled` (`tabTitle` in `src/tabs.ts`). With several canvases open, an
+  unsaved drawing cannot be told apart from another one. The user wants the tab
+  to say what is on it — `caffeine`, `acetic acid`, `ethyl acetate` — and only
+  fall back to a systematic name when nothing readable exists. Research behind
+  this story:
+  - "avoid IUPAC" is really "prefer the retained and functional-class names
+    chemists actually say". IUPAC's own repertoire already includes retained
+    names (acetic acid, benzene, phenol), functional-class/radicofunctional
+    names (`diethyl ether`, `methyl acetate`) and additive/subtractive/
+    replacement styles, not only the long substitutive PIN.
+  - common names cannot be generated, only looked up: they come from curated
+    sources (PubChem `Title` and synonyms, ChEBI, ChEMBL, Wikidata labels, WHO
+    INN generic drug names). A shipped index of common names is therefore the
+    only way to name offline.
+  - structure-to-name generation exists but produces systematic IUPAC: Orthonym
+    (rule-based, MIT, verified by an OPSIN round-trip) and NISPO (RDKit). Both
+    need Python, and Orthonym needs Java, so neither slots into Tauri easily —
+    and both only serve the last layer.
+  - OPSIN itself is name to structure, not the reverse; it is useful as a
+    verification step, not as a name source.
+- decisions so far:
+  - manual rename always wins; a manual name is never overwritten, and auto-naming
+    does not touch a tab whose title comes from a saved file path
+  - naming is layered, most readable first, and each name carries the layer it
+    came from so a common name is never mistaken for a systematic one
+  - IUPAC is a deliberate last resort for structures with no readable layer, not
+    the default
+  - automatic naming is a UI label only and never writes into the `.ket`
+    document, so it cannot make a tab dirty or change what is saved
+  - reuses US-12's source access and disclosure decision if that story lands
+    first; it must not invent a second network policy
+- warning: **implementation is undecided; do not assume a name generator is a
+  small job.** IUPAC output looks like a fixed shape (`[prefixes][parent][suffix]`)
+  but producing it requires choosing the parent structure, the principal
+  functional group, the numbering and the stereodescriptors — a constraint
+  problem, not a template. The full grammar (fused rings, von Baeyer,
+  Hantzsch-Widman, retained names, CIP) is large. A first cut must implement a
+  deliberately narrow grammar. Candidate rule systems, simplest first:
+  1. molecular formula in Hill order plus functional-group descriptors detected
+     by SMARTS ("C7H6O2, aromatic, carboxylic acid") — always available, never
+     wrong, least readable
+  2. functional-class / radicofunctional names ("ethyl acetate", "diethyl ether",
+     "methyl ethyl ketone"): a fixed `[group][group][class]` shape with a very
+     small rule set, limited to a few classes
+  3. substitutive names on a retained parent ("2-chlorophenol",
+     "p-nitrotoluene"): a fixed `parent + prefix + locant` shape, needing parent
+     detection and ring numbering
+  4. condensed formula ("CH3CH2OH") — trivial to emit, ambiguous once branched
+  5. full substitutive IUPAC — the largest rule set; realistic only through a
+     generator such as Orthonym/NISPO or a database field
+  None of these invents registered common names; those stay lookup-only.
+- value: With several canvases open, every tab says what it holds — a common
+  name a chemist recognises, not `Untitled` and not a 60-character systematic
+  name. The user keeps their bearings while drawing and does not have to name
+  tabs by hand.
+- acceptance:
+  - a tab with an empty canvas reads `Untitled`; a tab with content shows a name
+    derived from that content once the drawing settles, without flickering while
+    the user is mid-stroke
+  - names are chosen by a fixed layer order: manual name, saved file name, exact
+    local library match, shipped common-name index, open-database generic or
+    common name, local functional-class/descriptive name, then systematic IUPAC
+  - a drug gets its generic (INN) name where one exists; catalog codes, CAS
+    numbers, URLs and trade names are not chosen while a generic or common name
+    is available
+  - the chosen layer is visible (at least on hover), so the user can tell a
+    common name from a functional-class description and from a systematic name
+  - a canvas with several disconnected structures is labelled as such ("3
+    structures", or the dominant one plus a count) and is never given a single
+    misleading molecule name
+  - offline, the local layers still name; a failed lookup leaves the previous
+    title in place instead of blanking or renaming to something wrong
+  - renaming manually stops automatic naming for that tab; saving or opening a
+    file keeps the path base name as the title
+  - naming never blocks drawing or saving: it is debounced, cached by structure
+    identity, and its network calls are bounded and cancellable
+  - only structure identity (for example an InChIKey) leaves the machine, never
+    the document; the same disclosure rules as US-12 apply
+  - the full harness is green
+- open questions:
+  - how is "most readable" decided between candidates (length, single word,
+    absence of locants/parentheses, INN stem, retained-name status), and where
+    does that heuristic live so it is testable?
+  - which narrow grammar does the first local generator implement (functional
+    class, retained-parent substitution, or descriptor plus formula), and which
+    compound classes must it cover to be useful?
+  - is an honest descriptor label ("aromatic carboxylic acid, C7H6O2")
+    acceptable where a real name does not exist yet, or is it better to show
+    nothing and keep the previous title?
+  - what structure identity names the tab: the canonical InChIKey of the whole
+    canvas, or per-fragment with the largest component as the title?
+  - does the shipped common-name index exist at all in the first cut, and if so
+    how large is it, where does it come from and what licence allows bundling it?
+  - is IUPAC generated locally (Orthonym/NISPO, with their Python/Java
+    dependencies) or taken from PubChem's `IUPACName` field for the first cut?
+  - do background tabs get named too, or only the active one, given the cost?
+  - can the user cycle between candidate names, or is only the automatic choice
+    offered plus a manual rename?
+  - why does this need the network at all if a decent offline index ships? The
+    answer decides whether this story depends on US-12 or can stand alone.
+  - what happens to a tab whose content changes a lot over time: does the name
+    follow the dominant structure or freeze at first recognition?
+
+---
+
+## US-14 — Make the interface adapt to any screen size
+
+- status: pending
+- target: `develop` (1.x). New capability, not a 0.x fix.
+- branch: own new branch. The base line is also the merge target, so ask which
+  one (`main` or `develop`) before branching and confirm it at close. Never
+  assume `develop`, and never merge into a line the branch was not based on.
+- context: the app has never had to adapt — `tauri.conf.json` opens a fixed
+  1280x800 window with `minWidth: 900`, the backstage and template grid are laid
+  out at a 720 px max width, and the dialogs, tabs and toolbar are desktop-sized.
+  On a phone, or a small laptop window, controls clip or force horizontal scroll.
+  This is the layout and interaction part of the mobile work; Ketcher's own
+  toolbar and canvas responsive behaviour is part of the question, not assumed.
+- decisions so far:
+  - breakpoints are defined explicitly, not by "looks fine on my machine"
+  - touch targets and keyboard behaviour are part of the acceptance, not a later
+    polish story
+  - desktop behaviour and drawing performance do not regress
+- value: The same app is usable on a phone, a tablet, a small laptop window and a
+  wide monitor, without horizontal scrolling, clipped controls or a toolbar that
+  eats the canvas.
+- acceptance:
+  - the layout adapts at defined breakpoints covering wide desktop, narrow
+    desktop/tablet and phone portrait, and content reflows instead of scrolling
+    horizontally
+  - the 900 px minimum window no longer blocks a narrow window on desktop
+  - backstage, tabs, dialogs, the template grid, the recent table, the Models
+    dialog and notifications are all usable at phone width
+  - interactive targets are at least 44 px on touch, and the drawing canvas keeps
+    a usable area next to the toolbar
+  - Ketcher's toolbar and canvas behave correctly when narrow: tools remain
+    reachable and the canvas is not covered by chrome
+  - the on-screen keyboard does not cover the focused field, and orientation
+    changes preserve the document and the open dialog
+  - safe areas and notches are respected on mobile
+  - desktop drawing and performance are unchanged, and the desktop window still
+    opens at its normal size
+  - the layout is verified at the defined sizes, not only by eye
+  - the full harness is green
+- open questions:
+  - which breakpoints and reference devices define "phone/tablet/desktop"?
+  - what happens to desktop-only affordances that cannot shrink (tab strip,
+    recent table, titlebar): hide them, scroll them or redesign them?
+  - do we build a compact toolbar of our own, or rely on Ketcher's own responsive
+    behaviour (which is not officially mobile-ready)?
+  - is this pure layout, or does it also switch interaction between mouse and
+    touch modes?
+  - how is it verified: Playwright viewport matrix, screenshots checked in, or
+    manual device testing?
+  - does this story land before US-15, or in parallel with it?
+
+---
+
+## US-15 — Run Chemistry Draw on Android
+
+- status: pending
+- target: `develop` (1.x). New platform, not a 0.x fix.
+- branch: own new branch. The base line is also the merge target, so ask which
+  one (`main` or `develop`) before branching and confirm it at close. Never
+  assume `develop`, and never merge into a line the branch was not based on.
+- context: Tauri v2 supports Android, but this app is desktop-shaped in ways a
+  plain rebuild does not fix:
+  - the host spawns `indigo-server` as a separate process with
+    `app.shell().sidecar(...)` and passes it `LD_LIBRARY_PATH`, `ORT_DYLIB_PATH`
+    and `CHEMISTRY_MODELS_DIR` (`src-tauri/src/lib.rs`); the sidecar path is
+    known to fail on Android, so Indigo and OCSR must move in-process or the
+    service must be embedded another way
+  - Indigo natives are built for desktop by Docker (`task libs`); Android needs
+    `.so` files per ABI built with the NDK
+  - ONNX Runtime is a desktop shared library fetched by
+    `scripts/fetch-onnxruntime.sh`; Android needs its own per-ABI build
+  - capabilities grant `shell:allow-execute/spawn/kill` for the sidecar, and
+    `fs:scope` allows `$HOME/**`; Android has no `$HOME` and no shell sidecar
+  - the window is configured at 1280x800 with `minWidth: 900`, and the UI
+    assumes desktop chrome
+  - **Ketcher does not officially support mobile devices.** Its touch-drag,
+    pan and rectangle selection are reported broken upstream, and EPAM's
+    "Mobile Ketcher" is a separate app, not this web build. There is an existing
+    patch workflow in `patches/`, so this is a spike first, not an assumption.
+- decisions so far:
+  - the frontend contract stays the same; the goal is the same app on a phone or
+    tablet, not a second product
+  - this is a 1.x story on `develop`; the 0.x `main` line is not ported
+- value: A student or reviewer can draw and open a structure on an Android phone
+  or tablet, offline, with Indigo-backed operations, instead of needing a
+  desktop.
+- acceptance:
+  - a signed app builds and installs on a real arm64 device and on an x86_64
+    emulator through the Tauri Android toolchain
+  - drawing works with touch: tap places an atom, drag draws a bond, pinch zooms,
+    drag pans, selection and undo/redo work
+  - Indigo operations (convert, layout, clean, check, render) and OCSR run
+    on-device with no spawned sidecar process and no `$HOME` dependency
+  - models download, verify and repair into app storage, and the path survives
+    process death
+  - Open and Save go through the Android document picker and stay `.ket`-only;
+    autosave survives the app being killed in the background
+  - capabilities are reduced to what Android actually needs; no shell
+    execute/spawn/kill permission remains
+  - the build is reproducible in CI or the manual NDK/ABI step is documented
+    with its exact commands
+  - behaviour differences from desktop (camera use, backstage, tabs, recent
+    files, titlebar) are documented instead of silently missing
+  - the app size is recorded and justified; models are bundled or downloaded on
+    purpose, not by accident
+  - the full harness is green
+- order: the usable phone layout in US-14 is effectively a prerequisite for
+  this story's UI acceptance; either land US-14 first or accept a rough first
+  build on purpose.
+- open questions:
+  - in-process Indigo (link the crate and call it from the host) or an embedded
+    HTTP server on localhost? Which keeps the frontend unchanged?
+  - can touch drawing be done by patching Ketcher (as `patches/` already does)
+    or does it need upstream work or a different editor? Spike before committing.
+  - which ABIs ship (arm64 only, or also x86_64 for the emulator), which minimum
+    Android API level, and Play Store or sideloaded APK?
+  - is OCSR from the camera in scope, and does it need camera permission and a
+    privacy decision?
+  - where do the app identifier, app-data path and signing keys live, and is
+    there an update channel?
+  - Indigo plus ONNX Runtime plus models can be large; what is the acceptable
+    download and install size?
 
 ---
 
