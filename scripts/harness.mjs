@@ -550,7 +550,7 @@ function loadBacklog() {
 function loadActivities() {
   const path = join(ROOT, "activities.json");
   if (!existsSync(path)) {
-    warn("activities.json missing; create it from assets/activities.schema.json.");
+    warn("activities.json missing; create it from docs/harness/activities.schema.json.");
     return [];
   }
   return normalizeActivities(JSON.parse(readFileSync(path, "utf-8")));
