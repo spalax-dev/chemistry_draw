@@ -581,3 +581,23 @@ re-review.
   lacks `POST /v2/indigo/convert_explicit_hydrogens`). **DOC-E1-STEREO** was
   dropped at the user's request.
 - merged into `main` at `9daa4e0` (no push or tag); NSIS is CI-deferred.
+
+## Harness migration — two-stage model (0.x line)
+
+- at: 2026-12-02
+- from: v1 (task phases + `implementation-reviewer`, no stage model)
+- engine: `scripts/harness.mjs`, `harness-lib.mjs`, `harness-lib.spec.mjs` and
+  `build_harness.mjs` replaced with the two-stage versions; guard plugin added.
+- foundation: reconstructed from the 0.x code on 2026-12-02.
+- ADR: `docs/planning/adr/0001-adopt-two-stage-harness.md`.
+- backlog: created from `docs/ROADMAP-0x.md` as US-01..US-05.
+- branch: `chore/harness-two-stage-main` (based on `main`).
+- approval: pending (planning review, then `--start-dev`).
+- approval: Jorge, 2026-12-03 — foundation approved; transition to development
+  authorised.
+
+## PLANNING -> DEVELOPMENT
+
+- at: 2026-12-03T14:57:33.858Z
+- approved by: Jorge
+- planning is closed: it cannot be re-entered.

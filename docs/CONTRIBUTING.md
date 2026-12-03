@@ -9,7 +9,7 @@ are all welcome.
 
 - **Report a bug** — open an issue with what you expected, what happened, your
   OS, and the app version. Logs help a lot (see
-  [docs/DEVELOPMENT.md#logs-and-diagnostics](docs/DEVELOPMENT.md#logs-and-diagnostics)).
+  [docs/harness/development.md#logs-and-diagnostics](docs/harness/development.md#logs-and-diagnostics)).
 - **Suggest an improvement** — open an issue describing the problem you want to
   solve or the workflow you want to improve.
 - **Improve docs** — clarify setup steps, fix mistakes, or add examples.
@@ -19,7 +19,7 @@ For larger changes, please open an issue first so we can align on the approach.
 
 ## Development setup
 
-See **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** for prerequisites, platform
+See **[docs/harness/development.md](docs/harness/development.md)** for prerequisites, platform
 notes (Linux and Windows), how to build native libraries, run the app, and read
 diagnostics. Supported versions and the security policy are in
 **[docs/TOOLCHAIN.md](docs/TOOLCHAIN.md)**: Node 24 LTS (`>=24.20.0 <25`,
@@ -74,8 +74,8 @@ This repository follows a **docs → test → implement → review** flow for ch
    the right reason before implementing).
 3. **Implement** — make the smallest change that satisfies the tests and docs.
 4. **Review** — verify the change against
-   [docs/verification.md](docs/verification.md) and
-   [docs/CHECKPOINTS.md](docs/CHECKPOINTS.md).
+   [docs/harness/verification.md](docs/harness/verification.md) and
+   [docs/harness/CHECKPOINTS.md](docs/harness/CHECKPOINTS.md).
 
 The verification gate is:
 
@@ -92,7 +92,7 @@ ShellCheck as configured by the project.
 
 ## Coding and commit conventions
 
-- Follow [docs/conventions.md](docs/conventions.md) for style, layout, and
+- Follow [docs/harness/conventions.md](docs/harness/conventions.md) for style, layout, and
   project rules.
 - Use **[Conventional Commits](https://www.conventionalcommits.org/)** and the
   project's **[commit policy](docs/commit-policy.md)**. `feat`/`fix` are for

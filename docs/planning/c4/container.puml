@@ -1,0 +1,24 @@
+@startuml
+title Chemistry Draw — containers (0.x)
+
+actor "Chemist / student" as User
+
+package "Chemistry Draw desktop app" {
+  component "WebView\nReact + Ketcher" as Web
+  component "Tauri host\n(Rust)" as Host
+  component "indigo-server\n(axum sidecar)" as Sidecar
+  component "imago-worker\n(one-shot, Linux)" as Worker
+}
+
+node "Filesystem" as FS
+node "Native libraries" as Native
+
+User --> Web : mouse / keyboard
+Web --> Host : Tauri commands
+Web --> Sidecar : HTTP 127.0.0.1:<port>/v2/*
+Host --> Sidecar : spawn, supervise, free port
+Host --> FS : dialogs, read/write, recents
+Sidecar --> Native : Indigo FFI
+Sidecar --> Worker : spawn per image (Linux)
+Worker --> Native : Imago + OpenCV
+@enduml

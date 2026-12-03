@@ -52,10 +52,14 @@ function lockVersions(name) {
 }
 
 test("the local workspace packages keep their release version", () => {
+  // The release version is owned by package.json (release-please bumps all
+  // manifests together); do not hardcode it here or a release makes the suite
+  // fail on a line that is otherwise correct.
+  const expected = JSON.parse(read("package.json")).version;
   for (const name of ["chemistry-draw", "indigo-server"]) {
     const versions = lockVersions(name);
     assert.ok(versions.length > 0, `Cargo.lock must resolve ${name}`);
-    assert.deepEqual(versions, ["0.1.8"], `Cargo.lock resolves ${name} at ${versions}`);
+    assert.deepEqual(versions, [expected], `Cargo.lock resolves ${name} at ${versions}`);
   }
 });
 

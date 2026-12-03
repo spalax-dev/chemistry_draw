@@ -101,7 +101,7 @@ Check the dependency gates with `pnpm run audit` (full graph),
 `pnpm run audit:prod` (production graph) and `cargo audit` (install it first with
 `cargo install cargo-audit --locked`); `node scripts/harness.mjs`
 is the verification gate. Platform packages for Linux and Windows, and the
-supported distros, are listed in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+supported distros, are listed in [docs/harness/development.md](docs/harness/development.md).
 
 ## Contributing
 
@@ -109,7 +109,7 @@ Contributions are welcome — bug reports, ideas, docs, and code.
 
 - Read [docs/CONTRIBUTING.md](CONTRIBUTING.md) for how to get involved.
 - Building from source or working on the codebase? See
-  [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+  [docs/harness/development.md](docs/harness/development.md).
 
 ## License
 
