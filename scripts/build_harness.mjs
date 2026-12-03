@@ -143,7 +143,7 @@ ensure(join(ROOT, ".harness", "state.json"), `${JSON.stringify(STATE, null, 2)}\
 ensureDir(join(ROOT, ".harness", "claims"));
 ensure(
   join(ROOT, "activities.json"),
-  `${JSON.stringify({ project, description, activities: [] }, null, 2)}\n`,
+  `${JSON.stringify({ $schema: "./docs/harness/activities.schema.json", project, description, activities: [] }, null, 2)}\n`,
 );
 ensure(join(ROOT, "BACKLOG.md"), BACKLOG_MD);
 ensure(join(ROOT, "progress", "current.md"), CURRENT_MD);

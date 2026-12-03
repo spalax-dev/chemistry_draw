@@ -19,6 +19,7 @@ activities.json                    activities of the active story (local)
 .opencode/plugins/                 harness-guard protocol enforcement
 docs/planning/                     product foundation (tracked)
 docs/harness/                      harness contract and policy (tracked)
+docs/harness/activities.schema.json  JSON Schema for activities.json (tracked)
 scripts/harness.mjs                engine
 scripts/harness-lib.mjs            pure scheduling/backlog logic
 scripts/harness-lib.spec.mjs       engine logic tests
@@ -29,27 +30,28 @@ progress/explore/                  research notes
 docs/generated/                    generated documentation (ignored)
 ```
 
-| Path                           | Holds                                              |
-| ------------------------------ | -------------------------------------------------- |
-| `AGENTS.md`                    | Entry point and hard rules                         |
-| `BACKLOG.md`                   | User stories                                       |
-| `activities.json`              | Activities of the active story (local)             |
-| `.harness/state.json`          | Stage (tracked)                                    |
-| `.harness/schedule.json`       | Computed batches (local)                           |
-| `.harness/claims/`             | Active executor claims (local)                     |
-| `.harness/approvals.json`      | Recorded user approvals (local)                    |
-| `.opencode/agent/`             | Orchestrator and executor roles                    |
-| `.opencode/plugins/`           | `harness-guard.js` protocol enforcement            |
-| `docs/planning/`               | Foundation: overview, architecture, stack, C4, ADR |
-| `docs/harness/`                | How verification and the harness work              |
-| `scripts/harness.mjs`          | Engine                                             |
-| `scripts/harness-lib.mjs`      | Pure scheduling/backlog logic                      |
-| `scripts/harness-lib.spec.mjs` | Engine logic tests                                 |
-| `scripts/build_harness.mjs`    | Bootstrap of local state                           |
-| `progress/current.md`          | Live session (local)                               |
-| `progress/history.md`          | Durable record (tracked)                           |
-| `progress/explore/`            | Research notes                                     |
-| `docs/generated/`              | Generated documentation site (ignored)             |
+| Path                                  | Holds                                              |
+| ------------------------------------- | -------------------------------------------------- |
+| `AGENTS.md`                           | Entry point and hard rules                         |
+| `BACKLOG.md`                          | User stories                                       |
+| `activities.json`                     | Activities of the active story (local)             |
+| `.harness/state.json`                 | Stage (tracked)                                    |
+| `.harness/schedule.json`              | Computed batches (local)                           |
+| `.harness/claims/`                    | Active executor claims (local)                     |
+| `.harness/approvals.json`             | Recorded user approvals (local)                    |
+| `.opencode/agent/`                    | Orchestrator and executor roles                    |
+| `.opencode/plugins/`                  | `harness-guard.js` protocol enforcement            |
+| `docs/planning/`                      | Foundation: overview, architecture, stack, C4, ADR |
+| `docs/harness/`                       | How verification and the harness work              |
+| `docs/harness/activities.schema.json` | JSON Schema for `activities.json`                  |
+| `scripts/harness.mjs`                 | Engine                                             |
+| `scripts/harness-lib.mjs`             | Pure scheduling/backlog logic                      |
+| `scripts/harness-lib.spec.mjs`        | Engine logic tests                                 |
+| `scripts/build_harness.mjs`           | Bootstrap of local state                           |
+| `progress/current.md`                 | Live session (local)                               |
+| `progress/history.md`                 | Durable record (tracked)                           |
+| `progress/explore/`                   | Research notes                                     |
+| `docs/generated/`                     | Generated documentation site (ignored)             |
 
 Product code lives in `src/`, `src-tauri/src/` and `src-tauri/sidecar/`; its
 tree is documented in `docs/planning/structure.md`. Generated output lives under
