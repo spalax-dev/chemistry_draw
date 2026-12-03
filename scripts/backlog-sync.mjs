@@ -16,6 +16,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const REPO = "spalax-dev/chemistry_draw";
+const OWNER = REPO.split("/")[0];
 const APPLY = process.argv.includes("--apply");
 const PROJECT = valueAfter("--project");
 
@@ -120,7 +121,7 @@ function syncStory(story) {
   if (!existing) {
     if (!APPLY) {
       console.log(`create ${title}`);
-      return;
+      return null;
     }
     const url = gh(
       [
@@ -141,7 +142,7 @@ function syncStory(story) {
       gh(["issue", "close", String(number), "--repo", REPO]);
     }
     console.log(`created ${title} ${url}`);
-    return;
+    return Number(url.split("/").pop());
   }
 
   const stale = existing.labels
@@ -158,7 +159,7 @@ function syncStory(story) {
     console.log(
       `update ${title} (#${existing.number})${closed !== alreadyClosed ? (closed ? " close" : " reopen") : ""}`,
     );
-    return;
+    return null;
   }
 
   gh(
@@ -181,6 +182,93 @@ function syncStory(story) {
   if (closed && !alreadyClosed) gh(["issue", "close", String(existing.number), "--repo", REPO]);
   if (!closed && alreadyClosed) gh(["issue", "reopen", String(existing.number), "--repo", REPO]);
   console.log(`updated ${title} (#${existing.number})`);
+  return existing.number;
+}
+
+function projectOption(field, name) {
+  const option = field?.options?.find((item) => item.name === name);
+  if (!option) throw new Error(`project field "${field?.name}" has no option "${name}"`);
+  return option.id;
+}
+
+function syncProject(projectNumber, stories, issueNumbers) {
+  const view = JSON.parse(
+    gh(["project", "view", String(projectNumber), "--owner", OWNER, "--format", "json"]),
+  );
+  const fields = JSON.parse(
+    gh(["project", "field-list", String(projectNumber), "--owner", OWNER, "--format", "json"]),
+  ).fields;
+  const items = JSON.parse(
+    gh([
+      "project",
+      "item-list",
+      String(projectNumber),
+      "--owner",
+      OWNER,
+      "--format",
+      "json",
+      "--limit",
+      "500",
+    ]),
+  ).items;
+  const statusField = fields.find((field) => field.name === "Backlog status");
+  const lineField = fields.find((field) => field.name === "Line");
+  const boardStatus = fields.find((field) => field.name === "Status");
+  const boardStatusName = {
+    pending: "Todo",
+    active: "In Progress",
+    "awaiting-approval": "In Progress",
+    done: "Done",
+    dropped: "Done",
+  };
+  if (!statusField || !lineField) {
+    throw new Error('project needs "Backlog status" and "Line" single-select fields');
+  }
+  const itemByNumber = new Map(
+    items.filter((item) => item.content?.number).map((item) => [item.content.number, item.id]),
+  );
+
+  for (const story of stories) {
+    const number = issueNumbers.get(story.id);
+    if (!number) continue;
+    let itemId = itemByNumber.get(number);
+    if (!itemId) {
+      const item = JSON.parse(
+        gh([
+          "project",
+          "item-add",
+          String(projectNumber),
+          "--owner",
+          OWNER,
+          "--url",
+          `https://github.com/${REPO}/issues/${number}`,
+          "--format",
+          "json",
+        ]),
+      );
+      itemId = item.id;
+    }
+    for (const [field, name] of [
+      [statusField, story.status],
+      [lineField, story.line],
+      [boardStatus, boardStatusName[story.status]],
+    ]) {
+      if (!field) continue;
+      gh([
+        "project",
+        "item-edit",
+        "--id",
+        itemId,
+        "--project-id",
+        view.id,
+        "--field-id",
+        field.id,
+        "--single-select-option-id",
+        projectOption(field, name),
+      ]);
+    }
+    console.log(`project #${number} -> ${story.line}/${story.status}`);
+  }
 }
 
 const stories = parseStories(readFileSync("BACKLOG.md", "utf8"));
@@ -196,8 +284,11 @@ if (invalid.length > 0) {
 
 console.log(`${stories.length} stories on ${APPLY ? "apply" : "dry run"}`);
 ensureLabels();
-for (const story of stories) syncStory(story);
+const issueNumbers = new Map();
+for (const story of stories) issueNumbers.set(story.id, syncStory(story));
 
-if (PROJECT) {
-  console.log("Projects need a token with the `project` scope: run `gh auth refresh -s project`.");
+if (PROJECT && APPLY) {
+  syncProject(Number(PROJECT), stories, issueNumbers);
+} else if (PROJECT) {
+  console.log(`project ${PROJECT}: would add or update ${stories.length} items`);
 }
