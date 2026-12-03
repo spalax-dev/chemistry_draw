@@ -1,5 +1,9 @@
 # Backlog
 
+> Single source of truth for the whole project. **This file is edited only on
+> `main`.** `develop` carries an identical, read-only copy because its harness
+> needs it; port changes with `git checkout main -- BACKLOG.md`.
+>
 > User stories live here. Write them coarse: a want, the value behind it, and the
 > acceptance bullets you already know. Open questions are expected.
 >
@@ -9,24 +13,19 @@
 > Status: `pending` | `active` | `awaiting-approval` | `done` | `dropped`
 > Exactly one story may be `active` at a time.
 >
-> **No story is active right now (2026-11-21).** These stories come from the open
-> work in `docs/ROADMAP.md` Phase D and E, not from the old activity list. Every
-> story is 1.x work by default, but the `branch` line inside each story decides
-> the line it is based on and merged back to; do not assume `develop`. The 0.x
-> line's own maintenance (E1 on `main`) is not a 1.x story; US-07 is the 1.x
-> adoption of that upgrade.
+> **Every story declares `- line: main` or `- line: develop`.** The line decides
+> the branch it is based on and merged back to. IDs `US-1xx` belong to the 0.x
+> line (`main`); `US-0xx` to the 1.x line (`develop`). A harness only schedules
+> stories of its own line.
 >
-> **US-12 to US-15 are recorded ahead of planning (2026-12-02).** They are user
-> requests, written coarse on purpose: implementation is deliberately unresolved
-> and each carries the open questions to settle before it is decomposed. Intended
-> order after US-12/US-13: US-14 (adaptive layout) before US-15 (Android), because
-> a usable phone layout is the precondition for the Android build.
+> **No story is active right now (2026-12-03).**
 
 ---
 
 ## US-01 — Bring the backstage and file workflow into 1.x
 
 - status: done
+- line: develop
 - value: Users of the 1.x line get the welcome/backstage experience from `main` (real templates, recent structures, project opens, a File menu and editor tabs) on top of the ML/B3 toolbar, instead of a bare editor.
 - acceptance:
   - the backstage view, real templates, recent structures, project opens, File menu, tabs and close/discard flow work on the 1.x line
@@ -46,6 +45,7 @@
 ## US-02 — Make performance measurable and gated
 
 - status: pending
+- line: develop
 - value: The team can tell whether a change makes startup, drawing or recognition slower, instead of relying on one-off measurements.
 - acceptance:
   - repeatable measurements exist for startup, drawing/Indigo operations, filter and OCSR latency (p50/p95), memory/CPU, and install/download size
@@ -66,6 +66,7 @@
 ## US-03 — Refactor the frontend and ship the small UI fixes
 
 - status: pending
+- line: develop
 - value: The 1.x codebase becomes easier to navigate and maintain, and the accumulated small UI fixes from `main` reach 1.x users.
 - acceptance:
   - the `main` folder/code restructure is ported without changing the ML sidecar contracts or the B3 model flow
@@ -82,6 +83,7 @@
 ## US-04 — Validate Windows and Linux packages and add Playwright coverage
 
 - status: pending
+- line: develop
 - value: A release is proven on the platforms users install, and the file workflow, backstage, model setup and recognition states get repeatable integration coverage.
 - acceptance:
   - the packaged app is installed and exercised on Windows and on a Linux VM: first run, model download/verify/repair, drawing, Indigo operations, recognition success and failure, offline/errors, uninstall
@@ -96,6 +98,7 @@
 ## US-05 — Rebrand the product before launch
 
 - status: pending
+- line: develop
 - timing: **Part of 1.x.** Finish the functional product first; rebranding is the
   final step before the official launch. It is independent of model delivery: no
   model change is involved.
@@ -115,6 +118,7 @@
 ## US-06 — Improve logs and user feedback
 
 - status: pending
+- line: develop
 - value: Support can diagnose a report from the logs and diagnostics, and users get consistent, actionable error and feedback copy.
 - acceptance:
   - app and sidecar logs are structured and cover lifecycle, model state and recent errors
@@ -130,6 +134,7 @@
 ## US-07 — Adopt Ketcher 3.21 and Indigo 1.49 on 1.x
 
 - status: done
+- line: develop
 - value: The 1.x line adopts stable Ketcher 3.21.0 and Indigo 1.49.0 with the narrowed `parametrizeUrl` patch (3.21.0 does **not** contain the upstream fix; the ReBond fix is upstream), plus the source-built multi-language `ketcher-react` tarball (committed) and its own ADR. Redo on `develop`; do not merge the parked main E1.
 - acceptance:
   - `ketcher-core`/`ketcher-react` are exactly 3.21.0; `ketcher-react` comes from the committed vendor multi-language tarball; the 3.18 patch is replaced by a narrowed 3.21.0 `parametrizeUrl`-only patch (no ReBond hunk); the explicit Indigo port survives
@@ -145,6 +150,7 @@
 ## US-08 — Calibrate the filter/OCSR thresholds with real inputs
 
 - status: pending
+- line: develop
 - value: The classifier threshold (`0.000089`) and the OCSR confidence gate (`0.901`) are provisional; a measured calibration on real inputs replaces guesswork with evidence.
 - acceptance:
   - a labelled dataset with provenance/licensing is recorded; positives and negatives are both represented
@@ -160,6 +166,7 @@
 ## US-09 — Align the product docs and harness references
 
 - status: pending
+- line: develop
 - value: Remove the v1 workflow references and stale statuses so the docs match the two-stage harness and the shipped product.
 - acceptance:
   - `docs/DEVELOPMENT.md`, `docs/verification.md`, `docs/CHECKPOINTS.md` and `docs/conventions.md` stop referencing the deleted activity policy/reviewer and point to `docs/harness/`
@@ -173,6 +180,7 @@
 ## US-10 — Fix packaging and tooling drift
 
 - status: done
+- line: develop
 - value: The packaged frontend and the tested frontend use the same Node/toolchain, the 1.x line is actually tested by CI, and the Tauri capability set matches the in-app dialog policy.
 - acceptance:
   - every workflow and composite action reads Node from `.nvmrc` (24.20.0) and pnpm from `packageManager` (12.21.0); none pins a different Node or pnpm major
@@ -187,6 +195,7 @@
 ## US-11 — Ship a self-contained, offline-first Linux AppImage
 
 - status: pending
+- line: main
 - target: **`main` (0.x).** Release packaging for the 0.x line; not a 1.x story.
   Only port it here if 1.x keeps the AppImage target.
 - value: The 0.1.x/0.2.x AppImage runs on a machine that does not have WebKitGTK
@@ -222,10 +231,8 @@
 ## US-12 — Search molecules locally, then fall back to online databases, and place one on the canvas
 
 - status: pending
+- line: develop
 - target: `develop` (1.x). New capability, not a 0.x fix.
-- branch: own new branch. The base line is also the merge target, so ask which
-  one (`main` or `develop`) before branching and confirm it at close. Never
-  assume `develop`, and never merge into a line the branch was not based on.
 - decisions so far:
   - **local first**: the structure library already loaded in the app (Ketcher's
     `FunctionalGroupsProvider` + `SaltsAndSolventsProvider`, serialized to
@@ -295,10 +302,8 @@
 ## US-13 — Name each open tab from what is drawn on it, common names first
 
 - status: pending
+- line: develop
 - target: `develop` (1.x). New capability, not a 0.x fix.
-- branch: own new branch. The base line is also the merge target, so ask which
-  one (`main` or `develop`) before branching and confirm it at close. Never
-  assume `develop`, and never merge into a line the branch was not based on.
 - context: a tab is only named by its file path, then its `name`, then
   `Untitled` (`tabTitle` in `src/tabs.ts`). With several canvases open, an
   unsaved drawing cannot be told apart from another one. The user wants the tab
@@ -350,7 +355,7 @@
   4. condensed formula ("CH3CH2OH") — trivial to emit, ambiguous once branched
   5. full substitutive IUPAC — the largest rule set; realistic only through a
      generator such as Orthonym/NISPO or a database field
-  None of these invents registered common names; those stay lookup-only.
+     None of these invents registered common names; those stay lookup-only.
 - value: With several canvases open, every tab says what it holds — a common
   name a chemist recognises, not `Untitled` and not a 60-character systematic
   name. The user keeps their bearings while drawing and does not have to name
@@ -408,10 +413,8 @@
 ## US-14 — Make the interface adapt to any screen size
 
 - status: pending
+- line: develop
 - target: `develop` (1.x). New capability, not a 0.x fix.
-- branch: own new branch. The base line is also the merge target, so ask which
-  one (`main` or `develop`) before branching and confirm it at close. Never
-  assume `develop`, and never merge into a line the branch was not based on.
 - context: the app has never had to adapt — `tauri.conf.json` opens a fixed
   1280x800 window with `minWidth: 900`, the backstage and template grid are laid
   out at a 720 px max width, and the dialogs, tabs and toolbar are desktop-sized.
@@ -461,10 +464,8 @@
 ## US-15 — Run Chemistry Draw on Android
 
 - status: pending
+- line: develop
 - target: `develop` (1.x). New platform, not a 0.x fix.
-- branch: own new branch. The base line is also the merge target, so ask which
-  one (`main` or `develop`) before branching and confirm it at close. Never
-  assume `develop`, and never merge into a line the branch was not based on.
 - context: Tauri v2 supports Android, but this app is desktop-shaped in ways a
   plain rebuild does not fix:
   - the host spawns `indigo-server` as a separate process with
@@ -536,3 +537,56 @@
 2. Fill `status`, `value`, `acceptance` and `open questions`.
 3. Do not write activities or tasks here; that is the orchestrator's job.
 4. Name the target line in `value` when it is not `develop`.
+
+## US-101 — Burn down the documentation baseline
+
+- status: pending
+- line: main
+- value: the docblock gate is honest only if the debt it baselines has an owner
+  and shrinks. The baseline records the legacy symbols that predate the rule, and
+  every new symbol must already be documented.
+- acceptance:
+  - document exported TypeScript symbols and public Rust items in the baseline,
+    highest-traffic modules first (`src/App.tsx`, `src/tabs.ts`,
+    `src/document.ts`, `src-tauri/src/lib.rs`, sidecar `transport/`/`service/`)
+  - after each batch, regenerate the baseline with
+    `node scripts/check-docblocks.mjs --write-baseline` and verify it shrank
+  - the gate stays enabled; no ignore list is added to make it pass
+  - `docs/harness/docstring-debt.md` records the remaining count and the next
+    module
+- open questions:
+  - order by symbol count or by user-facing risk?
+  - does the generated docs publish to the site, or stay local artifacts?
+
+---
+
+## US-102 — Split `App.tsx` back under the structure limit
+
+- status: pending
+- line: main
+- value: `src/App.tsx` is 1308 code lines against the 1200-line structure limit.
+  The harness baselines it at 1350 on 2026-12-03 so the gate stays honest; this
+  story pays the baseline down and removes the slack.
+- acceptance:
+  - extract the editor lifecycle, the file-menu wiring and the backstage wiring
+    into modules with their own tests, leaving `App.tsx` under 1200 code lines
+  - behaviour is unchanged: tabs, autosave, close guard, file menu and backstage
+    contracts keep their existing suites green
+  - the `maxLines` rule for `src` returns to 1200 and the comment is removed
+  - `node scripts/harness.mjs --fast` and `--story` are green
+- open questions:
+  - which seams come out first: backstage handlers, file-menu commands, or the
+    Ketcher lifecycle hooks?
+  - do the new modules keep colocated tests, or one suite per extracted seam?
+
+---
+
+## How to add a story
+
+1. Edit this file **on `main` only**; never on `develop` or a story branch.
+2. Append a `## US-00N — Title` section (numeric id; the parser only accepts
+   `US-<digits>`).
+3. Add `- line: main` or `- line: develop`. IDs `US-1xx` are 0.x, `US-0xx` are
+   1.x.
+4. Fill `status`, `value`, `acceptance` and `open questions`.
+5. Port the file to `develop`: `git checkout main -- BACKLOG.md`.

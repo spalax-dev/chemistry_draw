@@ -41,6 +41,21 @@ Rules:
 - E1 is `main`-only: do not merge it into `develop`. The build-layout story was
   based on `main`, merged to `main`, then ported to `develop`.
 
+## Backlog ownership (mandatory)
+
+`BACKLOG.md` is the single source of truth and is **edited only on `main`**. This
+line carries an identical, read-only copy because its harness needs it; never
+edit it on `develop` or on a story branch.
+
+- After any backlog change, port it: on `develop`, `git checkout main -- BACKLOG.md`.
+- Every story declares `- line: main` or `- line: develop`. The harness refuses to
+  schedule a story that belongs to the other line.
+- ID ranges: `US-1xx` is 0.x (`main`), `US-0xx` is 1.x (`develop`). Never reuse a
+  number across lines.
+- A story's `line` decides the branch it is based on and merged back to.
+- GitHub Issues and Projects are a generated mirror of this file, never a second
+  source of truth.
+
 ## Repo map
 
 | Path                             | When read                                    |
@@ -164,8 +179,9 @@ Never run `--start-dev` on your own initiative. Ask first.
 
 ### 1. Select and plan the story
 
-1. Choose the story's target line (`main` or `develop`) with the user, then
-   create its branch from that line in the main checkout.
+1. Read the story's `- line:` field and create its branch from that line in the
+   main checkout. This line may only schedule `line: develop` stories; `main`
+   only schedules `line: main`.
 2. Take the story the user picks; set `- status: active` in `BACKLOG.md`.
 3. Resolve its `open questions` with the user **before** decomposing.
 4. Write the activities in `activities.json`:

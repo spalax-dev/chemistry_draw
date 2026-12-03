@@ -1,0 +1,38 @@
+name: backlog-sync
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: BACKLOG is identical on main and develop
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch both lines
+        run: git fetch --no-tags origin main develop
+
+      - name: main and develop copies match
+        run: |
+          if ! git diff --quiet origin/main:BACKLOG.md origin/develop:BACKLOG.md; then
+            echo "::error::BACKLOG.md differs between main and develop."
+            echo "Edit it on main and port it with: git checkout main -- BACKLOG.md"
+            exit 1
+          fi
+
+      - name: The checked-out copy matches main
+        run: |
+          if ! git diff --quiet BACKLOG.md origin/main:BACKLOG.md; then
+            echo "::error::This branch has a BACKLOG.md that differs from main."
+            echo "Only main may edit the backlog; port the file instead of editing it here."
+            exit 1
+          fi

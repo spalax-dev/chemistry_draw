@@ -2,5 +2,6 @@
   "stage": "development",
   "startedAt": "2026-11-22T00:06:46.820Z",
   "approvedBy": "Jorge",
-  "previousStage": "planning"
+  "previousStage": "planning",
+  "line": "develop"
 }

@@ -64,6 +64,7 @@ export function parseBacklog(markdown) {
         id: heading[1],
         title: heading[2].trim(),
         status: null,
+        line: null,
         value: "",
         acceptance: [],
         questions: [],
@@ -88,6 +89,12 @@ export function parseBacklog(markdown) {
       const status = /^status:\s*(\S+)/i.exec(text);
       if (status) {
         current.status = status[1].toLowerCase();
+        section = null;
+        continue;
+      }
+      const line = /^line:\s*(\S+)/i.exec(text);
+      if (line) {
+        current.line = line[1].toLowerCase();
         section = null;
         continue;
       }
@@ -126,6 +133,11 @@ export function parseBacklog(markdown) {
         `${story.id}: invalid status "${story.status}" (expected ${STORY_STATUSES.join(", ")})`,
       );
     }
+    if (!story.line) {
+      errors.push(`${story.id}: missing "- line: main|develop"`);
+    } else if (!["main", "develop"].includes(story.line)) {
+      errors.push(`${story.id}: invalid line "${story.line}" (expected main or develop)`);
+    }
   }
 
   return { stories, errors };
@@ -133,6 +145,16 @@ export function parseBacklog(markdown) {
 
 export function findStory(stories, storyId) {
   return (stories ?? []).find((story) => story.id === storyId) ?? null;
+}
+
+/** Stories a given line may schedule; a missing line is treated as unassigned. */
+export function currentLineStories(stories, line) {
+  return (stories ?? []).filter((story) => !story.line || story.line === line);
+}
+
+/** True when the story belongs to another line and must not be scheduled here. */
+export function storyLineMismatch(story, line) {
+  return Boolean(story?.line && line && story.line !== line);
 }
 
 export function activeStory(stories) {
