@@ -22,6 +22,7 @@
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
+import { Plugin } from "@opencode/plugin";
 
 /** Paths the orchestrator owns; locked during a batch. */
 const STATE_PATHS = ["activities.json", "BACKLOG.md", "progress/", ".harness/"];
@@ -105,85 +106,86 @@ function touchesMatch(file, touches) {
   });
 }
 
-export const HarnessGuard = async ({ directory, worktree }) => {
-  const root = resolve(worktree ?? directory ?? process.cwd());
-  const statePath = join(root, ".harness", "state.json");
-  const claimsDir = join(root, ".harness", "claims");
+export default Plugin.define({
+  id: "harness-guard",
+  async setup(ctx) {
+    const root = resolve(ctx.location?.directory ?? process.cwd());
+    const statePath = join(root, ".harness", "state.json");
+    const claimsDir = join(root, ".harness", "claims");
 
-  const readStage = () => readJson(statePath, { stage: "planning" })?.stage ?? "planning";
+    const readStage = () => readJson(statePath, { stage: "planning" })?.stage ?? "planning";
 
-  const readClaims = () => {
-    if (!existsSync(claimsDir)) {
-      return [];
-    }
-    const claims = [];
-    for (const name of readdirSync(claimsDir)) {
-      if (!name.endsWith(".json")) {
-        continue;
+    const readClaims = () => {
+      if (!existsSync(claimsDir)) {
+        return [];
       }
-      const claim = readJson(join(claimsDir, name), null);
-      if (claim?.activityId) {
-        claims.push(claim);
+      const claims = [];
+      for (const name of readdirSync(claimsDir)) {
+        if (!name.endsWith(".json")) {
+          continue;
+        }
+        const claim = readJson(join(claimsDir, name), null);
+        if (claim?.activityId) {
+          claims.push(claim);
+        }
       }
-    }
-    return claims;
-  };
+      return claims;
+    };
 
-  const targetPath = (args) => {
-    const raw = args?.filePath ?? args?.path ?? args?.file ?? args?.filename;
-    if (!raw || typeof raw !== "string") {
-      return null;
-    }
-    return isAbsolute(raw) ? relative(root, raw) : raw;
-  };
+    const targetPath = (input) => {
+      const raw = input?.filePath ?? input?.path ?? input?.file ?? input?.filename;
+      if (!raw || typeof raw !== "string") {
+        return null;
+      }
+      return isAbsolute(raw) ? relative(root, raw) : raw;
+    };
 
-  const guardPlanning = (file) => {
-    if (matches(file, PLANNING_ALLOWLIST)) {
-      return;
-    }
-    throw new Error(
-      `[harness] stage=planning: "${norm(file)}" is outside the foundation. ` +
-        "Code and tests are locked until the user approves `--start-dev`. " +
-        "Allowed: docs/, BACKLOG.md, AGENTS.md, .opencode/, scripts/, progress/, " +
-        "tooling manifests.",
-    );
-  };
-
-  const guardBatch = (file, claims) => {
-    const batch = claims[0].batch ?? [];
-    const claimed = new Set(claims.map((claim) => claim.activityId));
-    const missing = batch.filter((id) => !claimed.has(id));
-
-    if (missing.length > 0) {
-      throw new Error(
-        `[harness] batch incomplete: ${missing.join(", ")} not claimed. ` +
-          "Launch every activity of the batch in parallel (task-executor) before editing.",
-      );
-    }
-
-    if (matches(file, STATE_PATHS)) {
-      throw new Error(
-        `[harness] "${norm(file)}" is orchestrator state and is read-only during ` +
-          `a batch (${batch.join(", ")}). Close the batch first.`,
-      );
-    }
-
-    const allowed = claims.flatMap((claim) => claim.touches ?? []);
-    if (!touchesMatch(file, allowed)) {
-      throw new Error(
-        `[harness] "${norm(file)}" is outside the claimed scope. ` +
-          `Allowed: ${allowed.join(", ")}. If the activity needs this path, ` +
-          "stop and extend `touches` between batches.",
-      );
-    }
-  };
-
-  return {
-    "tool.execute.before": async (input, output) => {
-      if (input.tool !== "edit" && input.tool !== "write" && input.tool !== "apply_patch") {
+    const guardPlanning = (file) => {
+      if (matches(file, PLANNING_ALLOWLIST)) {
         return;
       }
-      const file = targetPath(output.args);
+      throw new Error(
+        `[harness] stage=planning: "${norm(file)}" is outside the foundation. ` +
+          "Code and tests are locked until the user approves `--start-dev`. " +
+          "Allowed: docs/, BACKLOG.md, AGENTS.md, .opencode/, scripts/, progress/, " +
+          "tooling manifests.",
+      );
+    };
+
+    const guardBatch = (file, claims) => {
+      const batch = claims[0].batch ?? [];
+      const claimed = new Set(claims.map((claim) => claim.activityId));
+      const missing = batch.filter((id) => !claimed.has(id));
+
+      if (missing.length > 0) {
+        throw new Error(
+          `[harness] batch incomplete: ${missing.join(", ")} not claimed. ` +
+            "Launch every activity of the batch in parallel (task-executor) before editing.",
+        );
+      }
+
+      if (matches(file, STATE_PATHS)) {
+        throw new Error(
+          `[harness] "${norm(file)}" is orchestrator state and is read-only during ` +
+            `a batch (${batch.join(", ")}). Close the batch first.`,
+        );
+      }
+
+      const allowed = claims.flatMap((claim) => claim.touches ?? []);
+      if (!touchesMatch(file, allowed)) {
+        throw new Error(
+          `[harness] "${norm(file)}" is outside the claimed scope. ` +
+            `Allowed: ${allowed.join(", ")}. If the activity needs this path, ` +
+            "stop and extend `touches` between batches.",
+        );
+      }
+    };
+
+    await ctx.tool.hook("execute.before", async (event) => {
+      if (event.tool !== "edit" && event.tool !== "write" && event.tool !== "apply_patch") {
+        return;
+      }
+      const file = targetPath(event.input);
       if (!file || norm(file).startsWith("..")) {
         return;
       }
@@ -197,6 +199,6 @@ export const HarnessGuard = async ({ directory, worktree }) => {
       if (claims.length > 0) {
         guardBatch(file, claims);
       }
-    },
-  };
-};
+    });
+  },
+});
