@@ -6,5 +6,13 @@ patchedDependencies:
 # Ketcher 3.21 is pinned to the committed multi-language tarball build.
 # pnpm 12 reads these settings from this file; package.json#pnpm is ignored.
 overrides:
+  cross-spawn: ^7.1.0
+  fast-uri: ^3.1.9
+  postcss: ^8.5.23
+  nanoid: ^3.3.18
+  source-map-js: ^1.2.2
+  browserslist: ^4.28.7
+  qs: ^6.16.1
+  pbkdf2: ^3.1.7
   ketcher-core: 3.21.0
   ketcher-react: file:vendor/ketcher-react/ketcher-react-3.21.0-multi.tgz
