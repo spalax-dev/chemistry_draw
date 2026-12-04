@@ -10,18 +10,14 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { RemoteStructServiceProvider, type Ketcher } from "ketcher-core";
-import { message } from "@tauri-apps/plugin-dialog";
 import { isTauri } from "@tauri-apps/api/core";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { readTextFile } from "@tauri-apps/plugin-fs";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import type { CloseChoice, ExportFormat } from "./document";
-import { createAutosaveScheduler, type AutosaveScheduler } from "./autosave";
-import { describeError, friendly } from "./appErrors";
-import { resolveApiBase, type IndigoInfo } from "./indigoInfo";
-import { libraryBuild, loadLibraryTemplates } from "./structureLibrary";
+import { createAutosaveScheduler } from "./autosave";
+import { describeError } from "./appErrors";
 import { activeTab, closeTab, updateTab, type TabState } from "./tabs";
 import {
   clearDirtyTabSnapshots,
@@ -36,8 +32,8 @@ import {
   saveBlobAs,
   writeTextFileAt,
 } from "./fileSaver";
-import { previewKetWithoutSgroups, type LibraryTemplate } from "./templateLibrary";
-import { applyKetcherAppOptions, cancelActiveTool, openStructureLibrary } from "./ketcherOptions";
+import type { LibraryTemplate } from "./templateLibrary";
+import { cancelActiveTool, openStructureLibrary } from "./ketcherOptions";
 import { createBackstageController } from "./backstageController";
 import { createCloseCommands } from "./closeCommands";
 import { createEditorLifecycle } from "./editorLifecycle";
@@ -51,6 +47,8 @@ import {
 } from "./tabCommands";
 import { matchShortcut } from "./shortcuts";
 import { useDialogs } from "./useDialogs";
+import { useEditorSession } from "./useEditorSession";
+import { useLibrary } from "./useLibrary";
 import { useRecents } from "./useRecents";
 import { useTabs } from "./useTabs";
 import type { FileMenuId } from "./fileMenu";
@@ -63,55 +61,24 @@ import type { FileMenuId } from "./fileMenu";
  * presentational shell needs.
  */
 export function useAppShell() {
-  const lastError = useRef<{ msg: string; at: number }>({ msg: "", at: 0 });
-  const [ready, setReady] = useState(false);
-  const [provider, setProvider] = useState<RemoteStructServiceProvider | null>(null);
   /** The backstage is the start surface, so every launch begins here. */
   const [backstageOpen, setBackstageOpen] = useState(true);
-  const [indigoInfo, setIndigoInfo] = useState<IndigoInfo>({ version: null, port: null });
-  /** The resolved sidecar base (`http://127.0.0.1:<port>/v2/`), null until ready. */
-  const [apiBase, setApiBase] = useState<string | null>(null);
 
-  const ketcherRef = useRef<Ketcher | null>(null);
-  /**
-   * The real Structure Library entries, `null` until the deferred build lands
-   * (§5.11). Welcome paints skeletons meanwhile and later opens reuse the cache.
-   */
-  const [templates, setTemplates] = useState<LibraryTemplate[] | null>(null);
-  /** Mirrors `templates` so the retry effect reads it without a dependency. */
-  const templatesRef = useRef<LibraryTemplate[] | null>(null);
+  const {
+    ready,
+    provider,
+    indigoInfo,
+    apiBase,
+    ketcherRef,
+    schedulerRef,
+    busyRef,
+    closingRef,
+    loadingRef,
+    handleInit,
+    handleError,
+  } = useEditorSession();
 
-  // The library is read once the editor reports ready, after paint.
-  useEffect(() => {
-    if (!ready) return;
-    let cancelled = false;
-    void loadLibraryTemplates().then((entries) => {
-      if (cancelled) return;
-      templatesRef.current = entries;
-      setTemplates(entries);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [ready]);
-
-  // A later backstage open retries an empty library build. The effect is keyed
-  // on the open flag and readiness, never on `templates`, so an again-empty
-  // read cannot loop; `libraryBuild` makes a concurrent retry a no-op and
-  // `templates` returns to `null` so the skeletons stay while the retry runs.
-  useEffect(() => {
-    if (!backstageOpen || !ready) return;
-    if (libraryBuild !== null) return;
-    const current = templatesRef.current;
-    if (current === null || current.length > 0) return;
-
-    templatesRef.current = null;
-    setTemplates(null);
-    void loadLibraryTemplates().then((entries) => {
-      templatesRef.current = entries;
-      setTemplates(entries);
-    });
-  }, [backstageOpen, ready]);
+  const { templates, renderTemplatePreview } = useLibrary({ ready, backstageOpen, ketcherRef });
 
   const { tabSet, tabsRef, nextTabIdRef, restorePromise, setTabs, allocateTabId } = useTabs();
 
@@ -135,39 +102,6 @@ export function useAppShell() {
   } = useDialogs({ backstageOpen });
 
   const closeChoiceRef = useRef<((choice: CloseChoice) => void) | null>(null);
-  const busyRef = useRef(false);
-  const closingRef = useRef(false);
-  /** True while a programmatic `setMolecule` runs; change events are ignored. */
-  const loadingRef = useRef(false);
-  const schedulerRef = useRef<AutosaveScheduler | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    resolveApiBase().then(({ apiBase, info }) => {
-      if (cancelled) return;
-      console.info("[chemistry-draw] Indigo API:", apiBase);
-      setApiBase(apiBase);
-      setProvider(new RemoteStructServiceProvider(apiBase));
-      setIndigoInfo(info);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const handleInit = useCallback((ketcher: Ketcher) => {
-    ketcherRef.current = ketcher;
-    // Ketcher 3.21 narrowed `editor.options()` to render options: `app` is
-    // Redux store state, read by the server-backed toolbar controls. Enable
-    // server mode through the option-store adapter instead of rebuilding the
-    // render; the canvas, selection and undo history are left untouched.
-    if (!applyKetcherAppOptions(ketcher, { server: true })) {
-      console.warn(
-        "[chemistry-draw] could not enable Ketcher server mode; server-backed controls stay disabled.",
-      );
-    }
-    setReady(true);
-  }, []);
 
   /**
    * The Recent structures previews live in `useRecents.ts`; it owns the recent
@@ -180,32 +114,6 @@ export function useAppShell() {
     apiBase,
     ketcherRef,
   });
-
-  /**
-   * Renders one library entry's KET to a preview object URL through Ketcher.
-   * Only the copy drops its SGroups: the card still inserts the original KET.
-   */
-  const renderTemplatePreview = useCallback(async (ket: string): Promise<string> => {
-    const ketcher = ketcherRef.current;
-    if (!ketcher) throw new Error("The editor is not ready to render a template preview.");
-    const previewKet = previewKetWithoutSgroups(ket);
-    const image = await ketcher.generateImage(previewKet, { outputFormat: "svg" });
-    return URL.createObjectURL(image);
-  }, []);
-
-  const handleError = useCallback((raw: unknown) => {
-    const msg = typeof raw === "string" ? raw : String(raw);
-    console.error("Ketcher error:", msg);
-    const now = Date.now();
-    if (msg === lastError.current.msg && now - lastError.current.at < 5000) return;
-    lastError.current = { msg, at: now };
-    const hint = friendly(msg);
-    const text = hint || msg;
-    const title = hint ? "Structure problem" : "Error";
-    message(text, { title, kind: "error" }).catch(() => {
-      alert(`${title}: ${text}`);
-    });
-  }, []);
 
   // Window title mirrors the active tab and keeps `tabTitle`'s dirty marker;
   // only the desktop shell writes it (see `tabCommands.ts`).
@@ -240,7 +148,7 @@ export function useAppShell() {
         showError,
         now: Date.now,
       }),
-    [setTabs, showError, tabsRef],
+    [busyRef, closingRef, ketcherRef, loadingRef, schedulerRef, setTabs, showError, tabsRef],
   );
 
   const loadTabIntoEditor = useCallback(
@@ -283,7 +191,7 @@ export function useAppShell() {
         showError,
         now: Date.now,
       }),
-    [setTabs, showError, updateRecent, setNotice, tabsRef],
+    [busyRef, ketcherRef, setTabs, showError, updateRecent, setNotice, tabsRef],
   );
   const saveActiveTab = useCallback(
     (mode: "save" | "save-as") => makeSaveCommands().saveActiveTab(mode),
@@ -320,7 +228,10 @@ export function useAppShell() {
     [
       activateTabById,
       allocateTabId,
+      busyRef,
+      ketcherRef,
       loadTabIntoEditor,
+      loadingRef,
       restartScheduler,
       setTabs,
       showError,
@@ -370,8 +281,11 @@ export function useAppShell() {
     [
       activateTabById,
       allocateTabId,
+      busyRef,
       dialogOpenRef,
+      ketcherRef,
       loadTabIntoEditor,
+      loadingRef,
       restartScheduler,
       saveActiveTab,
       setExportOpen,
@@ -437,8 +351,11 @@ export function useAppShell() {
     [
       activateTabById,
       allocateTabId,
+      busyRef,
       importStructureFile,
+      ketcherRef,
       loadTabIntoEditor,
+      loadingRef,
       openKetFile,
       openRecentDocument,
       restartScheduler,
@@ -522,9 +439,13 @@ export function useAppShell() {
     [
       activateTabById,
       allocateTabId,
+      busyRef,
+      closingRef,
       loadTabIntoEditor,
+      loadingRef,
       restartScheduler,
       saveActiveTab,
+      schedulerRef,
       setClosePrompt,
       setTabs,
       showError,
@@ -599,7 +520,16 @@ export function useAppShell() {
       cancelled = true;
       loadingRef.current = false;
     };
-  }, [ready, restorePromise, allocateTabId, loadTabIntoEditor, setTabs, nextTabIdRef, tabsRef]);
+  }, [
+    ready,
+    restorePromise,
+    allocateTabId,
+    loadTabIntoEditor,
+    setTabs,
+    nextTabIdRef,
+    tabsRef,
+    loadingRef,
+  ]);
 
   // Editor wiring: dirty tracking, per-tab autosave and the close guard.
   useEffect(() => {
@@ -648,7 +578,16 @@ export function useAppShell() {
       ketcher.changeEvent.remove(onChange);
       unlisten?.();
     };
-  }, [ready, handleCloseRequest, flushActiveTab, setTabs, tabsRef]);
+  }, [
+    ready,
+    handleCloseRequest,
+    flushActiveTab,
+    setTabs,
+    tabsRef,
+    ketcherRef,
+    loadingRef,
+    schedulerRef,
+  ]);
 
   // Ketcher's native Save As and image save call the aliased `file-saver`;
   // this handler routes the blob once the editor is ready.
@@ -738,6 +677,7 @@ export function useAppShell() {
     fileMenuOpenRef,
     setFileMenuOpen,
     tabsRef,
+    busyRef,
   ]);
 
   return {

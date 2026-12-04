@@ -109,8 +109,8 @@ describe("applyKetcherAppOptions", () => {
   });
 });
 
-describe("useAppShell init contract", () => {
-  const app = readSource("./useAppShell.ts");
+describe("useEditorSession init contract", () => {
+  const app = readSource("./useEditorSession.ts");
 
   it("enables server mode through applyKetcherAppOptions", () => {
     expect(app).toMatch(
