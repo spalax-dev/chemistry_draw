@@ -13,7 +13,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 import packageJson from "../../../package.json";
-import { declaredVersion } from "../../backstage";
+import { declaredVersion } from "../../core/backstage";
 import { tokens } from "../tokens";
 import { CARD, ROW, ROW_DIVIDER, ROW_META, SECTION_LEAD, SECTION_TITLE } from "./sectionStyles";
 

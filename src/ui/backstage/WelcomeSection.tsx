@@ -12,9 +12,13 @@
 
 import { useMemo, useState, type CSSProperties } from "react";
 
-import { activeTab, isUntouchedTab, tabTitle, type TabSet } from "../../tabs";
-import type { RecentRow } from "../../recentStructures";
-import { sampleTemplates, TEMPLATE_CARD_COUNT, type LibraryTemplate } from "../../templateLibrary";
+import { activeTab, isUntouchedTab, tabTitle, type TabSet } from "../../core/tabs";
+import type { RecentRow } from "../../services/recentLoader";
+import {
+  sampleTemplates,
+  TEMPLATE_CARD_COUNT,
+  type LibraryTemplate,
+} from "../../core/templateLibrary";
 import { Button } from "../Button";
 import { tokens } from "../tokens";
 import { RecentStructuresTable } from "./RecentStructuresTable";

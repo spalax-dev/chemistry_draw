@@ -12,12 +12,17 @@ import "ketcher-react/dist/index.css";
 import { Editor } from "ketcher-react";
 
 import packageJson from "../../package.json";
-import { Backstage } from "./Backstage";
-import { CloseGuardDialog, ErrorDialog, ExportDialog, NoticeDialog } from "./DocumentDialogs";
+import { Backstage } from "./backstage/Backstage";
+import {
+  CloseGuardDialog,
+  ErrorDialog,
+  ExportDialog,
+  NoticeDialog,
+} from "./dialogs/DocumentDialogs";
 import { EDITOR_BUTTONS } from "./editorButtons";
-import { FileMenu } from "./FileMenu";
-import { TabStrip } from "./TabStrip";
-import type { AppShell } from "../useAppShell";
+import { FileMenu } from "./menu/FileMenu";
+import { TabStrip } from "./tabs/TabStrip";
+import type { AppShell } from "../app/useAppShell";
 
 /** Props for {@link AppView}: the whole shell object from `useAppShell`. */
 export interface AppViewProps {

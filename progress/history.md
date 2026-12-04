@@ -646,3 +646,29 @@ re-review.
   composition root (<=200). Three executors touched source-contract suites
   outside their declared scope; each was formally added to `touches` before
   verification, never silently accepted.
+
+## US-103 — Impose order on the frontend tree
+
+- approved by: spalax-dev at 2026-12-04T20:55:28.544Z
+
+### US-103 evidence
+
+- branch: `us-103-frontend-order` (from `main` @ 37ac8cb), 7 activities.
+- src/ root is now exactly `main.tsx` and `vite-env.d.ts`; folders:
+  `app/`, `app/hooks/`, `contracts/`, `controllers/`, `core/`,
+  `services/`, `ui/` (with `ui/backstage|dialogs|menu|tabs`).
+- `appRoot.test.ts` enforces the strict root and the folder set.
+- deleted: `autosaveStore.ts` (zero refs) and the legacy `templates.ts`
+  facade; its mixed test kept the live Welcome contracts and became
+  `ui/backstage/welcomeTemplates.test.ts` (22 legacy tests removed).
+- renames: recentDetails->recentRows, appErrors->errorText,
+  indigoInfo->indigoApi, recentStructures->recentLoader, and the four
+  `*Commands` -> `*Controller`.
+- split: `recent` into core/recentList + services/recentStorage;
+  merge: documentView into core/document.
+- config: typedoc entryPoints recursive; vite `file-saver` alias follows
+  the moved shim.
+- gates: 581 Vitest tests, tsc clean, eslint --max-warnings 0 clean,
+  vite build ok, full story gate green. 95 files, +968/-1423.
+- approval: spalax-dev, 2026-12-04; NOT merged into main at the user's
+  request (branch kept).

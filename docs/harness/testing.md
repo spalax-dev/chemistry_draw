@@ -55,7 +55,8 @@ Test locations:
 | Area                        | Location                                                     | Runner                        |
 | --------------------------- | ------------------------------------------------------------ | ----------------------------- |
 | Sidecar behavior            | `src-tauri/sidecar/src/tests/`, registered in `tests/mod.rs` | `cargo test -p indigo-server` |
-| Pure frontend helpers       | `src/*.test.ts` (colocated)                                  | `pnpm test` (Vitest)          |
+| Pure frontend helpers       | `src/**/*.test.ts` (colocated)                               | `pnpm test` (Vitest)          |
+| Repo-wide config contracts  | `src/contracts/*.test.ts`                                    | `pnpm test` (Vitest)          |
 | Packaging/harness contracts | `scripts/lib/*.test.mjs`                                     | `node --test`                 |
 | Harness scheduling logic    | `scripts/harness-lib.spec.mjs`                               | `node --test`                 |
 
@@ -141,17 +142,19 @@ shape:
 These colocated Vitest suites own the 0.x workflow. Each owns one unit and fails
 until its module exists, which keeps the story-scoped TDD order honest.
 
-| Suite                      | Unit under test                                                       |
-| -------------------------- | --------------------------------------------------------------------- |
-| `backstage.test.ts`        | rail sections, default Welcome, unknown-id guard, declared version    |
-| `fileMenu.test.ts`         | command order, Open versus Import, recent section, popup wiring       |
-| `recent.test.ts`           | recent-documents list and the `localStorage` adapter                  |
-| `recentDetails.test.ts`    | size/date labels, Indigo check badge, preview content hash            |
-| `recentStructures.test.ts` | Recent structures rows and their degraded placeholders                |
-| `tabs.test.ts`             | tab creation/activation/close, titles, import, close-guard matrix     |
-| `pathUniqueness.test.ts`   | `pathKey`, owner lookup, Open activation and Save As refusal          |
-| `tabStore.test.ts`         | per-tab snapshot files, index, restore dedupe and discard cleanup     |
-| `templateLibrary.test.ts`  | real Structure Library mapping, SGroup-free preview, four-card sample |
+| Suite                                   | Unit under test                                                       |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| `core/backstage.test.ts`                | rail sections, default Welcome, unknown-id guard, declared version    |
+| `core/fileMenu.test.ts`                 | command order, Open versus Import, recent section, popup wiring       |
+| `core/recentList.test.ts`               | recent-documents list and the `localStorage` adapter                  |
+| `core/recentRows.test.ts`               | size/date labels, Indigo check badge, preview content hash            |
+| `services/recentLoader.test.ts`         | Recent structures rows and their degraded placeholders                |
+| `core/tabs.test.ts`                     | tab creation/activation/close, titles, import, close-guard matrix     |
+| `core/pathUniqueness.test.ts`           | `pathKey`, owner lookup, Open activation and Save As refusal          |
+| `services/tabStore.test.ts`             | per-tab snapshot files, index, restore dedupe and discard cleanup     |
+| `core/templateLibrary.test.ts`          | real Structure Library mapping, SGroup-free preview, four-card sample |
+| `ui/tabs/tabStrip.test.ts`              | tab-strip source, token and layout contract                           |
+| `ui/backstage/welcomeTemplates.test.ts` | Welcome cards, template insert and backstage source contracts         |
 
 Rules:
 
@@ -159,7 +162,7 @@ Rules:
   Structural rules (the rail is built from the model, an unknown id renders
   Welcome, the overlay owns no editor, the popup renders the model) are asserted
   against the component source, as §3 allows.
-- `tabStore.test.ts` replaces the Tauri fs/path adapters with an in-memory
+- `services/tabStore.test.ts` replaces the Tauri fs/path adapters with an in-memory
   filesystem so the write/clear queue and the discard index are exercised
   without a WebView. That is a boundary fake under §5, not a mocked unit.
 - Imago, OpenCV and the recognition path stay outside these suites and keep

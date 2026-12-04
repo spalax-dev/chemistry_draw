@@ -8,8 +8,8 @@
  */
 
 import ReactDOM from "react-dom/client";
-import App from "./App";
-import { initLogging } from "./logging";
+import App from "./app/App";
+import { initLogging } from "./services/logging";
 
 // Install before rendering so every console call and startup error is logged.
 initLogging();

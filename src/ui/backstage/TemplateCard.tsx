@@ -12,7 +12,7 @@
 
 import { useState, type CSSProperties } from "react";
 
-import type { LibraryTemplate, TemplateGroup } from "../../templateLibrary";
+import type { LibraryTemplate, TemplateGroup } from "../../core/templateLibrary";
 import type { TemplatePreviewState } from "./useTemplatePreview";
 import { tokens } from "../tokens";
 

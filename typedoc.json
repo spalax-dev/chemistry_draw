@@ -1,7 +1,7 @@
 {
   "$schema": "https://typedoc.org/schema.json",
   "name": "Chemistry Draw",
-  "entryPoints": ["src/*.ts", "src/*.tsx", "src/ui/*.ts", "src/ui/*.tsx"],
+  "entryPoints": ["src/**/*.ts", "src/**/*.tsx"],
   "entryPointStrategy": "expand",
   "exclude": ["**/*.test.ts", "**/*.test.tsx", "**/*.d.ts"],
   "excludeExternals": true,
