@@ -58,6 +58,27 @@ progress/               session state (current ignored) and durable history
 build/                  generated packages (ignored)
 ```
 
+## Removed legacy modules
+
+Two modules were deleted because nothing consumed them; keeping them would
+document a contract the app no longer has:
+
+- `src/autosaveStore.ts` — Tauri I/O for recovery snapshots with **zero
+  references** from `src/` or `scripts/`. The live autosave path is
+  `src/autosave.ts` (scheduler) plus `src/tabStore.ts` (per-tab snapshots);
+  `autosaveStore` was the abandoned earlier design.
+- `src/templates.ts` — the legacy curated ring pool. Only its own test imported
+  it, and its last line was a compatibility re-export
+  (`export { sampleTemplates as pickTemplates } from "./templateLibrary"`). The
+  Welcome cards read Ketcher's real Structure Library through
+  `src/templateLibrary.ts`; the facade and its curated descriptors were
+  therefore removed rather than moved.
+
+The mixed `src/templates.test.ts` was split at the same time: its legacy
+curated-template blocks went with the module, and the live Welcome,
+template-card and insert-failure contracts moved to
+`src/welcomeTemplates.test.ts`.
+
 ## Rules
 
 - New frontend modules go under `src/`, with their test beside them.
