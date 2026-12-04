@@ -27,7 +27,7 @@ const TEMPLATE_CARD_SOURCE = readFileSync(
   "utf8",
 );
 
-const APP_SOURCE = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
+const APP_SOURCE = readFileSync(new URL("./useAppShell.ts", import.meta.url), "utf8");
 
 const EDITOR_LIFECYCLE_SOURCE = readFileSync(
   new URL("./editorLifecycle.ts", import.meta.url),
