@@ -29,6 +29,11 @@ const TEMPLATE_CARD_SOURCE = readFileSync(
 
 const APP_SOURCE = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
 
+const BACKSTAGE_CONTROLLER_SOURCE = readFileSync(
+  new URL("./backstageController.ts", import.meta.url),
+  "utf8",
+);
+
 const KETCHER_OPTIONS_SOURCE = readFileSync(
   new URL("./ketcherOptions.ts", import.meta.url),
   "utf8",
@@ -164,8 +169,8 @@ describe("welcome template source contract", () => {
 describe("template tool reset contract", () => {
   it("calls cancelActiveTool first when opening the backstage", () => {
     const openBackstage = sourceBetween(
-      APP_SOURCE,
-      "const openBackstage = useCallback(",
+      BACKSTAGE_CONTROLLER_SOURCE,
+      "const openBackstage = (): void => {",
       "\n  const closeBackstage",
     );
 
@@ -374,9 +379,9 @@ describe("sgroup-free preview contract", () => {
 
   it("inserts the original entry KET without stripping it", () => {
     const insert = sourceBetween(
-      APP_SOURCE,
-      "const insertTemplate = useCallback(",
-      "\n  const applySetting",
+      BACKSTAGE_CONTROLLER_SOURCE,
+      "async insertTemplate(template: LibraryTemplate)",
+      "\n}",
     );
 
     expect(insert).toMatch(/setMolecule\(\s*template\.ket\s*\)/);

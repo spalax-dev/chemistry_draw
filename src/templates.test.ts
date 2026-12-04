@@ -403,6 +403,11 @@ const WELCOME_SECTION_SOURCE = readFileSync(
 
 const APP_SOURCE = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
 
+const BACKSTAGE_CONTROLLER_SOURCE = readFileSync(
+  new URL("./backstageController.ts", import.meta.url),
+  "utf8",
+);
+
 const BACKSTAGE_UI_SOURCE = readFileSync(new URL("./ui/Backstage.tsx", import.meta.url), "utf8");
 
 /**
@@ -571,15 +576,17 @@ describe("template cards before the editor is ready", () => {
 
 describe("template insert failure", () => {
   it("restores the active tab into the editor after a mid-insert failure", () => {
-    const insertStart = APP_SOURCE.indexOf("const insertTemplate = useCallback(");
+    const insertStart = BACKSTAGE_CONTROLLER_SOURCE.indexOf(
+      "async insertTemplate(template: LibraryTemplate): Promise<void> {",
+    );
 
     expect(insertStart).toBeGreaterThan(-1);
-    const insertSource = APP_SOURCE.slice(insertStart, APP_SOURCE.indexOf("\n  );", insertStart));
+    const insertSource = BACKSTAGE_CONTROLLER_SOURCE.slice(insertStart);
     const catchStart = insertSource.indexOf("} catch (error) {");
     const catchSource = insertSource.slice(catchStart);
 
     expect(catchStart).toBeGreaterThan(-1);
-    expect(catchSource).toContain("loadTabIntoEditor(activeTab(tabsRef.current))");
+    expect(catchSource).toContain("loadTabIntoEditor(activeTab(");
     expect(catchSource).not.toContain("setBackstageOpen(false)");
   });
 });
@@ -624,7 +631,9 @@ describe("welcome More templates", () => {
     expect(APP_SOURCE).toMatch(
       /import\s*\{[^}]*openStructureLibrary[^}]*\}\s*from\s*["']\.\/ketcherOptions["']/,
     );
-    expect(APP_SOURCE).toMatch(/setBackstageOpen\(false\);[\s\S]{0,160}?openStructureLibrary\(/);
+    expect(BACKSTAGE_CONTROLLER_SOURCE).toMatch(
+      /handleMoreTemplates[\s\S]{0,120}?setBackstageOpen\(false\);[\s\S]{0,400}?openStructureLibrary\(/,
+    );
     expect(APP_SOURCE).toMatch(/<Backstage[\s\S]{0,3000}?onMoreTemplates=\{/);
   });
 

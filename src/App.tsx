@@ -33,9 +33,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import packageJson from "../package.json";
 import {
-  applyExport,
   closeAfterSave,
-  exportFileName,
   saveAsTarget,
   saveRequest,
   type CloseChoice,
@@ -58,12 +56,8 @@ import {
   dirtyTabs,
   emptyTabSet,
   EMPTY_KET,
-  importedTab,
   isEmptyCanvasKet,
-  isUntouchedTab,
   newDocumentTarget,
-  pathBaseName,
-  resolveOpenTarget,
   tabDisplayName,
   tabTitle,
   updateTab,
@@ -90,7 +84,7 @@ import { Backstage } from "./ui/Backstage";
 import { EDITOR_BUTTONS } from "./ui/editorButtons";
 import { FileMenu } from "./ui/FileMenu";
 import { TabStrip } from "./ui/TabStrip";
-import { addRecent, loadRecent, removeRecent, saveRecent } from "./recent";
+import { addRecent, loadRecent, saveRecent } from "./recent";
 import { loadRecentStructures, type RecentRow } from "./recentStructures";
 import {
   buildLibraryTemplates,
@@ -99,6 +93,8 @@ import {
   type TemplateSource,
 } from "./templateLibrary";
 import { applyKetcherAppOptions, cancelActiveTool, openStructureLibrary } from "./ketcherOptions";
+import { createBackstageController } from "./backstageController";
+import { createFileCommands } from "./fileCommands";
 import type { FileMenuId } from "./fileMenu";
 
 /** The Save / Export helpers work on a document view of the active tab. */
@@ -859,361 +855,153 @@ function App() {
   }, [allocateTabId, loadTabIntoEditor, restartScheduler, setTabs, showError]);
 
   /**
-   * Shared Open plumbing: commit and flush the outgoing tab, reuse an untouched
-   * empty tab (else allocate one), load the file behind the loading flag, then
-   * record the target tab, its snapshot and the new index. A dirty tab is never
-   * replaced and Open never prompts.
+   * File commands live in `fileCommands.ts`; this factory binds the editor,
+   * the tab set, the file dialogs and the saver. It is built once from stable
+   * callbacks, so one instance serves every render.
    */
-  const openFileIntoTab = useCallback(
-    async (chosen: string, build: (id: string, text: string) => TabState): Promise<boolean> => {
-      const ketcher = ketcherRef.current;
-      if (!ketcher || busyRef.current) return false;
-
-      busyRef.current = true;
-      try {
-        const outgoing = activeTab(tabsRef.current);
-        const outgoingKet = await ketcher.getKet();
-        const committed = updateTab(tabsRef.current, outgoing.id, { ket: outgoingKet });
-        setTabs(committed);
-
-        const outgoingTab = committed.tabs.find((tab) => tab.id === outgoing.id);
-        if (outgoingTab) await writeTabSnapshot(outgoingTab, Date.now());
-
-        const text = await readTextFile(chosen);
-        const reuse = outgoingTab !== undefined && isUntouchedTab(outgoingTab);
-        const targetId = reuse ? outgoing.id : allocateTabId();
-        const target = build(targetId, text);
-
-        await loadTabIntoEditor(target);
-
-        const next = reuse
-          ? updateTab(tabsRef.current, targetId, {
-              path: target.path,
-              name: target.name,
-              ket: target.ket,
-              dirty: target.dirty,
-            })
-          : addTab(tabsRef.current, target);
-        setTabs(next);
-
-        const opened = next.tabs.find((tab) => tab.id === targetId);
-        if (opened) await writeTabSnapshot(opened, Date.now());
-        await writeTabIndex(
-          next.tabs.map((entry) => entry.id),
-          next.activeId,
-        );
-        restartScheduler();
-        return true;
-      } catch (error) {
-        loadingRef.current = false;
-        showError(`Could not open ${chosen}: ${describeError(error)}`);
-        return false;
-      } finally {
-        busyRef.current = false;
-      }
-    },
-    [allocateTabId, loadTabIntoEditor, restartScheduler, setTabs, showError],
+  const makeFileCommands = useCallback(
+    () =>
+      createFileCommands({
+        isDialogOpen: () => dialogOpenRef.current,
+        isBusy: () => busyRef.current,
+        getKetcher: () => ketcherRef.current,
+        getTabSet: () => tabsRef.current,
+        setTabSet: setTabs,
+        loadingRef,
+        busyRef,
+        allocateTabId,
+        loadTabIntoEditor,
+        restartScheduler,
+        writeTabSnapshot,
+        writeTabIndex,
+        readText: readTextFile,
+        activateTabById,
+        setNotice,
+        updateRecent,
+        startNewDocument,
+        saveActiveTab,
+        setExportOpen,
+        saveBlobAs,
+        showError,
+        openDialog,
+      }),
+    [
+      activateTabById,
+      allocateTabId,
+      loadTabIntoEditor,
+      restartScheduler,
+      saveActiveTab,
+      setTabs,
+      showError,
+      startNewDocument,
+      updateRecent,
+    ],
   );
-
-  /**
-   * A `.ket` file becomes the tab's document: it owns the path and stays clean.
-   * A path already held by a tab is not opened again: that tab is activated and
-   * the notice shows, before any file read (§5.10). The guard returns `true`
-   * because the request is satisfied — a recent entry must not be pruned.
-   */
-  const openProject = useCallback(
-    async (path: string): Promise<boolean> => {
-      const found = resolveOpenTarget(tabsRef.current, path);
-      if (found.kind === "activate") {
-        if (tabsRef.current.activeId !== found.tabId) await activateTabById(found.tabId);
-        setNotice({ title: "Already open", message: ALREADY_OPEN_MESSAGE });
-        return true;
-      }
-
-      const opened = await openFileIntoTab(path, (id, text) =>
-        createTab(id, {
-          path,
-          name: pathBaseName(path),
-          ket: text,
-          dirty: false,
-        }),
-      );
-      // A remembered entry moves to the front when reopened (§5.9).
-      if (opened) updateRecent((list) => addRecent(list, path));
-      return opened;
-    },
-    [activateTabById, openFileIntoTab, updateRecent],
-  );
-
-  /**
-   * Any other structure is imported clean: its content equals the source file,
-   * so no `.ket` path backs it until the first Save As.
-   */
-  const importStructure = useCallback(
-    (path: string) =>
-      openFileIntoTab(path, (id, text) => importedTab(id, text, pathBaseName(path))),
-    [openFileIntoTab],
-  );
-
-  /** File → Open…: `.ket` files only, routed through `openProject`. */
-  const openKetFile = useCallback(async () => {
-    const ketcher = ketcherRef.current;
-    if (!ketcher || busyRef.current) return;
-
-    try {
-      const chosen = await openDialog({
-        title: "Open",
-        multiple: false,
-        filters: [{ name: "Ketcher files", extensions: ["ket"] }],
-      });
-      if (typeof chosen !== "string") return;
-
-      await openProject(chosen);
-    } catch (error) {
-      showError(`Could not open the file: ${describeError(error)}`);
-    }
-  }, [openProject, showError]);
-
-  /** File → Import…: structure formats, routed through `importStructure`. */
-  const importStructureFile = useCallback(async () => {
-    const ketcher = ketcherRef.current;
-    if (!ketcher || busyRef.current) return;
-
-    try {
-      const chosen = await openDialog({
-        title: "Import",
-        multiple: false,
-        filters: [{ name: "Structures", extensions: ["mol", "smi", "inchi", "sdf", "rxn"] }],
-      });
-      if (typeof chosen !== "string") return;
-
-      await importStructure(chosen);
-    } catch (error) {
-      showError(`Could not import the file: ${describeError(error)}`);
-    }
-  }, [importStructure, showError]);
-
-  /** A recent entry opens through Open; a missing file is pruned (§5.9). */
-  const openRecentDocument = useCallback(
-    async (path: string) => {
-      if (busyRef.current) return;
-      const opened = await openProject(path);
-      if (!opened) updateRecent((list) => removeRecent(list, path));
-    },
-    [openProject, updateRecent],
-  );
-
-  const openBackstage = useCallback(() => {
-    // A template armed in the Structure Library must not follow the pointer
-    // over the backstage (§5.11, "Tool reset").
-    cancelActiveTool(ketcherRef.current);
-    setBackstageOpen(true);
-  }, []);
-  const closeBackstage = useCallback(() => setBackstageOpen(false), []);
-
-  /**
-   * Backstage commands reuse the File menu handlers. New/Open/Import and a tab
-   * switch close the overlay first; Save, Save As and Export keep it open so
-   * their dialogs render above it.
-   */
-  const handleBackstageNew = useCallback(() => {
-    setBackstageOpen(false);
-    void startNewDocument();
-  }, [startNewDocument]);
-
-  const handleBackstageOpen = useCallback(() => {
-    setBackstageOpen(false);
-    void openKetFile();
-  }, [openKetFile]);
-
-  const handleBackstageImport = useCallback(() => {
-    setBackstageOpen(false);
-    void importStructureFile();
-  }, [importStructureFile]);
-
-  const handleBackstageOpenRecent = useCallback(
-    (path: string) => {
-      setBackstageOpen(false);
-      void openRecentDocument(path);
-    },
-    [openRecentDocument],
-  );
-
-  const handleBackstageRemoveRecent = useCallback(
-    (path: string) => updateRecent((list) => removeRecent(list, path)),
-    [updateRecent],
-  );
-
-  const handleBackstageSwitchTab = useCallback(
-    (id: string) => {
-      setBackstageOpen(false);
-      void activateTabById(id);
-    },
-    [activateTabById],
-  );
-
-  /**
-   * **More templates** closes the overlay first, then opens Ketcher's real
-   * Structure Library, so its dialog is not trapped under the backstage. The
-   * store lookup is deferred one frame to let the overlay unmount.
-   */
-  const handleMoreTemplates = useCallback(() => {
-    setBackstageOpen(false);
-    requestAnimationFrame(() => {
-      if (!openStructureLibrary(ketcherRef.current)) {
-        showError("Could not open the structure library.");
-      }
-    });
-  }, [showError]);
-
-  /**
-   * A template card always opens a new tab. The outgoing tab is flushed first,
-   * then the descriptor is loaded behind the loading flag (so the programmatic
-   * `setMolecule` never dirties an incoming tab), serialized with `getKet` and
-   * committed as an unsaved document named after the template. The backstage
-   * closes only on success; an error shows in-app and leaves it open.
-   */
-  const insertTemplate = useCallback(
-    async (template: LibraryTemplate) => {
-      const ketcher = ketcherRef.current;
-      if (!ketcher || busyRef.current) return;
-
-      busyRef.current = true;
-      let editorReplaced = false;
-      try {
-        const outgoing = activeTab(tabsRef.current);
-        const outgoingKet = await ketcher.getKet();
-        const committed = updateTab(tabsRef.current, outgoing.id, { ket: outgoingKet });
-        setTabs(committed);
-
-        const outgoingTab = committed.tabs.find((tab) => tab.id === outgoing.id);
-        if (outgoingTab) await writeTabSnapshot(outgoingTab, Date.now());
-
-        const id = allocateTabId();
-        let ket: string;
-        loadingRef.current = true;
-        try {
-          // From here the canvas no longer shows the active tab, so a failure
-          // (even one thrown by `setMolecule` itself) must restore it.
-          editorReplaced = true;
-          await ketcher.setMolecule(template.ket);
-          ket = await ketcher.getKet();
-        } finally {
-          loadingRef.current = false;
-        }
-
-        const tab = createTab(id, {
-          ket,
-          path: null,
-          name: template.name,
-          dirty: true,
-        });
-        const next = addTab(tabsRef.current, tab);
-        setTabs(next);
-
-        await writeTabSnapshot(tab, Date.now());
-        await writeTabIndex(
-          next.tabs.map((entry) => entry.id),
-          next.activeId,
-        );
-        restartScheduler();
-        setBackstageOpen(false);
-      } catch (error) {
-        loadingRef.current = false;
-        // The canvas may already hold the template while `tabs` still points at
-        // the previous document: put the active tab back before reporting.
-        if (editorReplaced) {
-          try {
-            await loadTabIntoEditor(activeTab(tabsRef.current));
-          } catch (restoreError) {
-            console.error("[chemistry-draw] could not restore the editor:", restoreError);
-          }
-        }
-        showError(`Could not insert ${template.name}: ${describeError(error)}`);
-      } finally {
-        busyRef.current = false;
-      }
-    },
-    [allocateTabId, loadTabIntoEditor, restartScheduler, setTabs, showError],
-  );
-
-  /** Dispatches a File menu item id to the command it runs (§5.9). */
   const handleFileAction = useCallback(
-    (id: FileMenuId) => {
-      if (dialogOpenRef.current || busyRef.current) return;
-
-      switch (id) {
-        case "new":
-          void startNewDocument();
-          return;
-        case "open":
-          void openKetFile();
-          return;
-        case "import":
-          void importStructureFile();
-          return;
-        case "save":
-          void saveActiveTab("save");
-          return;
-        case "save-as":
-          void saveActiveTab("save-as");
-          return;
-        case "export":
-          setExportOpen(true);
-          return;
-      }
-    },
-    [importStructureFile, openKetFile, saveActiveTab, startNewDocument],
+    (id: FileMenuId) => makeFileCommands().handleFileAction(id),
+    [makeFileCommands],
+  );
+  const exportDocument = useCallback(
+    (format: ExportFormat) => makeFileCommands().exportDocument(format),
+    [makeFileCommands],
+  );
+  const openKetFile = useCallback(() => makeFileCommands().openKetFile(), [makeFileCommands]);
+  const importStructureFile = useCallback(
+    () => makeFileCommands().importStructureFile(),
+    [makeFileCommands],
+  );
+  const openRecentDocument = useCallback(
+    (path: string) => makeFileCommands().openRecentDocument(path),
+    [makeFileCommands],
   );
 
-  const exportDocument = useCallback(
-    async (format: ExportFormat) => {
-      setExportOpen(false);
-      const ketcher = ketcherRef.current;
-      if (!ketcher) return;
+  /**
+   * Backstage commands live in `backstageController.ts`; this factory binds the
+   * editor, the tab set and the file handlers. It is built inside the handlers,
+   * never during render, so the refs are read only when a command runs. The
+   * overlay ordering (cancel before open, close before New/Open/Import/switch,
+   * close only after a successful insert) is documented on that module.
+   */
+  const makeBackstageController = useCallback(
+    () =>
+      createBackstageController({
+        getKetcher: () => ketcherRef.current,
+        getTabSet: () => tabsRef.current,
+        setTabSet: setTabs,
+        loadingRef,
+        busyRef,
+        allocateTabId,
+        loadTabIntoEditor,
+        restartScheduler,
+        writeTabSnapshot,
+        writeTabIndex,
+        now: Date.now,
+        cancelActiveTool,
+        setBackstageOpen,
+        startNewDocument,
+        openKetFile,
+        importStructureFile,
+        openRecentDocument,
+        updateRecent,
+        activateTabById,
+        openStructureLibrary,
+        showError,
+        requestFrame: (callback) => requestAnimationFrame(callback),
+      }),
+    [
+      activateTabById,
+      allocateTabId,
+      importStructureFile,
+      loadTabIntoEditor,
+      openKetFile,
+      openRecentDocument,
+      restartScheduler,
+      setTabs,
+      showError,
+      startNewDocument,
+      updateRecent,
+    ],
+  );
 
-      try {
-        // Export is a separate file: the tab's path, format and dirty flag are
-        // unchanged.
-        const tab = activeTab(tabsRef.current);
-        const view = documentView(tab);
-        const { request } = applyExport(view, format);
-        const name = exportFileName(view.path, request.extension, view.name);
-
-        switch (request.source) {
-          case "getMolfile": {
-            const argument = request.argument === "v3000" ? "v3000" : "v2000";
-            const text = await ketcher.getMolfile(argument);
-            await saveBlobAs(new Blob([text], { type: "chemical/x-mdl-molfile" }), name);
-            break;
-          }
-          case "getSmiles": {
-            const text = await ketcher.getSmiles();
-            await saveBlobAs(new Blob([text], { type: "chemical/x-daylight-smiles" }), name);
-            break;
-          }
-          case "getInchi": {
-            const text = await ketcher.getInchi();
-            await saveBlobAs(new Blob([text], { type: "chemical/x-inchi" }), name);
-            break;
-          }
-          case "generateImage": {
-            // Render through Indigo so the blob goes to the saver; `exportImage`
-            // downloads directly and only supports SVG in Ketcher 3.18.
-            const outputFormat = request.argument === "svg" ? "svg" : "png";
-            const ket = await ketcher.getKet();
-            const image = await ketcher.generateImage(ket, { outputFormat });
-            await saveBlobAs(image, name);
-            break;
-          }
-        }
-      } catch (error) {
-        showError(
-          `Could not export ${format.toUpperCase()}: ${describeError(error)}. Try another format or another destination.`,
-        );
-      }
-    },
-    [showError],
+  const openBackstage = useCallback(
+    () => makeBackstageController().openBackstage(),
+    [makeBackstageController],
+  );
+  const closeBackstage = useCallback(
+    () => makeBackstageController().closeBackstage(),
+    [makeBackstageController],
+  );
+  const handleBackstageNew = useCallback(
+    () => makeBackstageController().handleBackstageNew(),
+    [makeBackstageController],
+  );
+  const handleBackstageOpen = useCallback(
+    () => makeBackstageController().handleBackstageOpen(),
+    [makeBackstageController],
+  );
+  const handleBackstageImport = useCallback(
+    () => makeBackstageController().handleBackstageImport(),
+    [makeBackstageController],
+  );
+  const handleBackstageOpenRecent = useCallback(
+    (path: string) => makeBackstageController().handleBackstageOpenRecent(path),
+    [makeBackstageController],
+  );
+  const handleBackstageRemoveRecent = useCallback(
+    (path: string) => makeBackstageController().handleBackstageRemoveRecent(path),
+    [makeBackstageController],
+  );
+  const handleBackstageSwitchTab = useCallback(
+    (id: string) => makeBackstageController().handleBackstageSwitchTab(id),
+    [makeBackstageController],
+  );
+  const handleMoreTemplates = useCallback(
+    () => makeBackstageController().handleMoreTemplates(),
+    [makeBackstageController],
+  );
+  const insertTemplate = useCallback(
+    (template: LibraryTemplate) => makeBackstageController().insertTemplate(template),
+    [makeBackstageController],
   );
 
   const destroyWindow = useCallback(async () => {
