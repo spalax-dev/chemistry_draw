@@ -63,22 +63,36 @@
   - should the OCSR pair preload at startup or on model install instead of on the
     first Recognize?
 
-## US-03 — Refactor the frontend and ship the small UI fixes
+## US-103 — Impose order on the frontend tree
 
-- status: pending
-- line: develop
-- value: The 1.x codebase becomes easier to navigate and maintain, and the accumulated small UI fixes from `main` reach 1.x users.
+- status: done
+- line: main
+- value: `src/` is a flat pile of 60+ modules: model, services, controllers,
+  React hooks and UI all sit at the same level, and near-duplicate names
+  (`templates`/`templateLibrary`, `recent`/`recentDetails`/`recentStructures`,
+  `tabs`/`tabStore`/`tabCommands`, `autosave`/`autosaveStore`) hide the
+  boundaries. New code has no obvious home, so the tree drifts. This story
+  groups the frontend by responsibility and leaves a documented rule.
 - acceptance:
-  - the `main` folder/code restructure is ported without changing the ML sidecar contracts or the B3 model flow
-  - the ported performance work and small UI fixes are in place
-  - the Phase D parity evidence and the recognition behaviour are unchanged, or the difference is measured and documented
-  - commits use `refactor`/`perf`/`fix` as appropriate
-  - `docs/planning/structure.md` describes the resulting tree
-  - the full harness is green
+  - `src/` is grouped by responsibility (app shell, controllers, services,
+    core, ui); only `main.tsx` and `vite-env.d.ts` stay at the root
+  - modules with no references are deleted, not moved (`autosaveStore`,
+    the legacy `templates` facade); live contracts are kept when a mixed
+    test also covers them
+  - modules whose name misstates the responsibility are renamed, and a
+    mixed module is split by responsibility (`recent`: list vs storage)
+  - every import, the Vite entry and the source-contract suites point at the
+    new paths; no compatibility re-export shims are left behind
+  - `docs/planning/structure.md` describes the resulting tree and the rule
+  - behaviour is unchanged: all suites green and the full harness green
+  - no module moves change the `.ket`/Export contract or the React data flow
 - open questions:
-  - which UI fixes are in scope, and which belong to the rebranding story?
-  - does the restructure include moving `target/`/`dist/` under `build/` (the Phase 2 note in `docs/DEVELOPMENT.md`)?
-  - is this a straight port from `main`, or a rewrite against the 1.x tree?
+  - resolved: `ui/` is subdivided into `dialogs/`, `menu/` and `tabs/`;
+    `backstage/` keeps its components and gains `Backstage.tsx`
+  - resolved: tests stay colocated with their module; the two suites that
+    walk `src/` recursively anchor their root explicitly
+  - resolved: only the Vite entry (`main.tsx`) and ambient types
+    (`vite-env.d.ts`) stay at the `src/` root
 
 ## US-04 — Validate Windows and Linux packages and add Playwright coverage
 
