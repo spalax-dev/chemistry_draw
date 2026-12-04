@@ -29,6 +29,11 @@ const TEMPLATE_CARD_SOURCE = readFileSync(
 
 const APP_SOURCE = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
 
+const EDITOR_LIFECYCLE_SOURCE = readFileSync(
+  new URL("./editorLifecycle.ts", import.meta.url),
+  "utf8",
+);
+
 const BACKSTAGE_CONTROLLER_SOURCE = readFileSync(
   new URL("./backstageController.ts", import.meta.url),
   "utf8",
@@ -182,9 +187,9 @@ describe("template tool reset contract", () => {
 
   it("calls cancelActiveTool before serializing and loading in activateTabById", () => {
     const activateTabById = sourceBetween(
-      APP_SOURCE,
-      "const activateTabById = useCallback(",
-      "\n  const saveActiveTab",
+      EDITOR_LIFECYCLE_SOURCE,
+      "const activateTabById = async (",
+      "\n\n  return { loadTabIntoEditor",
     );
 
     expect(activateTabById).toMatch(/cancelActiveTool\(/);

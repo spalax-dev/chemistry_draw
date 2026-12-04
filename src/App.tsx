@@ -44,13 +44,11 @@ import {
 import { createAutosaveScheduler, type AutosaveScheduler } from "./autosave";
 import { fetchWithTimeout } from "./fetchWithTimeout";
 import {
-  activateTab,
   activeTab,
   addTab,
   ALREADY_OPEN_MESSAGE,
   canSaveToPath,
   closeTab,
-  commitEditor,
   createTab,
   decideTabsCloseGuard,
   dirtyTabs,
@@ -94,6 +92,7 @@ import {
 } from "./templateLibrary";
 import { applyKetcherAppOptions, cancelActiveTool, openStructureLibrary } from "./ketcherOptions";
 import { createBackstageController } from "./backstageController";
+import { createEditorLifecycle } from "./editorLifecycle";
 import { createFileCommands } from "./fileCommands";
 import type { FileMenuId } from "./fileMenu";
 
@@ -540,120 +539,47 @@ function App() {
       .catch((error) => console.warn("[chemistry-draw] could not set the window title:", error));
   }, [tabSet]);
 
-  /** Loads a tab's content into the one editor without marking it dirty. */
-  const loadTabIntoEditor = useCallback(async (tab: TabState) => {
-    const ketcher = ketcherRef.current;
-    if (!ketcher) return;
-
-    loadingRef.current = true;
-    try {
-      await ketcher.setMolecule(tab.ket.trim().length > 0 ? tab.ket : EMPTY_KET);
-    } finally {
-      loadingRef.current = false;
-    }
-  }, []);
-
-  const restartScheduler = useCallback(() => {
-    const scheduler = schedulerRef.current;
-    if (scheduler === null) return;
-    scheduler.stop();
-    scheduler.start();
-  }, []);
-
   /**
-   * Writes the active tab's snapshot. The tab id is captured before the
-   * `getKet` await: if the active tab changes meanwhile the content belongs to
-   * the new tab and is discarded instead of written into the old one.
+   * The single-editor lifecycle lives in `editorLifecycle.ts`; this factory
+   * binds the mounted editor, the live tab set and the closing/busy/loading
+   * flags. It is built inside the handlers, never during render, so the refs
+   * are read only when a command runs. The flush guard order and the load/switch
+   * contract are documented on that module.
    */
-  const flushActiveTab = useCallback(async () => {
-    const ketcher = ketcherRef.current;
-    if (!ketcher) return;
+  const makeEditorLifecycle = useCallback(
+    () =>
+      createEditorLifecycle({
+        getKetcher: () => ketcherRef.current,
+        getTabSet: () => tabsRef.current,
+        setTabSet: setTabs,
+        loadingRef,
+        busyRef,
+        closingRef,
+        getScheduler: () => schedulerRef.current,
+        writeTabSnapshot,
+        writeTabIndex,
+        cancelActiveTool,
+        showError,
+        now: Date.now,
+      }),
+    [setTabs, showError],
+  );
 
-    // A close prompt, a Save/switch or a programmatic load owns the editor:
-    // a debounce firing now must not write a snapshot the caller is about to
-    // clear or replace.
-    if (closingRef.current || busyRef.current || loadingRef.current) return;
-
-    const outgoing = activeTab(tabsRef.current);
-    if (!outgoing.dirty) return;
-
-    try {
-      const ket = await ketcher.getKet();
-      // The guard is re-checked after every await: a close may have started
-      // while the editor serialized.
-      if (closingRef.current || busyRef.current || loadingRef.current) return;
-      if (tabsRef.current.activeId !== outgoing.id) return;
-
-      // A Save may have completed while the editor serialized: that tab is
-      // clean now and the pending autosave must not dirty it again.
-      const current = tabsRef.current.tabs.find((tab) => tab.id === outgoing.id);
-      if (!current || !current.dirty) return;
-
-      const next = commitEditor(tabsRef.current, outgoing.id, ket);
-      setTabs(next);
-
-      const written = next.tabs.find((tab) => tab.id === outgoing.id);
-      if (!written) return;
-      await writeTabSnapshot(written, Date.now());
-      // Do not let a flush that started before a Discard republish the index
-      // after the survivors were fixed.
-      if (closingRef.current || busyRef.current || loadingRef.current) return;
-      await writeTabIndex(
-        next.tabs.map((tab) => tab.id),
-        next.activeId,
-      );
-    } catch (error) {
-      console.warn("[chemistry-draw] autosave failed:", error);
-    }
-  }, [setTabs]);
-
-  /**
-   * Switches the single editor to another tab: serialize the outgoing tab,
-   * flush it, load the target behind the loading flag, then activate it. The
-   * outgoing dirty flag is left as-is; a programmatic load never dirties the
-   * incoming tab.
-   */
+  const loadTabIntoEditor = useCallback(
+    (tab: TabState) => makeEditorLifecycle().loadTabIntoEditor(tab),
+    [makeEditorLifecycle],
+  );
+  const restartScheduler = useCallback(
+    () => makeEditorLifecycle().restartScheduler(),
+    [makeEditorLifecycle],
+  );
+  const flushActiveTab = useCallback(
+    () => makeEditorLifecycle().flushActiveTab(),
+    [makeEditorLifecycle],
+  );
   const activateTabById = useCallback(
-    async (id: string) => {
-      const ketcher = ketcherRef.current;
-      if (!ketcher || busyRef.current) return;
-      if (tabsRef.current.activeId === id) return;
-
-      const target = tabsRef.current.tabs.find((tab) => tab.id === id);
-      if (!target) return;
-
-      // An armed template tool must not follow the pointer onto the tab that is
-      // about to be loaded (§5.11, "Tool reset").
-      cancelActiveTool(ketcher);
-
-      busyRef.current = true;
-      try {
-        const outgoing = activeTab(tabsRef.current);
-        const ket = await ketcher.getKet();
-
-        const committed = updateTab(tabsRef.current, outgoing.id, { ket });
-        setTabs(committed);
-
-        const outgoingTab = committed.tabs.find((tab) => tab.id === outgoing.id);
-        if (outgoingTab) await writeTabSnapshot(outgoingTab, Date.now());
-
-        await loadTabIntoEditor(target);
-
-        const next = activateTab(tabsRef.current, id);
-        setTabs(next);
-        await writeTabIndex(
-          next.tabs.map((tab) => tab.id),
-          next.activeId,
-        );
-        restartScheduler();
-      } catch (error) {
-        loadingRef.current = false;
-        showError(`Could not switch document: ${describeError(error)}`);
-      } finally {
-        busyRef.current = false;
-      }
-    },
-    [loadTabIntoEditor, restartScheduler, setTabs, showError],
+    (id: string) => makeEditorLifecycle().activateTabById(id),
+    [makeEditorLifecycle],
   );
 
   /** Saves the active tab; Save As asks for a destination. */
