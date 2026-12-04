@@ -5,10 +5,10 @@
  * Startup restore is silent, so there is no recovery dialog.
  */
 
-import { closeGuardCopy, type CloseGuardAction } from "../core/closeGuardCopy";
-import type { CloseChoice, ExportFormat } from "../core/document";
-import { Button, type ButtonVariant } from "./Button";
-import { Dialog } from "./Dialog";
+import { closeGuardCopy, type CloseGuardAction } from "../../core/closeGuardCopy";
+import type { CloseChoice, ExportFormat } from "../../core/document";
+import { Button, type ButtonVariant } from "../Button";
+import { Dialog } from "../Dialog";
 
 const PARAGRAPH = { margin: "0 0 8px" } as const;
 

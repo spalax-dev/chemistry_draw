@@ -16,9 +16,9 @@ import {
   type KeyboardEvent,
 } from "react";
 
-import { FILE_MENU_ITEMS, RECENT_SECTION_LABEL, type FileMenuId } from "../core/fileMenu";
-import { recentName } from "../core/recentList";
-import { tokens } from "./tokens";
+import { FILE_MENU_ITEMS, RECENT_SECTION_LABEL, type FileMenuId } from "../../core/fileMenu";
+import { recentName } from "../../core/recentList";
+import { tokens } from "../tokens";
 
 /**
  * Props for {@link FileMenu}: the recent `.ket` paths, the callbacks that run a

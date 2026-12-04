@@ -206,7 +206,10 @@ describe("App settings wiring removal", () => {
  * label and the removed Settings pane are checked against the source
  * (`docs/conventions.md` §6.8).
  */
-const BACKSTAGE_UI_SOURCE = readFileSync(new URL("../ui/Backstage.tsx", import.meta.url), "utf8");
+const BACKSTAGE_UI_SOURCE = readFileSync(
+  new URL("../ui/backstage/Backstage.tsx", import.meta.url),
+  "utf8",
+);
 
 /** The `<header>` element that carries the brand, opening tag to closing tag. */
 function headerSource(): string {
@@ -266,7 +269,7 @@ function renderSectionSource(): string {
 describe("backstage unknown section fallback", () => {
   it("imports normalizeSection from the backstage model", () => {
     expect(BACKSTAGE_UI_SOURCE).toMatch(
-      /import\s*\{[^}]*\bnormalizeSection\b[^}]*\}\s*from\s*["']\.\.\/core\/backstage["']/,
+      /import\s*\{[^}]*\bnormalizeSection\b[^}]*\}\s*from\s*["']\.\.\/\.\.\/core\/backstage["']/,
     );
   });
 
@@ -398,7 +401,7 @@ describe("backstage Models section", () => {
 
   it("is imported and rendered for the models id by the backstage", () => {
     expect(BACKSTAGE_UI_SOURCE).toMatch(
-      /import\s+\{\s*ModelsSection\s*\}\s+from\s+["']\.\/backstage\/ModelsSection["']/,
+      /import\s+\{\s*ModelsSection\s*\}\s+from\s+["']\.\/ModelsSection["']/,
     );
     expect(BACKSTAGE_UI_SOURCE).toMatch(/case\s+"models":[\s\S]{0,200}?<ModelsSection\s*\/>/);
   });

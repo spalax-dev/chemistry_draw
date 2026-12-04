@@ -9,9 +9,9 @@
 
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 
-import { tabTitle, type TabSet, type TabState } from "../core/tabs";
+import { tabTitle, type TabSet, type TabState } from "../../core/tabs";
 import { HomeButton } from "./HomeButton";
-import { tokens } from "./tokens";
+import { tokens } from "../tokens";
 
 /**
  * Props for {@link TabStrip}: the backstage hook, optional `leading` chrome

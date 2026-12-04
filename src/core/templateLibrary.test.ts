@@ -20,7 +20,10 @@ const WELCOME_SECTION_SOURCE = readFileSync(
   "utf8",
 );
 
-const BACKSTAGE_UI_SOURCE = readFileSync(new URL("../ui/Backstage.tsx", import.meta.url), "utf8");
+const BACKSTAGE_UI_SOURCE = readFileSync(
+  new URL("../ui/backstage/Backstage.tsx", import.meta.url),
+  "utf8",
+);
 
 const TEMPLATE_CARD_SOURCE = readFileSync(
   new URL("../ui/backstage/TemplateCard.tsx", import.meta.url),

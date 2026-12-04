@@ -18,16 +18,16 @@ import {
   DEFAULT_BACKSTAGE_SECTION,
   normalizeSection,
   type BackstageSectionId,
-} from "../core/backstage";
-import type { LibraryTemplate } from "../core/templateLibrary";
-import type { RecentRow } from "../services/recentLoader";
-import type { TabSet } from "../core/tabs";
-import { Button } from "./Button";
-import { AboutSection } from "./backstage/AboutSection";
-import { ModelsSection } from "./backstage/ModelsSection";
-import { OpenSection } from "./backstage/OpenSection";
-import { WelcomeSection } from "./backstage/WelcomeSection";
-import { tokens } from "./tokens";
+} from "../../core/backstage";
+import type { LibraryTemplate } from "../../core/templateLibrary";
+import type { RecentRow } from "../../services/recentLoader";
+import type { TabSet } from "../../core/tabs";
+import { Button } from "../Button";
+import { AboutSection } from "./AboutSection";
+import { ModelsSection } from "./ModelsSection";
+import { OpenSection } from "./OpenSection";
+import { WelcomeSection } from "./WelcomeSection";
+import { tokens } from "../tokens";
 
 /**
  * Props for {@link Backstage}. Every command is a callback owned by `App`; the

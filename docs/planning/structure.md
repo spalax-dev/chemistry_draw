@@ -61,9 +61,23 @@ src/                    React + Ketcher frontend
     previewCache.ts     on-disk structure-preview cache
     tabStore.ts         per-tab recovery snapshots and discards on the filesystem
     fileSaver.ts        routed blob and text writer (Tauri fs + browser download)
-  ui/
+  ui/                   presentational React components; imports no controller,
+                        service call or domain decision
     AppView.tsx         presentational shell: strip, File menu, editor, backstage
-    ...                 dialogs, buttons and design tokens
+    Button.tsx          shared button and its variants
+    Dialog.tsx          shared dialog frame
+    tokens.ts           design tokens
+    editorButtons.ts    editor action button definitions
+    dialogs/
+      DocumentDialogs.tsx close-guard, error, export and notice dialogs
+    menu/
+      FileMenu.tsx      File menu trigger and popup
+    tabs/
+      TabStrip.tsx      tab strip chrome
+      HomeButton.tsx    backstage home trigger
+    backstage/
+      Backstage.tsx     backstage overlay: rail and section router
+      ...               welcome, open, models and about sections plus helpers
   *.test.ts(x)          colocated Vitest suites
 
 src-tauri/              Tauri host

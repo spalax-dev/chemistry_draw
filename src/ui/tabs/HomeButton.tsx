@@ -8,7 +8,7 @@
 
 import { useState, type CSSProperties } from "react";
 
-import { tokens } from "./tokens";
+import { tokens } from "../tokens";
 
 /** Props for {@link HomeButton}: `onClick` opens the backstage overlay. */
 export interface HomeButtonProps {

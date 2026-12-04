@@ -22,7 +22,7 @@ import { tokens } from "./ui/tokens";
  * top/left/right edges on every tab.
  */
 const STRIP_SOURCE = readFileSync(
-  fileURLToPath(new URL("./ui/TabStrip.tsx", import.meta.url)),
+  fileURLToPath(new URL("./ui/tabs/TabStrip.tsx", import.meta.url)),
   "utf8",
 );
 

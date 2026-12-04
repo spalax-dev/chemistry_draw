@@ -75,7 +75,10 @@ const BACKSTAGE_CONTROLLER_SOURCE = readFileSync(
   "utf8",
 );
 
-const BACKSTAGE_UI_SOURCE = readFileSync(new URL("./ui/Backstage.tsx", import.meta.url), "utf8");
+const BACKSTAGE_UI_SOURCE = readFileSync(
+  new URL("./ui/backstage/Backstage.tsx", import.meta.url),
+  "utf8",
+);
 
 /**
  * The Welcome grid is a pure function of the viewport width and an injected
@@ -451,7 +454,7 @@ describe("backstage Open pane", () => {
   it("is wired for the open section and no longer imports RecentSection", () => {
     expect(BACKSTAGE_UI_SOURCE).not.toContain("RecentSection");
     expect(BACKSTAGE_UI_SOURCE).toMatch(
-      /import\s+\{\s*OpenSection\s*\}\s+from\s+["']\.\/backstage\/OpenSection["']/,
+      /import\s+\{\s*OpenSection\s*\}\s+from\s+["']\.\/OpenSection["']/,
     );
     expect(BACKSTAGE_UI_SOURCE).toMatch(/case\s+"open":[\s\S]{0,300}?<OpenSection\b/);
   });
