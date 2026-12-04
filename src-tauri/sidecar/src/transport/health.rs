@@ -10,6 +10,16 @@ use serde_json::json;
 use crate::ffi::{imago, indigo};
 use crate::state::AppState;
 
+/// `GET /v2/health` — diagnostic snapshot for bug reports.
+///
+/// Returns liveness and environment details as JSON: `status`, `version`,
+/// `pid`, `port`, `uptime_seconds`, `indigo_version`, `imago_versions` and an
+/// `imago_worker` object (`found`, `path`) reporting whether the OCR worker
+/// binary exists next to the sidecar. On Windows the worker is always absent
+/// because that build ships no Imago backend.
+///
+/// Infallible: no request body and no fallible backend call, so it never
+/// produces an [`crate::error::AppError`].
 pub async fn get_health(State(state): State<AppState>) -> Json<serde_json::Value> {
     tracing::info!("GET /v2/health");
 

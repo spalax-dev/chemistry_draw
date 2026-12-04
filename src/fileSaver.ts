@@ -1,3 +1,11 @@
+/**
+ * The `file-saver` alias used by Ketcher's Save As and image save. Under Tauri a
+ * registered `FileSaverRegistration` routes the blob by format to the real save
+ * path; outside Tauri, or with no handler, the blob downloads instead.
+ *
+ * `registerFileSaver` installs the handler at startup and `resetFileSaver`
+ * removes it; `saveBlobAs` and `writeTextFileAt` are the explicit write routes.
+ */
 import { isTauri } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeTextFile, writeFile } from "@tauri-apps/plugin-fs";
@@ -10,6 +18,11 @@ export type FileSaverHandler = (blob: Blob, filename: string) => void | Promise<
 /** Reports a failed save without throwing back into Ketcher. */
 export type FileSaverErrorReporter = (error: unknown) => void;
 
+/**
+ * The handler `saveAs` delegates to under Tauri, plus how to report a failure.
+ * Installed with `registerFileSaver`; the handler routes the blob by format
+ * (`.ket`, Molfile, image) and the reporter surfaces the error to the UI.
+ */
 export interface FileSaverRegistration {
   handle: FileSaverHandler;
   onError?: FileSaverErrorReporter;

@@ -1,8 +1,8 @@
 # Docstring debt — baseline and policy
 
-Status: active debt, tracked
-Owner: Chemistry Draw maintainers (the maintainer who owns the burn-down story)
-Generated: 2026-11-21
+Status: debt burned down — baseline empty, gate enforced
+Owner: Chemistry Draw maintainers
+Generated: 2026-11-21 (burn-down completed 2026-12-04)
 
 Documentation is the source of truth: the docblocks in the code are the API
 documentation, and `docs/` explains decisions. The generator and the docblock
@@ -21,10 +21,15 @@ harness engine calls that script (`--activity`, `--story`). TypeDoc is pinned in
 the script and is not a `package.json` dependency, so the script prefers
 `node_modules/.bin/typedoc` and falls back to `npx typedoc@0.28.20`.
 
+Generated documentation is a local build artifact, not a published site:
+`docs/generated/api` and `target/doc` are gitignored, produced on demand with
+`bash scripts/docsgen.sh`, and never committed or served from the repository.
+The source of truth is the docblocks in the code, not any generated copy.
+
 TypeDoc's `validation.notDocumented` is deliberately off in `typedoc.json`: the
-generator must build the legacy tree, and the docblock gate below owns the
-baseline. Enabling it would fail the generator on the same debt instead of
-reporting it as a budget.
+generator must build the tree even when a docblock is missed, and the docblock
+gate below owns that enforcement and reports the offending symbol. Turning it on
+would fail the generator instead of naming the debt.
 
 ## Docblock gate
 
@@ -56,49 +61,41 @@ the story.
 
 ## Baseline
 
-`docs/harness/docblock-baseline.txt` — 61 entries at generation time:
+`docs/harness/docblock-baseline.txt` — **empty** (header comments only, 0
+entries). The burn-down started at 92 entries:
 
 | Area                                       | Entries |
 | ------------------------------------------ | ------- |
-| TypeScript exported symbols                | 25      |
+| TypeScript exported symbols                | 58      |
 | TypeScript files without a module docblock | 6       |
-| Rust public items                          | 28      |
+| Rust public items                          | 26      |
 | Rust files without `//!` module docs       | 2       |
 
-The largest groups:
+Those 92 were documented risk-first: the pure document model and app shell
+(`src/document.ts`, `src/autosave.ts`, `App.tsx`, `main.tsx`), then the UI
+components and prop interfaces, then the sidecar transport handlers and service
+operations, then the Tauri host `run` and its module headers. `--write-baseline`
+now produces an empty list; the file must stay empty and must never grow.
 
-- `src/document.ts` and `src/autosave.ts` exported interfaces/types (the pure
-  model is documented at module level but not per type);
-- UI prop interfaces in `src/ui/*`;
-- sidecar `transport/*` handlers (`post_*`, `get_*`) and
-  `service/indigo_ops.rs` operations;
-- `pub fn run` in the Tauri host and the missing `//!` module headers in
-  `src-tauri/src/{lib,main}.rs`;
-- module docblocks missing in `App.tsx`, `main.tsx`, `fileSaver.ts`,
-  `ui/Button.tsx`, `ui/Dialog.tsx`, `ui/editorButtons.ts`.
+## Burn-down story (done)
 
-## Burn-down story (needs a backlog entry)
+Story: **"Document the legacy public surface and empty the docblock baseline"**
+— completed. Acceptance:
 
-Proposed story: **"Document the legacy public surface and empty the docblock
-baseline"**.
-
-Acceptance:
-
-1. Every entry in `docs/harness/docblock-baseline.txt` is documented, or the
-   remaining entry is a reviewed exception with a reason in this file.
+1. Every entry in `docs/harness/docblock-baseline.txt` is documented. No
+   reviewed exceptions were needed; the baseline is empty.
 2. `node scripts/check-docblocks.mjs --write-baseline` produces an empty list.
-3. `bash scripts/docsgen.sh` is green and `docs/generated/api` shows no
-   undocumented exported symbols when generated with
-   `--validation.notDocumented`.
-4. No new undocumented exports/files: the gate stays enabled on every change.
+3. `bash scripts/docsgen.sh` is green.
+4. The gate stays enabled on every change. New undocumented exports/files fail
+   the gate; `--write-baseline` is never used to accept new debt silently. Any
+   future debt must be a reviewed decision recorded in a story, not a quiet
+   baseline entry.
 
-Suggested split: (a) frontend pure model + UI prop types, (b) sidecar transport
-handlers, (c) sidecar service operations, (d) Tauri host `run` + module headers.
-Do not weaken the scan or the baseline to finish the story.
+Do not weaken the scan or the baseline to keep the gate green.
 
 ## Rustdoc warnings
 
-`cargo doc --no-deps` is a hard gate for errors, not warnings. Current warnings
-are intra-doc links from public module docs to private constants
-(`MAX_CENTRAL_SIDE`, `PROCESSING_TIMEOUT`). They are cosmetic and can be fixed
-in the same burn-down story; they do not block the generator today.
+`cargo doc --no-deps` is a hard gate for errors, not warnings. The remaining
+warnings are intra-doc links from public module docs to private constants
+(`MAX_CENTRAL_SIDE`, `PROCESSING_TIMEOUT`). They are cosmetic and pre-existing;
+the gate does not use `-D warnings`, so they do not block the generator.

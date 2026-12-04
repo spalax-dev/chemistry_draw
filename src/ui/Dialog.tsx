@@ -1,3 +1,9 @@
+/**
+ * The modal dialog primitive shared by the document workflow. It renders its
+ * content above the editor (Ketcher stays mounted), traps and restores focus,
+ * and treats Escape as the caller's least-destructive cancel.
+ */
+
 import {
   useEffect,
   useId,
@@ -19,6 +25,11 @@ const FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(",");
 
+/**
+ * Props for {@link Dialog}. The title and body render the content, `actions`
+ * becomes the bottom button row and `onCancel` runs on Escape or the backdrop
+ * cancel path.
+ */
 export interface DialogProps {
   /** Visible title; also labels the dialog for assistive technology. */
   title: string;

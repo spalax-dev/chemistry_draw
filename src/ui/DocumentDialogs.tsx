@@ -21,6 +21,11 @@ const EXPORT_OPTIONS: { format: ExportFormat; label: string }[] = [
   { format: "png", label: "PNG image" },
 ];
 
+/**
+ * Props for {@link CloseGuardDialog}: the document name and dirty count build
+ * the copy, `allowSave` decides whether the Save action is offered and
+ * `onChoice` receives the user's answer.
+ */
 export interface CloseGuardDialogProps {
   /** Base name of the document the prompt is about (single dirty tab). */
   documentName: string;
@@ -79,6 +84,10 @@ export function CloseGuardDialog({
   );
 }
 
+/**
+ * Props for {@link ExportDialog}: `onExport` receives the chosen
+ * {@link ExportFormat} and `onCancel` dismisses the picker without exporting.
+ */
 export interface ExportDialogProps {
   onExport: (format: ExportFormat) => void;
   onCancel: () => void;
@@ -122,6 +131,10 @@ export function ExportDialog({ onExport, onCancel }: ExportDialogProps) {
   );
 }
 
+/**
+ * Props for {@link ErrorDialog}: the failure `message` shown in the body and
+ * `onClose` for the single Close action (Escape dismisses it too).
+ */
 export interface ErrorDialogProps {
   message: string;
   onClose: () => void;
@@ -144,6 +157,10 @@ export function ErrorDialog({ message, onClose }: ErrorDialogProps) {
   );
 }
 
+/**
+ * Props for {@link NoticeDialog}: the caller-supplied `title` and `message`
+ * plus `onClose` for the single OK acknowledgement.
+ */
 export interface NoticeDialogProps {
   title: string;
   /** One sentence stating the situation; the caller owns the copy. */

@@ -1,3 +1,8 @@
+/**
+ * Ketcher toolbar configuration owned by the app: the `buttons` map passed to
+ * `Editor` so native commands are hidden in favour of the app's File menu.
+ */
+
 import type { ButtonsConfig } from "ketcher-react";
 
 /**

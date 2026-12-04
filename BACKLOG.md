@@ -533,7 +533,7 @@
 
 ## US-101 — Burn down the documentation baseline
 
-- status: pending
+- status: done
 - line: main
 - value: the docblock gate is honest only if the debt it baselines has an owner
   and shrinks. The baseline records the legacy symbols that predate the rule, and
@@ -548,8 +548,11 @@
   - `docs/harness/docstring-debt.md` records the remaining count and the next
     module
 - open questions:
-  - order by symbol count or by user-facing risk?
-  - does the generated docs publish to the site, or stay local artifacts?
+  - resolved: risk first (document model and app shell, then UI, then the
+    sidecar contract, then the host), then sweep the remainder by count
+  - resolved: the generated docs stay local artifacts (`docs/generated/`,
+    `target/doc`, both gitignored), built on demand with
+    `bash scripts/docsgen.sh`; nothing is published
 
 ---
 

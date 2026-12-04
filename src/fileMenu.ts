@@ -7,6 +7,10 @@
 /** Identifiers for the commands rendered above the recent section. */
 export type FileMenuId = "new" | "open" | "import" | "save" | "save-as" | "export";
 
+/**
+ * One File-menu entry: the command id `App` dispatches and the literal label it
+ * renders. Iterated from `FILE_MENU_ITEMS`, never constructed ad hoc.
+ */
 export interface FileMenuItem {
   id: FileMenuId;
   label: string;

@@ -10,6 +10,10 @@
 /** Action the dialog offers, in the order it is rendered. */
 export type CloseGuardAction = "save" | "discard" | "cancel";
 
+/**
+ * Resolved copy for the close-guard dialog: the title, the two body lines and
+ * the buttons in render order. Built by `closeGuardCopy` and rendered directly.
+ */
 export interface CloseGuardCopy {
   /** Sentence-case dialog title; `Save changes?` only when Save is offered. */
   title: string;
@@ -19,6 +23,10 @@ export interface CloseGuardCopy {
   actions: CloseGuardAction[];
 }
 
+/**
+ * State the close guard knows at decision time: which documents are dirty and
+ * whether a save is possible. Fed to `closeGuardCopy` to choose the copy branch.
+ */
 export interface CloseGuardCopyInput {
   /** Base name of the document (single dirty document only). */
   documentName: string;

@@ -29,6 +29,12 @@ import { OpenSection } from "./backstage/OpenSection";
 import { WelcomeSection } from "./backstage/WelcomeSection";
 import { tokens } from "./tokens";
 
+/**
+ * Props for {@link Backstage}. Every command is a callback owned by `App`; the
+ * data props (`templates`, `recentStructures`, versions, tabs) are read-only
+ * inputs the overlay renders, with `templatesLoading` /
+ * `recentStructuresLoading` controlling the skeleton and loading rows.
+ */
 export interface BackstageProps {
   onClose: () => void;
   onNew: () => void;
@@ -254,6 +260,10 @@ function unavailablePreview(): Promise<string> {
   return Promise.reject(new Error("Template preview renderer is not wired"));
 }
 
+/**
+ * Renders the full-window backstage: the branded top bar, the roving-focus
+ * section rail and the selected pane (Welcome, Open, Models or About).
+ */
 export function Backstage({
   onClose,
   onNew,

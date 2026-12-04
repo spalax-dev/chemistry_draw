@@ -153,6 +153,11 @@ function TemplatePreviewArea({ preview }: { preview?: TemplatePreviewState }) {
   );
 }
 
+/**
+ * Props for {@link TemplateCard}: the library `template`, its optional
+ * `preview` state, the `onTemplate` insert callback and `disabled` (true until
+ * the editor can load a structure).
+ */
 export interface TemplateCardProps {
   /** The real library entry the card stands for. */
   template: LibraryTemplate;
@@ -163,6 +168,10 @@ export interface TemplateCardProps {
   disabled?: boolean;
 }
 
+/**
+ * Renders one template as a button card: the preview area (image, rendering
+ * hint or no-preview line), the template name and its group label.
+ */
 export function TemplateCard({
   template,
   preview,

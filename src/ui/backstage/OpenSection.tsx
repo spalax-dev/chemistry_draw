@@ -22,6 +22,10 @@ import {
   SUBHEADING,
 } from "./sectionStyles";
 
+/**
+ * Props for {@link OpenSection}: the shared recent rows and loading flag, the
+ * open / remove callbacks and the current tabs for the Switch list.
+ */
 export interface OpenSectionProps {
   /** The same rows `App` loaded for Welcome (`loadRecentStructures`). */
   recentStructures: RecentRow[];
@@ -33,6 +37,11 @@ export interface OpenSectionProps {
   onSwitchTab: (id: string) => void;
 }
 
+/**
+ * Renders the Open pane: the shared Recent structures table with a Remove
+ * action, then every open tab with a Switch button (disabled for the active
+ * tab).
+ */
 export function OpenSection({
   recentStructures,
   recentStructuresLoading,

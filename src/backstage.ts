@@ -5,6 +5,10 @@
 
 export type BackstageSectionId = "welcome" | "open" | "models" | "about";
 
+/**
+ * One entry in the backstage rail: a stable id the shell switches on plus the
+ * sentence-case label the rail renders.
+ */
 export interface BackstageSection {
   id: BackstageSectionId;
   label: string;
