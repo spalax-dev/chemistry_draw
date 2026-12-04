@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { AutosaveScheduler } from "./core/autosave";
-import { createCloseCommands, type CloseCommandsDeps } from "./closeCommands";
-import type { SaveOutcome } from "./core/document";
-import { createTab, type TabSet } from "./core/tabs";
+import type { AutosaveScheduler } from "../core/autosave";
+import { createCloseCommands, type CloseCommandsDeps } from "./closeController";
+import type { SaveOutcome } from "../core/document";
+import { createTab, type TabSet } from "../core/tabs";
 
 /** Builds a Save fake that accepts the command's `mode` with a concrete outcome. */
 function saveMock(outcome: SaveOutcome) {

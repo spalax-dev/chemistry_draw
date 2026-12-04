@@ -30,12 +30,12 @@ const TEMPLATE_CARD_SOURCE = readFileSync(
 const LIBRARY_SOURCE = readFileSync(new URL("../useLibrary.ts", import.meta.url), "utf8");
 
 const EDITOR_LIFECYCLE_SOURCE = readFileSync(
-  new URL("../editorLifecycle.ts", import.meta.url),
+  new URL("../controllers/editorLifecycle.ts", import.meta.url),
   "utf8",
 );
 
 const BACKSTAGE_CONTROLLER_SOURCE = readFileSync(
-  new URL("../backstageController.ts", import.meta.url),
+  new URL("../controllers/backstageController.ts", import.meta.url),
   "utf8",
 );
 

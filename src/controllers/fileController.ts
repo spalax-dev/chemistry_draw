@@ -6,7 +6,7 @@
  * The controller owns no React state and no Tauri I/O. Every effect it needs —
  * the dialog/busy flags, the editor, the tab set, the file dialogs, the saver
  * and the error reporter — is injected, so the dispatch rules are exercised
- * directly in `fileCommands.test.ts`.
+ * directly in `fileController.test.ts`.
  *
  * ## Dispatch table
  *
@@ -43,9 +43,9 @@ import {
   exportFileName,
   type DocumentState,
   type ExportFormat,
-} from "./core/document";
-import type { FileMenuId } from "./core/fileMenu";
-import { addRecent, removeRecent } from "./core/recentList";
+} from "../core/document";
+import type { FileMenuId } from "../core/fileMenu";
+import { addRecent, removeRecent } from "../core/recentList";
 import {
   activeTab,
   addTab,
@@ -58,7 +58,7 @@ import {
   updateTab,
   type TabSet,
   type TabState,
-} from "./core/tabs";
+} from "../core/tabs";
 
 /** The dialog options the open/import commands pass to the injected dialog. */
 export interface FileDialogOptions {

@@ -1,8 +1,8 @@
 import type { Ketcher } from "ketcher-core";
 import { describe, expect, it, vi } from "vitest";
 
-import { ALREADY_OPEN_MESSAGE, createTab, type TabSet } from "./core/tabs";
-import { createSaveCommands, type SaveCommandsDeps } from "./saveCommands";
+import { ALREADY_OPEN_MESSAGE, createTab, type TabSet } from "../core/tabs";
+import { createSaveCommands, type SaveCommandsDeps } from "./saveController";
 
 interface Harness {
   deps: SaveCommandsDeps;

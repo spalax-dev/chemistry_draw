@@ -19,13 +19,15 @@ src/                    React + Ketcher frontend
     useRecents.ts       recent-document list and the Welcome rows
     useLibrary.ts       structure-library data and preview rendering
     useAppCommands.ts   instantiates the command controllers, returns handlers
-  controllers:          pure, dependency-injected command and lifecycle rules
+  controllers/          command and lifecycle decisions, dependency-injected:
+                        they receive their state, refs and callbacks as
+                        arguments, hold no JSX and import no React
     backstageController.ts backstage open/close and the workflow commands it dispatches
-    fileCommands.ts     File menu dispatch table and the Export dialog command
     editorLifecycle.ts  Ketcher load/switch, autosave restart and snapshot flush
-    saveCommands.ts     Save, Save As and the routed blob writer
-    closeCommands.ts    window and per-tab close guards and window destroy
-    tabCommands.ts      new document, tab cycles, restore and title decisions
+    fileController.ts   File menu dispatch table and the Export dialog command
+    saveController.ts   Save, Save As and the routed blob writer
+    closeController.ts  window and per-tab close guards and window destroy
+    tabController.ts    new document, tab cycles, restore and title decisions
   core:                 pure code: no React, no DOM/localStorage, no Tauri, no
                         Ketcher. "Pure" is about isolation from the runtime,
                         not "domain": these modules carry UI-copy and command
@@ -124,9 +126,16 @@ template-card and insert-failure contracts moved to
   needs any of those runtimes belongs in `src/services/` or the UI tree, never
   in `core/`. This is enforced by review and by the import discipline; `core/`
   must not import from `services/`.
-- The `controllers:` label in the tree names a concern, not (yet) a folder:
-  those modules are flat files in `src/`. `core/` and `services/` are real
-  folders.
+- `src/controllers/` holds the command and lifecycle **decisions**: the rules a
+  command or lifecycle follows, kept out of React. A controller takes its state,
+  refs and callbacks as injected dependencies (a `*Deps` interface), holds no
+  JSX and imports no React; the hook that owns the live state
+  (`src/useAppCommands.ts`) instantiates it. Every command module is named
+  `<concern>Controller.ts` (`fileController.ts`, `saveController.ts`,
+  `closeController.ts`, `tabController.ts`, `backstageController.ts`); the
+  editor lifecycle keeps its `editorLifecycle.ts` name because it is a
+  lifecycle, not a command controller. Controllers may import `core/` and, when
+  the rule needs an adapter, a `services/` function passed in by the caller.
 - New host commands go under `src-tauri/src/`; chemistry stays in the sidecar.
 - New sidecar routes follow `transport/ → service/ → ffi/`; the layers never
   point backwards.

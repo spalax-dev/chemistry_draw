@@ -4,7 +4,7 @@
  *
  * `startNewDocument` and `cycleTabs` are dependency-injected so the tab rules
  * can be exercised without React or Tauri. `App.tsx` binds the live refs, the
- * editor and the tab store; `tabCommands.test.ts` supplies fakes. The remaining
+ * editor and the tab store; `tabController.test.ts` supplies fakes. The remaining
  * helpers are pure and drive the two small effects that used to inline their
  * decisions.
  *
@@ -39,7 +39,7 @@ import {
   updateTab,
   type TabSet,
   type TabState,
-} from "./core/tabs";
+} from "../core/tabs";
 
 /**
  * Everything the tab controller reads or triggers. `App.tsx` binds these to its

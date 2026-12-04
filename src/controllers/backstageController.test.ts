@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { Ketcher } from "ketcher-core";
 
 import { createBackstageController, type BackstageControllerDeps } from "./backstageController";
-import { createTab, type TabSet } from "./core/tabs";
-import type { LibraryTemplate } from "./core/templateLibrary";
+import { createTab, type TabSet } from "../core/tabs";
+import type { LibraryTemplate } from "../core/templateLibrary";
 
 const TEMPLATE: LibraryTemplate = {
   id: "benzene",

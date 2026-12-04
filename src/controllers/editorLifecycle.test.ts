@@ -2,7 +2,7 @@ import type { Ketcher } from "ketcher-core";
 import { describe, expect, it, vi } from "vitest";
 
 import { createEditorLifecycle, type EditorLifecycleDeps } from "./editorLifecycle";
-import { createTab, updateTab, EMPTY_KET, type TabSet } from "./core/tabs";
+import { createTab, updateTab, EMPTY_KET, type TabSet } from "../core/tabs";
 
 interface Harness {
   deps: EditorLifecycleDeps;

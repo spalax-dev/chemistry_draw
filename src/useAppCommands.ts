@@ -7,8 +7,8 @@
  * presentational shell already uses.
  *
  * It holds **no domain decisions of its own**. The rules live in the tested
- * controllers (`editorLifecycle.ts`, `saveCommands.ts`, `tabCommands.ts`,
- * `fileCommands.ts`, `backstageController.ts`, `closeCommands.ts`); this hook
+ * controllers (`controllers/editorLifecycle.ts`, `controllers/saveController.ts`, `controllers/tabController.ts`,
+ * `controllers/fileController.ts`, `controllers/backstageController.ts`, `controllers/closeController.ts`); this hook
  * only instantiates them with the live refs and mirrors the wrappers the shell
  * calls. The factories are built inside the handlers, never during render, so
  * each command reads the refs at call time; the one instance-per-render
@@ -35,12 +35,12 @@ import {
 import { hasFileSaverHandler, saveBlobAs, writeTextFileAt } from "./services/fileSaver";
 import type { LibraryTemplate } from "./core/templateLibrary";
 import { cancelActiveTool, openStructureLibrary } from "./services/ketcherOptions";
-import { createBackstageController } from "./backstageController";
-import { createCloseCommands, type ClosePrompt } from "./closeCommands";
-import { createEditorLifecycle } from "./editorLifecycle";
-import { createFileCommands } from "./fileCommands";
-import { createSaveCommands } from "./saveCommands";
-import { createTabCommands } from "./tabCommands";
+import { createBackstageController } from "./controllers/backstageController";
+import { createCloseCommands, type ClosePrompt } from "./controllers/closeController";
+import { createEditorLifecycle } from "./controllers/editorLifecycle";
+import { createFileCommands } from "./controllers/fileController";
+import { createSaveCommands } from "./controllers/saveController";
+import { createTabCommands } from "./controllers/tabController";
 import type { TabSet, TabState } from "./core/tabs";
 
 /** The shared state, refs and handlers the command controllers bind. */
@@ -164,7 +164,7 @@ export function useAppCommands({
   const closeChoiceRef = useRef<((choice: CloseChoice) => void) | null>(null);
 
   /**
-   * The single-editor lifecycle lives in `editorLifecycle.ts`; this factory
+   * The single-editor lifecycle lives in `controllers/editorLifecycle.ts`; this factory
    * binds the mounted editor, the live tab set and the closing/busy/loading
    * flags. It is built inside the handlers, never during render, so the refs
    * are read only when a command runs. The flush guard order and the load/switch
@@ -207,7 +207,7 @@ export function useAppCommands({
   );
 
   /**
-   * Save holds the destination and `.ket` rules in `saveCommands.ts`; this
+   * Save holds the destination and `.ket` rules in `controllers/saveController.ts`; this
    * factory binds the editor, the tab set, the dialogs, the saver and
    * `setTabs`. It is built inside the handlers so each call reads the live refs.
    */
@@ -241,7 +241,7 @@ export function useAppCommands({
   );
 
   /**
-   * Tab commands live in `tabCommands.ts`; this factory binds the editor, the
+   * Tab commands live in `controllers/tabController.ts`; this factory binds the editor, the
    * live tab set, the flags and the tab store. It is built inside the handlers
    * so each call reads the current refs. The new-document and cycle rules are
    * documented on that module.
@@ -286,7 +286,7 @@ export function useAppCommands({
   );
 
   /**
-   * File commands live in `fileCommands.ts`; this factory binds the editor,
+   * File commands live in `controllers/fileController.ts`; this factory binds the editor,
    * the tab set, the file dialogs and the saver. It is built once from stable
    * callbacks, so one instance serves every render.
    */
@@ -354,7 +354,7 @@ export function useAppCommands({
   );
 
   /**
-   * Backstage commands live in `backstageController.ts`; this factory binds the
+   * Backstage commands live in `controllers/backstageController.ts`; this factory binds the
    * editor, the tab set and the file handlers. It is built inside the handlers,
    * never during render, so the refs are read only when a command runs. The
    * overlay ordering (cancel before open, close before New/Open/Import/switch,
@@ -449,7 +449,7 @@ export function useAppCommands({
 
   /**
    * Close holds the prompt answers and the scheduler freeze/resume in
-   * `closeCommands.ts`; this factory binds the live tabs, flags, scheduler,
+   * `controllers/closeController.ts`; this factory binds the live tabs, flags, scheduler,
    * snapshot erasers, window and error reporter. It is built inside the
    * handlers so each call reads the current refs.
    */

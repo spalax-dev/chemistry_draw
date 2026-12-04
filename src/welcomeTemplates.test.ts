@@ -71,7 +71,7 @@ const APP_SOURCE = readFileSync(new URL("./ui/AppView.tsx", import.meta.url), "u
 const COMMANDS_SOURCE = readFileSync(new URL("./useAppCommands.ts", import.meta.url), "utf8");
 
 const BACKSTAGE_CONTROLLER_SOURCE = readFileSync(
-  new URL("./backstageController.ts", import.meta.url),
+  new URL("./controllers/backstageController.ts", import.meta.url),
   "utf8",
 );
 

@@ -8,8 +8,8 @@ import {
   restoredTabSet,
   windowTitleTarget,
   type TabCommandsDeps,
-} from "./tabCommands";
-import { createTab, EMPTY_KET, type TabSet } from "./core/tabs";
+} from "./tabController";
+import { createTab, EMPTY_KET, type TabSet } from "../core/tabs";
 
 interface Harness {
   deps: TabCommandsDeps;

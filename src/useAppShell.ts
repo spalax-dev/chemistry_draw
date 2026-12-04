@@ -16,7 +16,7 @@ import { useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-import { windowTitleTarget } from "./tabCommands";
+import { windowTitleTarget } from "./controllers/tabController";
 import { useAppCommands } from "./useAppCommands";
 import { useDialogs } from "./useDialogs";
 import { useEditorSession } from "./useEditorSession";
@@ -86,7 +86,7 @@ export function useAppShell() {
   });
 
   // Window title mirrors the active tab and keeps `tabTitle`'s dirty marker;
-  // only the desktop shell writes it (see `tabCommands.ts`).
+  // only the desktop shell writes it (see `controllers/tabController.ts`).
   useEffect(() => {
     const title = windowTitleTarget(tabSet, isTauri());
     if (title === null) return;

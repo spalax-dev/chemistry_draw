@@ -7,7 +7,7 @@
  * the prompt state and its resolver, the live tab set, the busy/closing flags,
  * the autosave scheduler, the snapshot erasers, the window and the error
  * reporter — is injected, so the decision flow is exercised directly in
- * `closeCommands.test.ts`.
+ * `closeController.test.ts`.
  *
  * ## Prompt answers
  *
@@ -34,8 +34,8 @@
  * index. A clean tab closes without a prompt.
  */
 
-import type { AutosaveScheduler } from "./core/autosave";
-import { closeAfterSave, type CloseChoice, type SaveOutcome } from "./core/document";
+import type { AutosaveScheduler } from "../core/autosave";
+import { closeAfterSave, type CloseChoice, type SaveOutcome } from "../core/document";
 import {
   activeTab,
   closeTab,
@@ -44,7 +44,7 @@ import {
   tabDisplayName,
   type TabSet,
   type TabState,
-} from "./core/tabs";
+} from "../core/tabs";
 
 /** The window close prompt: names the dirty set and whether Save is offered. */
 export interface WindowClosePrompt {

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Ketcher } from "ketcher-core";
 
-import { createFileCommands, type FileCommandsDeps } from "./fileCommands";
-import { createTab, type TabSet } from "./core/tabs";
+import { createFileCommands, type FileCommandsDeps } from "./fileController";
+import { createTab, type TabSet } from "../core/tabs";
 
 interface Harness {
   deps: FileCommandsDeps;

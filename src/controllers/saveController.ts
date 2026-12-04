@@ -5,7 +5,7 @@
  * The controller owns no React state and no Tauri I/O. Every effect it needs —
  * the mounted editor, the live tab set, the destination dialog, the filesystem
  * writers, the recent list and the error reporter — is injected, so the write
- * ordering is exercised directly in `saveCommands.test.ts`.
+ * ordering is exercised directly in `saveController.test.ts`.
  *
  * ## Save versus Save As
  *
@@ -33,10 +33,10 @@
 
 import type { Ketcher } from "ketcher-core";
 
-import { saveAsTarget, saveRequest, type SaveOutcome } from "./core/document";
-import { documentView } from "./core/document";
-import { addRecent } from "./core/recentList";
-import { routeSavedBlob } from "./core/saveRoute";
+import { saveAsTarget, saveRequest, type SaveOutcome } from "../core/document";
+import { documentView } from "../core/document";
+import { addRecent } from "../core/recentList";
+import { routeSavedBlob } from "../core/saveRoute";
 import {
   activeTab,
   ALREADY_OPEN_MESSAGE,
@@ -44,7 +44,7 @@ import {
   updateTab,
   type TabSet,
   type TabState,
-} from "./core/tabs";
+} from "../core/tabs";
 
 /** The destination dialog options Save and Save As pass to the injected dialog. */
 export interface SaveDialogOptions {

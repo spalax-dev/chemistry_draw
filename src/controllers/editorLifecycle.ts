@@ -38,7 +38,7 @@
 
 import type { Ketcher } from "ketcher-core";
 
-import type { AutosaveScheduler } from "./core/autosave";
+import type { AutosaveScheduler } from "../core/autosave";
 import {
   activateTab,
   activeTab,
@@ -47,7 +47,7 @@ import {
   updateTab,
   type TabSet,
   type TabState,
-} from "./core/tabs";
+} from "../core/tabs";
 
 /**
  * Everything the lifecycle controller reads or triggers. `App.tsx` binds these
