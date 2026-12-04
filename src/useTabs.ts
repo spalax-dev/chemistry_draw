@@ -11,7 +11,7 @@
 
 import { useCallback, useRef, useState, type MutableRefObject } from "react";
 
-import { emptyTabSet, type TabSet } from "./tabs";
+import { emptyTabSet, type TabSet } from "./core/tabs";
 import { readTabSet, type RestoredTabSet } from "./tabStore";
 
 /** The tab state and accessors the shell and the command factories share. */

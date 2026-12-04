@@ -9,7 +9,7 @@
 
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 
-import { tabTitle, type TabSet, type TabState } from "../tabs";
+import { tabTitle, type TabSet, type TabState } from "../core/tabs";
 import { HomeButton } from "./HomeButton";
 import { tokens } from "./tokens";
 

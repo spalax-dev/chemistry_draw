@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const TEMPLATE_LIBRARY_SOURCE = readFileSync(
-  new URL("./templateLibrary.ts", import.meta.url),
+  new URL("./core/templateLibrary.ts", import.meta.url),
   "utf8",
 );
 
@@ -14,7 +14,7 @@ const TEMPLATE_LIBRARY_SOURCE = readFileSync(
  */
 describe("TEMPLATE_CARD_COUNT", () => {
   it("exports the constant from the template library", async () => {
-    const library = await import("./templateLibrary");
+    const library = await import("./core/templateLibrary");
 
     expect("TEMPLATE_CARD_COUNT" in library).toBe(true);
     expect(library.TEMPLATE_CARD_COUNT).toBe(4);
@@ -25,7 +25,7 @@ describe("TEMPLATE_CARD_COUNT", () => {
   });
 
   it("samples at most four cards whatever the library size", async () => {
-    const { sampleTemplates, TEMPLATE_CARD_COUNT } = await import("./templateLibrary");
+    const { sampleTemplates, TEMPLATE_CARD_COUNT } = await import("./core/templateLibrary");
 
     for (const size of [1, 4, 7, 40]) {
       const entries = Array.from({ length: size }, (_, index) => ({ id: `template-${index}` }));
@@ -93,10 +93,10 @@ describe("welcome responsive template wiring", () => {
     expect(WELCOME_SECTION_SOURCE).not.toMatch(/\bTEMPLATES\b/);
     expect(WELCOME_SECTION_SOURCE).not.toMatch(/\bpickTemplates\b/);
     expect(WELCOME_SECTION_SOURCE).toMatch(
-      /import\s*\{[^}]*\bsampleTemplates\b[^}]*\}\s*from\s*["']\.\.\/\.\.\/templateLibrary["']/,
+      /import\s*\{[^}]*\bsampleTemplates\b[^}]*\}\s*from\s*["']\.\.\/\.\.\/core\/templateLibrary["']/,
     );
     expect(WELCOME_SECTION_SOURCE).toMatch(
-      /import\s*\{[^}]*\bTEMPLATE_CARD_COUNT\b[^}]*\}\s*from\s*["']\.\.\/\.\.\/templateLibrary["']/,
+      /import\s*\{[^}]*\bTEMPLATE_CARD_COUNT\b[^}]*\}\s*from\s*["']\.\.\/\.\.\/core\/templateLibrary["']/,
     );
     expect(WELCOME_SECTION_SOURCE).toMatch(/templates\??:/);
     expect(WELCOME_SECTION_SOURCE).toMatch(/renderPreview\??:/);
@@ -192,7 +192,7 @@ describe("template card previews", () => {
  */
 describe("welcome template skeletons", () => {
   it("renders exactly four skeletons from TEMPLATE_CARD_COUNT", async () => {
-    const { TEMPLATE_CARD_COUNT } = await import("./templateLibrary");
+    const { TEMPLATE_CARD_COUNT } = await import("./core/templateLibrary");
 
     expect(TEMPLATE_CARD_COUNT).toBe(4);
     expect(WELCOME_SECTION_SOURCE).toMatch(
@@ -330,7 +330,7 @@ describe("welcome Back to editor", () => {
   it("derives hasDocument from the tab set with isUntouchedTab", () => {
     expect(WELCOME_SECTION_SOURCE).toMatch(/tabs\??:/);
     expect(WELCOME_SECTION_SOURCE).toMatch(
-      /import\s*\{[^}]*\bisUntouchedTab\b[^}]*\}\s*from\s*["']\.\.\/\.\.\/tabs["']/,
+      /import\s*\{[^}]*\bisUntouchedTab\b[^}]*\}\s*from\s*["']\.\.\/\.\.\/core\/tabs["']/,
     );
     expect(WELCOME_SECTION_SOURCE).toMatch(
       /const hasDocument = tabs\.tabs\.some\(\s*\(tab\) => !isUntouchedTab\(tab\)\s*\)/,
@@ -351,7 +351,7 @@ describe("welcome Back to editor", () => {
 
   it("labels the action with tabTitle so the dirty marker shows", () => {
     expect(WELCOME_SECTION_SOURCE).toMatch(
-      /import\s*\{[^}]*tabTitle[^}]*\}\s*from\s*["']\.\.\/\.\.\/tabs["']/,
+      /import\s*\{[^}]*tabTitle[^}]*\}\s*from\s*["']\.\.\/\.\.\/core\/tabs["']/,
     );
     expect(WELCOME_SECTION_SOURCE).toMatch(
       /Back to editor — \{[^}]*tabTitle\(|`Back to editor — \$\{[^}]*tabTitle\(/,

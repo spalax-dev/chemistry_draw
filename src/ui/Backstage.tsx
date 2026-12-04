@@ -18,10 +18,10 @@ import {
   DEFAULT_BACKSTAGE_SECTION,
   normalizeSection,
   type BackstageSectionId,
-} from "../backstage";
-import type { LibraryTemplate } from "../templateLibrary";
+} from "../core/backstage";
+import type { LibraryTemplate } from "../core/templateLibrary";
 import type { RecentRow } from "../recentStructures";
-import type { TabSet } from "../tabs";
+import type { TabSet } from "../core/tabs";
 import { Button } from "./Button";
 import { AboutSection } from "./backstage/AboutSection";
 import { ModelsSection } from "./backstage/ModelsSection";

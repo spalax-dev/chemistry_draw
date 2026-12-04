@@ -35,7 +35,7 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
 }));
 
 import { clearTabSnapshot, readTabSet, writeTabSnapshot } from "./tabStore";
-import { createTab } from "./tabs";
+import { createTab } from "./core/tabs";
 
 const STRUCTURE = '{"root":{"nodes":[]}}';
 const BENZENE = "/home/jorge/Documents/benzene.ket";

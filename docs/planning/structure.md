@@ -26,14 +26,27 @@ src/                    React + Ketcher frontend
     saveCommands.ts     Save, Save As and the routed blob writer
     closeCommands.ts    window and per-tab close guards and window destroy
     tabCommands.ts      new document, tab cycles, restore and title decisions
+  core:                 pure code: no React, no DOM/localStorage, no Tauri, no
+                        Ketcher. "Pure" is about isolation from the runtime,
+                        not "domain": these modules carry UI-copy and command
+                        rules as well as the document and tab model.
+    document.ts         open/save/export request shapes, naming and the tab
+                        projection Save and Export consume
+    tabs.ts             tab state, titles and the close-guard decision
+    autosave.ts         debounced autosave scheduler and snapshot contract
+    backstage.ts        backstage section ids, labels and the unknown-id guard
+    closeGuardCopy.ts   copy for the close-guard prompt
+    fileMenu.ts         File menu items and recent-section label
+    saveRoute.ts        routes a saved blob to its download/write destination
     shortcuts.ts        pure keyboard-shortcut matcher and consumption rule
+    templateLibrary.ts  pure mapper from Structure Library entries to templates
+    recentList.ts       pure recent-document list operations
+    recentRows.ts       recent-row formatting and preview file names
+    errorText.ts        user-facing error copy and normalization
   services:             I/O and adapters kept out of the React tree
     indigoInfo.ts       sidecar discovery: poll /v2/info, parse the real port
     structureLibrary.ts deferred, cached Structure Library build
-    appErrors.ts        user-facing error copy and normalization
-    documentView.ts     tab-to-document adapter for Save and Export
-  tabs.ts               tab state, titles and the close-guard decision
-  document.ts           open/save/export request shapes and naming
+    recentStorage.ts    localStorage adapter for the recent-document list
   ketcherOptions.ts     private Ketcher seams (library, armed tool, server mode)
   ui/
     AppView.tsx         presentational shell: strip, File menu, editor, backstage
@@ -95,8 +108,15 @@ template-card and insert-failure contracts moved to
 - `src/useShellEffects.ts` owns the effects that bind the composed state to the
   editor and the window. Effect order and dependency arrays are part of its
   contract; moving an effect must not change them.
-- The `controllers:` and `services:` labels in the tree name concerns, not
-  folders: those modules are flat files in `src/`.
+- `src/core/` is defined by **purity**, not by domain: its modules import no
+  React, no DOM or `localStorage`, no Tauri API and no Ketcher. They may hold
+  UI copy and command rules as well as the document/tab model. A module that
+  needs any of those runtimes belongs in `src/services/` or the UI tree, never
+  in `core/`. This is enforced by review and by the import discipline; `core/`
+  must not import from `services/`.
+- The `controllers:` label in the tree names a concern, not (yet) a folder:
+  those modules are flat files in `src/`. `core/` and `services/` are real
+  folders.
 - New host commands go under `src-tauri/src/`; chemistry stays in the sidecar.
 - New sidecar routes follow `transport/ → service/ → ffi/`; the layers never
   point backwards.

@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import type { Ketcher } from "ketcher-core";
 
 import { libraryBuild, loadLibraryTemplates } from "./structureLibrary";
-import { previewKetWithoutSgroups, type LibraryTemplate } from "./templateLibrary";
+import { previewKetWithoutSgroups, type LibraryTemplate } from "./core/templateLibrary";
 
 /** The state the library reads and previews are keyed on. */
 export interface UseLibraryOptions {

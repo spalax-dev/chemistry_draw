@@ -12,7 +12,7 @@ import {
   type BackstageSection,
   type BackstageSectionId,
 } from "./backstage";
-import { EDITOR_BUTTONS } from "./ui/editorButtons";
+import { EDITOR_BUTTONS } from "../ui/editorButtons";
 
 const SECTION_IDS: BackstageSectionId[] = ["welcome", "open", "models", "about"];
 
@@ -128,11 +128,11 @@ describe("declaredVersion", () => {
 });
 
 /** `src/`, its non-test modules and the two paths the Settings section occupied. */
-const SRC_ROOT = fileURLToPath(new URL("./", import.meta.url));
+const SRC_ROOT = fileURLToPath(new URL("../", import.meta.url));
 
-const SETTINGS_SECTION_URL = new URL("./ui/backstage/SettingsSection.tsx", import.meta.url);
+const SETTINGS_SECTION_URL = new URL("../ui/backstage/SettingsSection.tsx", import.meta.url);
 
-const SETTINGS_MODEL_URL = new URL("./settingsModel.ts", import.meta.url);
+const SETTINGS_MODEL_URL = new URL("../settingsModel.ts", import.meta.url);
 
 /** Every non-test `.ts`/`.tsx` module under `src/`. */
 function sourceFiles(): string[] {
@@ -187,7 +187,7 @@ describe("settings module removal", () => {
  * the toolbar's own settings dialog stays the only settings surface
  * (`docs/architecture.md` §5.11).
  */
-const COMMANDS_SOURCE = readFileSync(new URL("./useAppCommands.ts", import.meta.url), "utf8");
+const COMMANDS_SOURCE = readFileSync(new URL("../useAppCommands.ts", import.meta.url), "utf8");
 
 describe("App settings wiring removal", () => {
   it.each([
@@ -206,7 +206,7 @@ describe("App settings wiring removal", () => {
  * label and the removed Settings pane are checked against the source
  * (`docs/conventions.md` §6.8).
  */
-const BACKSTAGE_UI_SOURCE = readFileSync(new URL("./ui/Backstage.tsx", import.meta.url), "utf8");
+const BACKSTAGE_UI_SOURCE = readFileSync(new URL("../ui/Backstage.tsx", import.meta.url), "utf8");
 
 /** The `<header>` element that carries the brand, opening tag to closing tag. */
 function headerSource(): string {
@@ -266,7 +266,7 @@ function renderSectionSource(): string {
 describe("backstage unknown section fallback", () => {
   it("imports normalizeSection from the backstage model", () => {
     expect(BACKSTAGE_UI_SOURCE).toMatch(
-      /import\s*\{[^}]*\bnormalizeSection\b[^}]*\}\s*from\s*["']\.\.\/backstage["']/,
+      /import\s*\{[^}]*\bnormalizeSection\b[^}]*\}\s*from\s*["']\.\.\/core\/backstage["']/,
     );
   });
 
@@ -310,7 +310,7 @@ type ButtonEntry = { hidden?: boolean };
 const EDITOR_BUTTONS_CONFIG = EDITOR_BUTTONS as unknown as Record<string, ButtonEntry | undefined>;
 
 const EDITOR_BUTTONS_SOURCE = readFileSync(
-  new URL("./ui/editorButtons.ts", import.meta.url),
+  new URL("../ui/editorButtons.ts", import.meta.url),
   "utf8",
 );
 
@@ -366,7 +366,7 @@ describe("backstage Save & Export removal", () => {
  * §6.8): a heading plus a muted note, no list, no actions. There is no DOM test
  * runner, so the pane and its wiring are checked against the source.
  */
-const MODELS_SECTION_URL = new URL("./ui/backstage/ModelsSection.tsx", import.meta.url);
+const MODELS_SECTION_URL = new URL("../ui/backstage/ModelsSection.tsx", import.meta.url);
 
 function modelsSectionSource(): string {
   return existsSync(MODELS_SECTION_URL) ? readFileSync(MODELS_SECTION_URL, "utf8") : "";

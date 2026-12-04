@@ -1,39 +1,13 @@
 /**
- * Recent-document list helpers and the localStorage adapter
- * (`docs/architecture.md` §5.9, `docs/conventions.md` §6.4).
- *
- * The list operations are pure: they never mutate their input, dedupe by the
- * exact path string and keep the newest path first, capped at `RECENT_LIMIT`.
+ * `localStorage` adapter for the recent-document list. The pure list rules live
+ * in `core/recentList.ts`; this service only reads and writes the browser store
+ * and degrades silently when storage is unavailable or blocked.
  */
 
-/** Maximum number of remembered documents. */
-export const RECENT_LIMIT = 10;
+import { RECENT_LIMIT } from "../core/recentList";
 
 /** `localStorage` key; a JSON array of absolute `.ket` paths. */
 export const RECENT_STORAGE_KEY = "chemistry-draw.recent";
-
-/**
- * Puts `path` at the front of `list`, removing any earlier occurrence, and
- * trims the result to `limit` entries (the oldest fall off).
- */
-export function addRecent(list: string[], path: string, limit: number = RECENT_LIMIT): string[] {
-  const withoutPath = list.filter((entry) => entry !== path);
-  return [path, ...withoutPath].slice(0, limit);
-}
-
-/** Removes every occurrence of `path`; an unknown path leaves the list as-is. */
-export function removeRecent(list: string[], path: string): string[] {
-  return list.filter((entry) => entry !== path);
-}
-
-/** The visible label for a path: its base name without the last extension. */
-export function recentName(path: string): string {
-  const baseName = path.split(/[\\/]/).pop() ?? path;
-  const dot = baseName.lastIndexOf(".");
-
-  // `dot === 0` is a dotfile (`.ketrc`) with no extension to drop.
-  return dot > 0 ? baseName.slice(0, dot) : baseName;
-}
 
 /** The browser storage, or `null` when it is unavailable or blocked. */
 function storage(): Storage | null {

@@ -39,7 +39,7 @@ import {
   updateTab,
   type TabSet,
   type TabState,
-} from "./tabs";
+} from "./core/tabs";
 
 /**
  * Everything the tab controller reads or triggers. `App.tsx` binds these to its

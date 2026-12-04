@@ -27,9 +27,9 @@
 
 import type { Ketcher } from "ketcher-core";
 
-import { removeRecent } from "./recent";
-import { activeTab, addTab, createTab, updateTab, type TabSet, type TabState } from "./tabs";
-import type { LibraryTemplate } from "./templateLibrary";
+import { removeRecent } from "./core/recentList";
+import { activeTab, addTab, createTab, updateTab, type TabSet, type TabState } from "./core/tabs";
+import type { LibraryTemplate } from "./core/templateLibrary";
 
 /** The messages the controller shows when an editor command fails. */
 const RESTORE_ERROR_TEMPLATE = "Could not insert";

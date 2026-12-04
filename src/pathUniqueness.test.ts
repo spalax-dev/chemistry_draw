@@ -11,7 +11,7 @@ import {
   resolveOpenTarget,
   tabOwningPath,
   type TabSet,
-} from "./tabs";
+} from "./core/tabs";
 
 const POSIX_PATH = "/home/jorge/Documents/benzene.ket";
 const WINDOWS_PATH = "C:\\Users\\jorge\\Documents\\Benzene.KET";

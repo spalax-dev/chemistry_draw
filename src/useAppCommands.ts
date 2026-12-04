@@ -22,10 +22,10 @@ import { readTextFile } from "@tauri-apps/plugin-fs";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Ketcher } from "ketcher-core";
 
-import type { AutosaveScheduler } from "./autosave";
-import type { CloseChoice, ExportFormat } from "./document";
-import type { FileMenuId } from "./fileMenu";
-import type { SaveOutcome } from "./document";
+import type { AutosaveScheduler } from "./core/autosave";
+import type { CloseChoice, ExportFormat } from "./core/document";
+import type { FileMenuId } from "./core/fileMenu";
+import type { SaveOutcome } from "./core/document";
 import {
   clearDirtyTabSnapshots,
   clearTabSnapshot,
@@ -33,7 +33,7 @@ import {
   writeTabSnapshot,
 } from "./tabStore";
 import { hasFileSaverHandler, saveBlobAs, writeTextFileAt } from "./fileSaver";
-import type { LibraryTemplate } from "./templateLibrary";
+import type { LibraryTemplate } from "./core/templateLibrary";
 import { cancelActiveTool, openStructureLibrary } from "./ketcherOptions";
 import { createBackstageController } from "./backstageController";
 import { createCloseCommands, type ClosePrompt } from "./closeCommands";
@@ -41,7 +41,7 @@ import { createEditorLifecycle } from "./editorLifecycle";
 import { createFileCommands } from "./fileCommands";
 import { createSaveCommands } from "./saveCommands";
 import { createTabCommands } from "./tabCommands";
-import type { TabSet, TabState } from "./tabs";
+import type { TabSet, TabState } from "./core/tabs";
 
 /** The shared state, refs and handlers the command controllers bind. */
 export interface UseAppCommandsOptions {

@@ -6,7 +6,7 @@ import {
   formatModified,
   previewFileName,
   validationStatus,
-} from "./recentDetails";
+} from "./recentRows";
 
 describe("formatFileSize", () => {
   it("renders zero bytes as 0 B", () => {

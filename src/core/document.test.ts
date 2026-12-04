@@ -7,6 +7,7 @@ import {
   decideCloseGuard,
   documentName,
   documentTitle,
+  documentView,
   exportFileName,
   exportRequest,
   markDirty,
@@ -18,6 +19,7 @@ import {
   type DocumentState,
   type ExportFormat,
 } from "./document";
+import { createTab } from "./tabs";
 
 const BENZENE = "/home/jorge/Documents/benzene.ket";
 const WINDOWS_BENZENE = "C:\\Users\\jorge\\Documents\\benzene.ket";
@@ -232,5 +234,35 @@ describe("close guard", () => {
 
   it("stays open when the save fails", () => {
     expect(closeAfterSave("failed")).toBe("stay");
+  });
+});
+
+describe("documentView", () => {
+  it("maps a saved tab's path, name and dirty flag onto the document state", () => {
+    const tab = createTab("tab-1", {
+      path: "/docs/benzene.ket",
+      name: "benzene",
+      dirty: true,
+    });
+
+    expect(documentView(tab)).toEqual({
+      path: "/docs/benzene.ket",
+      name: "benzene",
+      format: "ket",
+      dirty: true,
+    });
+  });
+
+  it("keeps a new tab path-less, unnamed and clean", () => {
+    expect(documentView(createTab("tab-1"))).toEqual({
+      path: null,
+      name: null,
+      format: "ket",
+      dirty: false,
+    });
+  });
+
+  it("always reports the .ket document format", () => {
+    expect(documentView(createTab("tab-1", { path: "/docs/a.ket" })).format).toBe("ket");
   });
 });

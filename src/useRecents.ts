@@ -13,7 +13,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import { isTauri } from "@tauri-apps/api/core";
 import type { CheckTypes, Ketcher } from "ketcher-core";
 
-import { loadRecent, saveRecent } from "./recent";
+import { loadRecent, saveRecent } from "./services/recentStorage";
 import { loadRecentStructures, type RecentRow } from "./recentStructures";
 
 /** Check types the Recent structures validation asks Indigo for (§5.11). */

@@ -14,10 +14,10 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import { RemoteStructServiceProvider, type Ketcher } from "ketcher-core";
 import { message } from "@tauri-apps/plugin-dialog";
 
-import { friendly } from "./appErrors";
+import { friendly } from "./core/errorText";
 import { resolveApiBase, type IndigoInfo } from "./indigoInfo";
 import { applyKetcherAppOptions } from "./ketcherOptions";
-import type { AutosaveScheduler } from "./autosave";
+import type { AutosaveScheduler } from "./core/autosave";
 
 /** The editor state, refs and callbacks the shell and the command factories share. */
 export interface UseEditorSessionResult {

@@ -16,8 +16,8 @@ import {
   type KeyboardEvent,
 } from "react";
 
-import { FILE_MENU_ITEMS, RECENT_SECTION_LABEL, type FileMenuId } from "../fileMenu";
-import { recentName } from "../recent";
+import { FILE_MENU_ITEMS, RECENT_SECTION_LABEL, type FileMenuId } from "../core/fileMenu";
+import { recentName } from "../core/recentList";
 import { tokens } from "./tokens";
 
 /**

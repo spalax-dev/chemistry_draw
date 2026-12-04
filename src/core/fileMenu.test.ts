@@ -66,7 +66,7 @@ describe("RECENT_SECTION_LABEL", () => {
  * source (`docs/conventions.md` §6.5, "Trigger icon"). The trigger is the first
  * `<button>` in the file; the popup renders after it.
  */
-const FILE_MENU_SOURCE = readFileSync(new URL("./ui/FileMenu.tsx", import.meta.url), "utf8");
+const FILE_MENU_SOURCE = readFileSync(new URL("../ui/FileMenu.tsx", import.meta.url), "utf8");
 
 function triggerSource(): string {
   const start = FILE_MENU_SOURCE.indexOf("<button");

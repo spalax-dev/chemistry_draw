@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeError, friendly } from "./appErrors";
+import { describeError, friendly } from "./errorText";
 
 describe("friendly", () => {
   it("returns the friendly hint for a known message fragment", () => {

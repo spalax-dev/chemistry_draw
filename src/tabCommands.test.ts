@@ -9,7 +9,7 @@ import {
   windowTitleTarget,
   type TabCommandsDeps,
 } from "./tabCommands";
-import { createTab, EMPTY_KET, type TabSet } from "./tabs";
+import { createTab, EMPTY_KET, type TabSet } from "./core/tabs";
 
 interface Harness {
   deps: TabCommandsDeps;

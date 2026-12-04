@@ -16,31 +16,31 @@ const LIBRARY_SOURCES: TemplateSource[] = [
 ];
 
 const WELCOME_SECTION_SOURCE = readFileSync(
-  new URL("./ui/backstage/WelcomeSection.tsx", import.meta.url),
+  new URL("../ui/backstage/WelcomeSection.tsx", import.meta.url),
   "utf8",
 );
 
-const BACKSTAGE_UI_SOURCE = readFileSync(new URL("./ui/Backstage.tsx", import.meta.url), "utf8");
+const BACKSTAGE_UI_SOURCE = readFileSync(new URL("../ui/Backstage.tsx", import.meta.url), "utf8");
 
 const TEMPLATE_CARD_SOURCE = readFileSync(
-  new URL("./ui/backstage/TemplateCard.tsx", import.meta.url),
+  new URL("../ui/backstage/TemplateCard.tsx", import.meta.url),
   "utf8",
 );
 
-const LIBRARY_SOURCE = readFileSync(new URL("./useLibrary.ts", import.meta.url), "utf8");
+const LIBRARY_SOURCE = readFileSync(new URL("../useLibrary.ts", import.meta.url), "utf8");
 
 const EDITOR_LIFECYCLE_SOURCE = readFileSync(
-  new URL("./editorLifecycle.ts", import.meta.url),
+  new URL("../editorLifecycle.ts", import.meta.url),
   "utf8",
 );
 
 const BACKSTAGE_CONTROLLER_SOURCE = readFileSync(
-  new URL("./backstageController.ts", import.meta.url),
+  new URL("../backstageController.ts", import.meta.url),
   "utf8",
 );
 
 const KETCHER_OPTIONS_SOURCE = readFileSync(
-  new URL("./ketcherOptions.ts", import.meta.url),
+  new URL("../ketcherOptions.ts", import.meta.url),
   "utf8",
 );
 
@@ -372,7 +372,7 @@ describe("sgroup-free preview contract", () => {
     );
 
     expect(LIBRARY_SOURCE).toMatch(
-      /import\s*\{[^}]*previewKetWithoutSgroups[^}]*\}\s*from\s*["']\.\/templateLibrary["']/,
+      /import\s*\{[^}]*previewKetWithoutSgroups[^}]*\}\s*from\s*["']\.\/core\/templateLibrary["']/,
     );
     expect(previewBlock).toMatch(/previewKetWithoutSgroups\(\s*ket\s*\)/);
     expect(previewBlock.indexOf("previewKetWithoutSgroups(")).toBeLessThan(
@@ -394,7 +394,7 @@ describe("sgroup-free preview contract", () => {
   });
 
   it("leaves no reference to the legacy expansion helper under src", () => {
-    const offenders = listSourceFiles(new URL("./", import.meta.url))
+    const offenders = listSourceFiles(new URL("../", import.meta.url))
       .filter((file) => readFileSync(file, "utf8").includes(LEGACY_EXPANSION_HELPER))
       .map((file) => file.pathname);
 

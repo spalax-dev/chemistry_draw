@@ -5,8 +5,8 @@
  * Startup restore is silent, so there is no recovery dialog.
  */
 
-import { closeGuardCopy, type CloseGuardAction } from "../closeGuardCopy";
-import type { CloseChoice, ExportFormat } from "../document";
+import { closeGuardCopy, type CloseGuardAction } from "../core/closeGuardCopy";
+import type { CloseChoice, ExportFormat } from "../core/document";
 import { Button, type ButtonVariant } from "./Button";
 import { Dialog } from "./Dialog";
 

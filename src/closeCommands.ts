@@ -34,8 +34,8 @@
  * index. A clean tab closes without a prompt.
  */
 
-import type { AutosaveScheduler } from "./autosave";
-import { closeAfterSave, type CloseChoice, type SaveOutcome } from "./document";
+import type { AutosaveScheduler } from "./core/autosave";
+import { closeAfterSave, type CloseChoice, type SaveOutcome } from "./core/document";
 import {
   activeTab,
   closeTab,
@@ -44,7 +44,7 @@ import {
   tabDisplayName,
   type TabSet,
   type TabState,
-} from "./tabs";
+} from "./core/tabs";
 
 /** The window close prompt: names the dirty set and whether Save is offered. */
 export interface WindowClosePrompt {

@@ -7,7 +7,7 @@
  */
 
 import type { RecentRow } from "../../recentStructures";
-import { tabDisplayName, type TabSet } from "../../tabs";
+import { tabDisplayName, type TabSet } from "../../core/tabs";
 import { Button } from "../Button";
 import { RecentStructuresTable } from "./RecentStructuresTable";
 import {

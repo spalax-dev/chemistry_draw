@@ -16,14 +16,14 @@ import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Ketcher } from "ketcher-core";
 
-import { createAutosaveScheduler, type AutosaveScheduler } from "./autosave";
-import { describeError } from "./appErrors";
-import type { SaveOutcome } from "./document";
-import { activeTab, closeTab, updateTab, type TabSet, type TabState } from "./tabs";
+import { createAutosaveScheduler, type AutosaveScheduler } from "./core/autosave";
+import { describeError } from "./core/errorText";
+import type { SaveOutcome } from "./core/document";
+import { activeTab, closeTab, updateTab, type TabSet, type TabState } from "./core/tabs";
 import { clearTabSnapshot, writeTabIndex, type RestoredTabSet } from "./tabStore";
 import { registerFileSaver, resetFileSaver } from "./fileSaver";
 import { highestTabNumber, restoredTabSet } from "./tabCommands";
-import { matchShortcut } from "./shortcuts";
+import { matchShortcut } from "./core/shortcuts";
 
 /** The shared state, refs and handlers the shell effects bind. */
 export interface UseShellEffectsOptions {

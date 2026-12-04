@@ -4,6 +4,9 @@
  * it directly.
  */
 
+import type { TabState } from "./tabs";
+
+/** The only document format Save writes. */
 export type DocumentFormat = "ket";
 
 /**
@@ -209,4 +212,13 @@ function baseName(path: string): string {
   const segments = path.split(/[\\/]/);
   const name = segments[segments.length - 1] || path;
   return name.toLowerCase().endsWith(KET_EXTENSION) ? name.slice(0, -KET_EXTENSION.length) : name;
+}
+
+/**
+ * Projects a tab onto the document state Save and Export consume, adding the
+ * tab's display name. The format is always `.ket`; only the user's chosen path,
+ * the name and the dirty flag vary.
+ */
+export function documentView(tab: TabState): DocumentState & { name: string | null } {
+  return { path: tab.path, name: tab.name, format: "ket", dirty: tab.dirty };
 }

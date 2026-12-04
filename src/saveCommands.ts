@@ -33,10 +33,10 @@
 
 import type { Ketcher } from "ketcher-core";
 
-import { saveAsTarget, saveRequest, type SaveOutcome } from "./document";
-import { documentView } from "./documentView";
-import { addRecent } from "./recent";
-import { routeSavedBlob } from "./saveRoute";
+import { saveAsTarget, saveRequest, type SaveOutcome } from "./core/document";
+import { documentView } from "./core/document";
+import { addRecent } from "./core/recentList";
+import { routeSavedBlob } from "./core/saveRoute";
 import {
   activeTab,
   ALREADY_OPEN_MESSAGE,
@@ -44,7 +44,7 @@ import {
   updateTab,
   type TabSet,
   type TabState,
-} from "./tabs";
+} from "./core/tabs";
 
 /** The destination dialog options Save and Save As pass to the injected dialog. */
 export interface SaveDialogOptions {

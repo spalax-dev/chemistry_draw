@@ -38,9 +38,14 @@
 
 import type { Ketcher } from "ketcher-core";
 
-import { applyExport, exportFileName, type DocumentState, type ExportFormat } from "./document";
-import type { FileMenuId } from "./fileMenu";
-import { addRecent, removeRecent } from "./recent";
+import {
+  applyExport,
+  exportFileName,
+  type DocumentState,
+  type ExportFormat,
+} from "./core/document";
+import type { FileMenuId } from "./core/fileMenu";
+import { addRecent, removeRecent } from "./core/recentList";
 import {
   activeTab,
   addTab,
@@ -53,7 +58,7 @@ import {
   updateTab,
   type TabSet,
   type TabState,
-} from "./tabs";
+} from "./core/tabs";
 
 /** The dialog options the open/import commands pass to the injected dialog. */
 export interface FileDialogOptions {
