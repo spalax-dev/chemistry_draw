@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { RemoteStructServiceProvider, type CheckTypes, type Ketcher } from "ketcher-core";
+import { RemoteStructServiceProvider, type Ketcher } from "ketcher-core";
 import { message } from "@tauri-apps/plugin-dialog";
 import { isTauri } from "@tauri-apps/api/core";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
@@ -22,11 +22,10 @@ import { createAutosaveScheduler, type AutosaveScheduler } from "./autosave";
 import { describeError, friendly } from "./appErrors";
 import { resolveApiBase, type IndigoInfo } from "./indigoInfo";
 import { libraryBuild, loadLibraryTemplates } from "./structureLibrary";
-import { activeTab, closeTab, emptyTabSet, updateTab, type TabSet, type TabState } from "./tabs";
+import { activeTab, closeTab, updateTab, type TabState } from "./tabs";
 import {
   clearDirtyTabSnapshots,
   clearTabSnapshot,
-  readTabSet,
   writeTabIndex,
   writeTabSnapshot,
 } from "./tabStore";
@@ -37,12 +36,10 @@ import {
   saveBlobAs,
   writeTextFileAt,
 } from "./fileSaver";
-import { loadRecent, saveRecent } from "./recent";
-import { loadRecentStructures, type RecentRow } from "./recentStructures";
 import { previewKetWithoutSgroups, type LibraryTemplate } from "./templateLibrary";
 import { applyKetcherAppOptions, cancelActiveTool, openStructureLibrary } from "./ketcherOptions";
 import { createBackstageController } from "./backstageController";
-import { createCloseCommands, type ClosePrompt } from "./closeCommands";
+import { createCloseCommands } from "./closeCommands";
 import { createEditorLifecycle } from "./editorLifecycle";
 import { createFileCommands } from "./fileCommands";
 import { createSaveCommands } from "./saveCommands";
@@ -53,21 +50,10 @@ import {
   windowTitleTarget,
 } from "./tabCommands";
 import { matchShortcut } from "./shortcuts";
+import { useDialogs } from "./useDialogs";
+import { useRecents } from "./useRecents";
+import { useTabs } from "./useTabs";
 import type { FileMenuId } from "./fileMenu";
-
-/** Check types the Recent structures validation asks Indigo for (§5.11). */
-const RECENT_CHECK_TYPES: CheckTypes[] = [
-  "valence",
-  "radicals",
-  "pseudoatoms",
-  "stereo",
-  "query",
-  "overlapping_atoms",
-  "overlapping_bonds",
-  "rgroups",
-  "chiral",
-  "3d",
-];
 
 /**
  * Builds the app shell. All hooks are unconditional so call order is stable
@@ -126,70 +112,34 @@ export function useAppShell() {
       setTemplates(entries);
     });
   }, [backstageOpen, ready]);
-  const [tabSet, setTabSetState] = useState<TabSet>(() => emptyTabSet("tab-1"));
-  const tabsRef = useRef(tabSet);
-  const nextTabIdRef = useRef(1);
-  /** Started before the editor initializes, resolved once it is ready. */
-  const [restorePromise] = useState(() => readTabSet());
 
-  /** Remembered `.ket` paths, newest first (`docs/architecture.md` §5.9). */
-  const [recent, setRecent] = useState<string[]>(() => loadRecent());
-  const recentRef = useRef<string[]>(recent);
-  /** Welcome's Recent structures rows and their in-flight flag (§5.11). */
-  const [recentRows, setRecentRows] = useState<RecentRow[]>([]);
-  const [recentRowsLoading, setRecentRowsLoading] = useState(false);
+  const { tabSet, tabsRef, nextTabIdRef, restorePromise, setTabs, allocateTabId } = useTabs();
 
-  const [exportOpen, setExportOpen] = useState(false);
-  const [closePrompt, setClosePrompt] = useState<ClosePrompt | null>(null);
-  const [errorText, setErrorText] = useState<string | null>(null);
-  /** Already-open notice (§5.10); the caller supplies title and message. */
-  const [notice, setNotice] = useState<{ title: string; message: string } | null>(null);
+  const {
+    exportOpen,
+    setExportOpen,
+    closeExport,
+    closePrompt,
+    setClosePrompt,
+    errorText,
+    showError,
+    clearError,
+    notice,
+    setNotice,
+    clearNotice,
+    fileMenuOpen,
+    fileMenuOpenRef,
+    setFileMenuOpen,
+    handleFileMenuOpenChange,
+    dialogOpenRef,
+  } = useDialogs({ backstageOpen });
 
   const closeChoiceRef = useRef<((choice: CloseChoice) => void) | null>(null);
-  const dialogOpenRef = useRef(false);
   const busyRef = useRef(false);
   const closingRef = useRef(false);
-  /** The File popup is open; keyboard shortcuts close it like a dialog. */
-  const [fileMenuOpen, setFileMenuOpen] = useState(false);
-  const fileMenuOpenRef = useRef(false);
   /** True while a programmatic `setMolecule` runs; change events are ignored. */
   const loadingRef = useRef(false);
   const schedulerRef = useRef<AutosaveScheduler | null>(null);
-
-  /** Updates both the rendered state and the value event handlers read. */
-  const setTabs = useCallback((next: TabSet) => {
-    tabsRef.current = next;
-    setTabSetState(next);
-  }, []);
-
-  const showError = useCallback((text: string) => setErrorText(text), []);
-
-  /** Applies a recent-list change, persists it, and repaints the menu. */
-  const updateRecent = useCallback((transform: (list: string[]) => string[]) => {
-    const next = transform(recentRef.current);
-    recentRef.current = next;
-    saveRecent(next);
-    setRecent(next);
-  }, []);
-
-  const allocateTabId = useCallback(() => `tab-${nextTabIdRef.current++}`, []);
-
-  /** Keeps the rendered File menu and the shortcut handler in sync. */
-  const handleFileMenuOpenChange = useCallback((open: boolean) => {
-    fileMenuOpenRef.current = open;
-    setFileMenuOpen(open);
-  }, []);
-
-  const closeExport = useCallback(() => setExportOpen(false), []);
-  const clearError = useCallback(() => setErrorText(null), []);
-  const clearNotice = useCallback(() => setNotice(null), []);
-
-  // Keep the keydown handler aware of the dialogs without re-subscribing.
-  const dialogsOpen =
-    backstageOpen || exportOpen || closePrompt !== null || errorText !== null || notice !== null;
-  useEffect(() => {
-    dialogOpenRef.current = dialogsOpen;
-  }, [dialogsOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -220,46 +170,16 @@ export function useAppShell() {
   }, []);
 
   /**
-   * Builds the Welcome Recent structures rows (§5.11) once the backstage is
-   * open: it stats and reads each recent `.ket`, validates the derived molfile
-   * through the mounted editor's struct service and resolves a cached Indigo
-   * preview. The run is skipped outside Tauri or before the editor and the
-   * sidecar base are ready, restarts when the recent list changes while the
-   * backstage stays open, and a cancelled run never repaints.
+   * The Recent structures previews live in `useRecents.ts`; it owns the recent
+   * paths, their persisted list and the Welcome rows. The editor is read through
+   * `ketcherRef` so its effect keeps the same dependency array as before.
    */
-  useEffect(() => {
-    if (!backstageOpen) return;
-
-    const ketcher = ketcherRef.current;
-    if (!isTauri() || !ready || apiBase === null || !ketcher) {
-      setRecentRows([]);
-      setRecentRowsLoading(false);
-      return;
-    }
-
-    let cancelled = false;
-    setRecentRowsLoading(true);
-
-    void loadRecentStructures(recent, {
-      apiBase,
-      check: (molfile) =>
-        ketcher.structService.check({ struct: molfile, types: RECENT_CHECK_TYPES }),
-    })
-      .then((rows) => {
-        if (!cancelled) setRecentRows(rows);
-      })
-      .catch((error) => {
-        console.warn("[chemistry-draw] could not load the recent structures:", error);
-        if (!cancelled) setRecentRows([]);
-      })
-      .finally(() => {
-        if (!cancelled) setRecentRowsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [backstageOpen, recent, ready, apiBase]);
+  const { recent, recentRows, recentRowsLoading, updateRecent } = useRecents({
+    backstageOpen,
+    ready,
+    apiBase,
+    ketcherRef,
+  });
 
   /**
    * Renders one library entry's KET to a preview object URL through Ketcher.
@@ -320,7 +240,7 @@ export function useAppShell() {
         showError,
         now: Date.now,
       }),
-    [setTabs, showError],
+    [setTabs, showError, tabsRef],
   );
 
   const loadTabIntoEditor = useCallback(
@@ -363,7 +283,7 @@ export function useAppShell() {
         showError,
         now: Date.now,
       }),
-    [setTabs, showError, updateRecent],
+    [setTabs, showError, updateRecent, setNotice, tabsRef],
   );
   const saveActiveTab = useCallback(
     (mode: "save" | "save-as") => makeSaveCommands().saveActiveTab(mode),
@@ -397,7 +317,15 @@ export function useAppShell() {
         activateTabById,
         now: Date.now,
       }),
-    [activateTabById, allocateTabId, loadTabIntoEditor, restartScheduler, setTabs, showError],
+    [
+      activateTabById,
+      allocateTabId,
+      loadTabIntoEditor,
+      restartScheduler,
+      setTabs,
+      showError,
+      tabsRef,
+    ],
   );
   const startNewDocument = useCallback(
     () => makeTabCommands().startNewDocument(),
@@ -442,12 +370,16 @@ export function useAppShell() {
     [
       activateTabById,
       allocateTabId,
+      dialogOpenRef,
       loadTabIntoEditor,
       restartScheduler,
       saveActiveTab,
+      setExportOpen,
+      setNotice,
       setTabs,
       showError,
       startNewDocument,
+      tabsRef,
       updateRecent,
     ],
   );
@@ -513,6 +445,7 @@ export function useAppShell() {
       setTabs,
       showError,
       startNewDocument,
+      tabsRef,
       updateRecent,
     ],
   );
@@ -592,8 +525,10 @@ export function useAppShell() {
       loadTabIntoEditor,
       restartScheduler,
       saveActiveTab,
+      setClosePrompt,
       setTabs,
       showError,
+      tabsRef,
     ],
   );
   const answerCloseChoice = useCallback(
@@ -664,7 +599,7 @@ export function useAppShell() {
       cancelled = true;
       loadingRef.current = false;
     };
-  }, [ready, restorePromise, allocateTabId, loadTabIntoEditor, setTabs]);
+  }, [ready, restorePromise, allocateTabId, loadTabIntoEditor, setTabs, nextTabIdRef, tabsRef]);
 
   // Editor wiring: dirty tracking, per-tab autosave and the close guard.
   useEffect(() => {
@@ -713,7 +648,7 @@ export function useAppShell() {
       ketcher.changeEvent.remove(onChange);
       unlisten?.();
     };
-  }, [ready, handleCloseRequest, flushActiveTab, setTabs]);
+  }, [ready, handleCloseRequest, flushActiveTab, setTabs, tabsRef]);
 
   // Ketcher's native Save As and image save call the aliased `file-saver`;
   // this handler routes the blob once the editor is ready.
@@ -792,7 +727,18 @@ export function useAppShell() {
 
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [ready, saveActiveTab, openKetFile, startNewDocument, closeTabById, cycleTabs]);
+  }, [
+    ready,
+    saveActiveTab,
+    openKetFile,
+    startNewDocument,
+    closeTabById,
+    cycleTabs,
+    dialogOpenRef,
+    fileMenuOpenRef,
+    setFileMenuOpen,
+    tabsRef,
+  ]);
 
   return {
     tabSet,

@@ -442,11 +442,14 @@ describe("empty library retry contract", () => {
   const retryEffect = sourceBetween(
     APP_SOURCE,
     "// A later backstage open retries an empty library build.",
-    "\n  const [tabSet",
+    "\n  const { tabSet",
   );
 
   it("keys the retry on backstageOpen and ready, not on the templates result", () => {
     expect(retryEffect).toMatch(/useEffect\(/);
+    // The slice must stop at the hook composition boundary, never fall back to
+    // the rest of the file when the end marker goes stale.
+    expect(retryEffect.trimEnd()).toMatch(/\},\s*\[backstageOpen,\s*ready\]\);$/);
 
     const dependencies = retryEffect.match(/\},\s*\[([^\]]*)\]\);/)?.[1] ?? "";
     expect(dependencies).toContain("backstageOpen");
