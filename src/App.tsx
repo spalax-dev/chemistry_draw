@@ -29,20 +29,7 @@ import { createAutosaveScheduler, type AutosaveScheduler } from "./autosave";
 import { describeError, friendly } from "./appErrors";
 import { resolveApiBase, type IndigoInfo } from "./indigoInfo";
 import { libraryBuild, loadLibraryTemplates } from "./structureLibrary";
-import {
-  activeTab,
-  addTab,
-  closeTab,
-  createTab,
-  emptyTabSet,
-  EMPTY_KET,
-  isEmptyCanvasKet,
-  newDocumentTarget,
-  tabTitle,
-  updateTab,
-  type TabSet,
-  type TabState,
-} from "./tabs";
+import { activeTab, closeTab, emptyTabSet, updateTab, type TabSet, type TabState } from "./tabs";
 import {
   clearDirtyTabSnapshots,
   clearTabSnapshot,
@@ -71,6 +58,13 @@ import { createCloseCommands, type ClosePrompt } from "./closeCommands";
 import { createEditorLifecycle } from "./editorLifecycle";
 import { createFileCommands } from "./fileCommands";
 import { createSaveCommands } from "./saveCommands";
+import {
+  createTabCommands,
+  highestTabNumber,
+  restoredTabSet,
+  windowTitleTarget,
+} from "./tabCommands";
+import { matchShortcut } from "./shortcuts";
 import type { FileMenuId } from "./fileMenu";
 
 /** Check types the Recent structures validation asks Indigo for (§5.11). */
@@ -302,11 +296,13 @@ function App() {
     });
   }, []);
 
-  // Window title mirrors the active tab and keeps `tabTitle`'s dirty marker.
+  // Window title mirrors the active tab and keeps `tabTitle`'s dirty marker;
+  // only the desktop shell writes it (see `tabCommands.ts`).
   useEffect(() => {
-    if (!isTauri()) return;
+    const title = windowTitleTarget(tabSet, isTauri());
+    if (title === null) return;
     getCurrentWindow()
-      .setTitle(tabTitle(activeTab(tabSet)))
+      .setTitle(title)
       .catch((error) => console.warn("[chemistry-draw] could not set the window title:", error));
   }, [tabSet]);
 
@@ -388,76 +384,38 @@ function App() {
   );
 
   /**
-   * New reuses an untouched empty active tab, so an empty canvas is never
-   * stacked on top of itself; any document or edit opens a new tab. The
-   * decision is made before `getKet`, so the reuse branch never commits or
-   * flushes the outgoing tab (the canvas may hold a stale structure after a
-   * commit, which the semantic empty check catches).
+   * Tab commands live in `tabCommands.ts`; this factory binds the editor, the
+   * live tab set, the flags and the tab store. It is built inside the handlers
+   * so each call reads the current refs. The new-document and cycle rules are
+   * documented on that module.
    */
-  const startNewDocument = useCallback(async () => {
-    const ketcher = ketcherRef.current;
-    if (!ketcher || busyRef.current) return;
-
-    busyRef.current = true;
-    try {
-      const outgoing = activeTab(tabsRef.current);
-      const target = newDocumentTarget(tabsRef.current);
-
-      if (target.kind === "reuse") {
-        // The reused tab is empty by definition; reload only if the canvas
-        // still carries a structure, behind the loading flag.
-        if (!isEmptyCanvasKet(await ketcher.getKet())) {
-          loadingRef.current = true;
-          try {
-            await ketcher.setMolecule(EMPTY_KET);
-          } finally {
-            loadingRef.current = false;
-          }
-        }
-
-        const next = updateTab(tabsRef.current, target.tabId, {
-          path: null,
-          name: null,
-          dirty: false,
-          ket: EMPTY_KET,
-        });
-        setTabs(next);
-
-        const reused = next.tabs.find((tab) => tab.id === target.tabId);
-        if (reused) await writeTabSnapshot(reused, Date.now());
-        await writeTabIndex(
-          next.tabs.map((entry) => entry.id),
-          next.activeId,
-        );
-        restartScheduler();
-        return;
-      }
-
-      const ket = await ketcher.getKet();
-      const committed = updateTab(tabsRef.current, outgoing.id, { ket });
-      setTabs(committed);
-
-      const outgoingTab = committed.tabs.find((tab) => tab.id === outgoing.id);
-      if (outgoingTab) await writeTabSnapshot(outgoingTab, Date.now());
-
-      const tab = createTab(allocateTabId());
-      await loadTabIntoEditor(tab);
-      const next = addTab(tabsRef.current, tab);
-      setTabs(next);
-
-      await writeTabSnapshot(tab, Date.now());
-      await writeTabIndex(
-        next.tabs.map((entry) => entry.id),
-        next.activeId,
-      );
-      restartScheduler();
-    } catch (error) {
-      loadingRef.current = false;
-      showError(`Could not start a new document: ${describeError(error)}`);
-    } finally {
-      busyRef.current = false;
-    }
-  }, [allocateTabId, loadTabIntoEditor, restartScheduler, setTabs, showError]);
+  const makeTabCommands = useCallback(
+    () =>
+      createTabCommands({
+        getKetcher: () => ketcherRef.current,
+        busyRef,
+        loadingRef,
+        getTabSet: () => tabsRef.current,
+        setTabSet: setTabs,
+        allocateTabId,
+        loadTabIntoEditor,
+        restartScheduler,
+        writeTabSnapshot,
+        writeTabIndex,
+        showError,
+        activateTabById,
+        now: Date.now,
+      }),
+    [activateTabById, allocateTabId, loadTabIntoEditor, restartScheduler, setTabs, showError],
+  );
+  const startNewDocument = useCallback(
+    () => makeTabCommands().startNewDocument(),
+    [makeTabCommands],
+  );
+  const cycleTabs = useCallback(
+    (direction: 1 | -1) => makeTabCommands().cycleTabs(direction),
+    [makeTabCommands],
+  );
 
   /**
    * File commands live in `fileCommands.ts`; this factory binds the editor,
@@ -660,19 +618,6 @@ function App() {
     [makeCloseCommands],
   );
 
-  /** Cycles to the next (or previous) tab in strip order. */
-  const cycleTabs = useCallback(
-    (direction: 1 | -1) => {
-      const set = tabsRef.current;
-      if (set.tabs.length < 2) return;
-
-      const index = set.tabs.findIndex((tab) => tab.id === set.activeId);
-      const next = set.tabs[(index + direction + set.tabs.length) % set.tabs.length];
-      void activateTabById(next.id);
-    },
-    [activateTabById],
-  );
-
   // Restore the tab set silently once the editor exists, then show its content.
   useEffect(() => {
     if (!ready) return;
@@ -686,14 +631,9 @@ function App() {
         const restored = await restorePromise.catch(() => null);
         if (cancelled) return;
 
-        const set: TabSet = restored ?? emptyTabSet(allocateTabId());
-
-        let highest = nextTabIdRef.current - 1;
-        for (const tab of set.tabs) {
-          const match = /^tab-(\d+)$/.exec(tab.id);
-          if (match) highest = Math.max(highest, Number(match[1]));
-        }
-        nextTabIdRef.current = highest + 1;
+        const set = restoredTabSet(restored, allocateTabId());
+        // Keep newly allocated ids ahead of the restored ones.
+        nextTabIdRef.current = Math.max(nextTabIdRef.current - 1, highestTabNumber(set)) + 1;
 
         setTabs(set);
 
@@ -804,59 +744,59 @@ function App() {
   // bubble phase (`initKeydownListener`, `ketcher-react/dist/index.js`), so this
   // listener runs in the capture phase and stops the event before Ketcher sees
   // it: `preventDefault()` alone would leave its native Save As dialog opening
-  // (§5.9). A matched combination is always swallowed, even while a dialog is
-  // open or a save is running, so a repeated shortcut never falls through to
-  // Ketcher. Only the command itself is skipped then.
+  // (§5.9). `matchShortcut` owns the decision and always consumes a matched
+  // combination, even while a dialog is open or a save is running, so a repeated
+  // shortcut never falls through to Ketcher. Only the command is skipped then.
   useEffect(() => {
     if (!ready) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const match = matchShortcut({
+        ctrlOrMeta: event.ctrlKey || event.metaKey,
+        alt: event.altKey,
+        shift: event.shiftKey,
+        key: event.key,
+        dialogOpen: dialogOpenRef.current,
+        busy: busyRef.current,
+        fileMenuOpen: fileMenuOpenRef.current,
+      });
+      if (match === null) return;
 
-      const key = event.key.toLowerCase();
-
-      // The File popup behaves like a dialog for the shortcut guard: a matched
-      // combination closes it and is consumed without running its command.
-      const dismissFileMenu = (): boolean => {
-        if (!fileMenuOpenRef.current) return false;
-        fileMenuOpenRef.current = false;
-        setFileMenuOpen(false);
-        return true;
-      };
-
-      // Tab shortcuts never close the window while a dialog is open, but a
-      // matched combination is consumed first so Ketcher cannot see it.
-      if (key === "w" || key === "t") {
+      if (match.consume) {
         event.preventDefault();
         event.stopPropagation();
-        if (dismissFileMenu() || dialogOpenRef.current || busyRef.current) return;
-
-        if (key === "w") void closeTabById(tabsRef.current.activeId);
-        else void startNewDocument();
-        return;
       }
 
-      if (key === "tab") {
-        event.preventDefault();
-        event.stopPropagation();
-        if (dismissFileMenu() || dialogOpenRef.current || busyRef.current) return;
-
-        cycleTabs(event.shiftKey ? -1 : 1);
-        return;
+      switch (match.command) {
+        case "dismiss-file-menu":
+          fileMenuOpenRef.current = false;
+          setFileMenuOpen(false);
+          return;
+        case "close-tab":
+          void closeTabById(tabsRef.current.activeId);
+          return;
+        case "new":
+        case "new-tab":
+          void startNewDocument();
+          return;
+        case "next-tab":
+          cycleTabs(1);
+          return;
+        case "prev-tab":
+          cycleTabs(-1);
+          return;
+        case "open":
+          void openKetFile();
+          return;
+        case "save":
+          void saveActiveTab("save");
+          return;
+        case "save-as":
+          void saveActiveTab("save-as");
+          return;
+        case "none":
+          return;
       }
-
-      if (key !== "s" && key !== "o" && key !== "n") return;
-      // Only Save As accepts Shift.
-      if (event.shiftKey && key !== "s") return;
-
-      event.preventDefault();
-      event.stopPropagation();
-
-      if (dismissFileMenu() || dialogOpenRef.current || busyRef.current) return;
-
-      if (key === "s") void saveActiveTab(event.shiftKey ? "save-as" : "save");
-      else if (key === "o") void openKetFile();
-      else void startNewDocument();
     };
 
     window.addEventListener("keydown", onKeyDown, true);
