@@ -672,3 +672,33 @@ re-review.
   vite build ok, full story gate green. 95 files, +968/-1423.
 - approval: spalax-dev, 2026-12-04; NOT merged into main at the user's
   request (branch kept).
+
+## US-11 — Ship a self-contained, offline-first Linux AppImage
+
+- approved by: spalax-dev at 2026-12-04T23:38:33.573Z
+
+### US-11 evidence
+
+- branch: `us-11-self-contained-appimage` (from `main` @ cc80255), 5 activities.
+- AppImage: `build/packages/chemistry-draw_0.2.0_amd64.AppImage`, 164 MB
+  (171,205,824 bytes), up from 21 MB in 0.1.8. AppDir 552 MB.
+- tooling: appimage-builder 1.1.0 pinned in the Debian 12 builder image;
+  recipe at scripts/appimage/AppImageBuilder.yml. The old minimal AppDir
+  path (make-appimage.sh) is removed; build-packages uses one AppImage path.
+- bundled: WebKitGTK 4.1, GTK/GIO closure, WebKitWebProcess,
+  WebKitNetworkProcess, WebKitGPUProcess. AppRun exports WEBKIT_EXEC_PATH,
+  GDK_PIXBUF_MODULE_FILE, GSETTINGS_SCHEMA_DIR, XDG_DATA_DIRS, fontconfig.
+  Debian's WebKit ignores WEBKIT_EXEC_PATH, so the compiled helper path is
+  relocated to /tmp/chemistry-draw-webkit by the launcher.
+- startup: setup no longer expects the sidecar; a missing engine is logged
+  and the window opens with "Chemistry engine unavailable" in a notice.
+- verification: verify-appimage.sh (ldd clean, helpers, WEBKIT_EXEC_PATH,
+  max GLIBC_2.36 measured, size). Clean debian:12-slim without
+  libwebkit2gtk, headless Xvfb: app + webkit helpers + indigo-server alive,
+  sidecar on 127.0.0.1. Offline with docker --network none (firejail is not
+  installed on this host). The window was not visually observed.
+- host safety: build-appimage.sh snapshots src-tauri/lib and restores it on
+  exit, so a container build never replaces the developer's libs.
+- gates: full story gate green (format, lint, type, structure, docs, test,
+  build, docsgen, docblocks); 585 frontend tests, 88 sidecar tests.
+- artifact not committed (build/ ignored).

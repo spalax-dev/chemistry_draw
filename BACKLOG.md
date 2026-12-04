@@ -208,7 +208,7 @@
 
 ## US-11 — Ship a self-contained, offline-first Linux AppImage
 
-- status: pending
+- status: done
 - line: main
 - target: **`main` (0.x).** Release packaging for the 0.x line; not a 1.x story.
   Only port it here if 1.x keeps the AppImage target.
@@ -232,13 +232,15 @@
   - the size increase and the update path from the previous release are recorded
   - the full harness is green
 - open questions:
-  - bundle the full WebKitGTK stack (large; drags in GLib/GIO network helpers) or
-    require a documented distro floor?
-  - can the local sidecar be reached when the sandbox has no network at all, or
-    must startup be independent of it?
-  - is a catalog listing actually wanted before 1.0, or is the AppImage only for
-    reviewers until then?
-  - is this worth doing on 0.x at all, or should it be solved once for 1.0?
+  - resolved: bundle the full WebKitGTK 4.1 stack from the same Debian 12
+    base as the build (appimage-builder), not a documented distro floor. The
+    size increase is accepted: an AppImage must run anywhere
+  - resolved: startup is independent of the sidecar; a missing or
+    unreachable sidecar shows a clear message and does not terminate the app
+  - resolved: no AppImage catalog listing before 1.0; for now the artifact is
+    for reviewers. Catalog submission is a 1.0 task
+  - resolved: done on 0.x `main` now; the 1.x line ports it if it keeps the
+    AppImage target
 
 ---
 
