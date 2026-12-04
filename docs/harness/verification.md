@@ -126,6 +126,92 @@ tests and the sidecar tests, smoke-tests the sidecar with an empty model root,
 and builds the NSIS installer. `quality.yml` adds style and static checks (also
 on `main` and `develop`) but is not the build/test gate.
 
+### 3.2 AppImage verification
+
+The Linux AppImage is self-contained: it bundles GTK3, WebKitGTK 4.1 and the
+WebKit helper processes from the Debian 12 base, so the host does not need
+`libwebkit2gtk-4.1`. Two checks prove that claim, one static and one runtime.
+
+**Static check** (`scripts/verify-appimage.sh`):
+
+```bash
+scripts/verify-appimage.sh build/packages/chemistry-draw_<version>_amd64.AppImage
+# or reuse an extracted AppDir:
+scripts/verify-appimage.sh /path/to/squashfs-root
+```
+
+It extracts the AppImage into a temporary directory (a given directory is used
+as-is) and fails when:
+
+- `ldd` reports `not found` for `usr/bin/chemistry-draw`,
+  `usr/bin/indigo-server.bin`, `usr/bin/imago-worker.bin`, or
+  `WebKitWebProcess`, `WebKitNetworkProcess`, `WebKitGPUProcess`. The check uses
+  `APPDIR_LIBRARY_PATH` from `AppRun.env` (with `$APPDIR` resolved), i.e. the
+  same library path the runtime uses.
+- a WebKit helper is missing or `AppRun.env` has no `WEBKIT_EXEC_PATH`.
+- the highest `GLIBC_` version required by any bundled ELF (from
+  `readelf --version-info`) is newer than the documented floor. The floor is
+  read from the build base, not assumed: the Debian 12 base is **glibc 2.36**,
+  so `GLIBC_FLOOR` defaults to `2.36`. Override it only when the base changes,
+  and update this document in the same change.
+
+It also prints the artifact size. Success ends with `verify-appimage: OK`.
+
+**Offline start.** There must be no network and no host WebKit. `firejail
+--net=none` is the shortest form where firejail is installed:
+
+```bash
+firejail --net=none --quiet ./chemistry-draw_<version>_amd64.AppImage
+```
+
+When firejail is unavailable, use Docker with the same guarantees. Build a
+small test image from `debian:12-slim` with only the X/graphics runtime — never
+`libwebkit2gtk-4.1` — then run the extracted AppDir with no network:
+
+```bash
+# Dockerfile.offline-test: xvfb + the GPU client stack, not WebKit.
+docker build -t chemistry-draw-offline-test - <<'EOF'
+FROM debian:12-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      xvfb xauth iproute2 procps \
+      libgl1 libegl1 libglx-mesa0 libgles2 libegl-mesa0 libgbm1 libdrm2 \
+      libx11-6 libxext6 libxrender1 libxi6 libxtst6 libxfixes3 libxrandr2 \
+      libnss3 libnspr4
+EOF
+
+docker run --rm --network none --cap-add=NET_ADMIN \
+  -v "$PWD/squashfs-root:/app:ro" chemistry-draw-offline-test bash -c '
+    ip link set lo up
+    export HOME=/root
+    xvfb-run -a /app/AppRun > /tmp/app.log 2>&1 &
+    sleep 30
+    ps -ef | grep -E "chemistry-draw|indigo-server|WebKit"
+    cat /tmp/app.log
+  '
+```
+
+`--network none` blocks every external route; `--cap-add=NET_ADMIN` is needed
+only for `ip link set lo up` (podman keeps `lo` up by default but does not let
+the container raise it). The GPU client libraries are installed because the
+recipe deliberately leaves the GPU driver stack on the host; they are not
+WebKit and do not weaken the check.
+
+Success means all of the following hold after the settle time:
+
+- the `chemistry-draw` process stays alive;
+- `WebKitNetworkProcess` and `WebKitWebProcess` (child processes found through
+  `/tmp/chemistry-draw-webkit`) run under it;
+- the log shows `indigo-server listening on http://127.0.0.1:<port>` and a
+  `[frontend] session start` line, with no `error while loading shared
+libraries` / `cannot open shared object file`;
+- `127.0.0.1:<port>` accepts a connection while an external address
+  (`1.1.1.1:443`) is unreachable.
+
+The run is headless (`xvfb`), so it proves the process tree and the sidecar, not
+a visually inspected window. A visual pass on a real desktop remains in
+`docs/harness/manual-checklist.md`.
+
 ---
 
 ## 4. The story boundary
