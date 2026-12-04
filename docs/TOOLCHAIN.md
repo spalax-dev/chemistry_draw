@@ -353,3 +353,68 @@ node scripts/harness.mjs --fast  # iteration: skips frontend build, uses cargo c
   its extra dependencies are not part of this policy.
 - Do not cross-merge `main` and `develop`. Port an individual fix with a
   cherry-pick and keep each line's content intact.
+
+---
+
+## 6. Self-contained Linux AppImage
+
+The AppImage is built by `appimage-builder` on the Debian 12 base, not by
+linuxdeploy. `bash scripts/build-appimage.sh` (and `task appimage`) runs it
+inside `chemistry-builder` with `scripts/appimage/AppImageBuilder.yml`.
+`bash scripts/build-packages.sh` builds the `.deb`/`.rpm` in one Docker pass and
+then calls the same `build-appimage.sh`; there is no second, hand-rolled AppDir
+path (the old `scripts/make-appimage.sh` is removed).
+
+Why: linuxdeploy copied an arbitrary ELF closure that mixed the build distro's
+Wayland/EGL client with the host driver and made WebKit abort with
+`EGL_BAD_PARAMETER`. appimage-builder instead unpacks the WebKit/GTK closure
+from apt on the Debian 12 base, so everything shares the glibc 2.36 floor.
+
+What the recipe bundles:
+
+- `libwebkit2gtk-4.1-0`, `libjavascriptcoregtk-4.1-0`, `libsoup-3.0-0` and
+  `libgtk-3-0` with their apt runtime closure.
+- The WebKit **helper processes**, which are executables, not shared libraries:
+  `usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/` keeps `WebKitWebProcess`,
+  `WebKitNetworkProcess` and `WebKitGPUProcess`. Debian's WebKit is built
+  without developer mode, so it ignores `WEBKIT_EXEC_PATH` and uses the
+  compiled helper directory. The recipe rewrites that string in the bundled
+  `libwebkit2gtk-4.1.so.0` to `/tmp/chemistry-draw-webkit`, and the launcher
+  points that path at the AppDir. `WEBKIT_EXEC_PATH` is still exported for
+  builds/distros that honor it. The helpers keep their absolute
+  `/lib64/ld-linux-x86-64.so.2` (they are excluded from appimage-builder's
+  relative-loader patching) because WebKit spawns them from an arbitrary cwd;
+  they run on the documented glibc 2.36+ floor.
+- The launcher owns a fixed `/tmp/chemistry-draw-webkit` symlink and refuses to
+  reuse one owned by another user, because a shared fixed path is the only
+  relocation point a compiled-in WebKit path can use. A second concurrent
+  AppImage mount by the same user replaces the symlink; WebKit spawns its
+  helpers at startup, so the window already opened is not affected, but avoid
+  running two different AppImage builds at once.
+- GIO modules (TLS/proxy), GDK-Pixbuf loaders (including SVG), compiled
+  GSettings schemas, shared MIME data and the base icon theme.
+- X11/Wayland/xcb **client** libraries so GTK/WebKit link without a desktop
+  base. The GPU driver stack (`libEGL`/`libGL`/`libGLES`/GBM/DRI) deliberately
+  stays on the host; bundling a distro EGL with the host driver is the failure
+  mode above.
+
+Runtime environment: appimage-builder's runtime helpers write
+`GDK_PIXBUF_MODULE_FILE`, `GSETTINGS_SCHEMA_DIR`, `GIO_MODULE_DIR` and
+`XDG_DATA_DIRS` into `AppRun.env`, the recipe points `FONTCONFIG_PATH` and
+`FONTCONFIG_FILE` at the bundled fontconfig config, and AppRun derives
+`LD_LIBRARY_PATH` from
+`APPDIR_LIBRARY_PATH` (which already includes `usr/lib/x86_64-linux-gnu` and the
+native Indigo/Imago directory). A small preserved launcher wraps the Tauri binary
+to create the WebKit helper symlink, export `WEBKIT_INJECTED_BUNDLE_PATH`, and
+default `GDK_BACKEND=x11` (portable through XWayland; override it in the
+environment if the session has no X). The sidecars stay under `.bin` behind
+small wrappers that restore the bundled library path, because Tauri replaces
+their `LD_LIBRARY_PATH` with the native-lib directory before exec. If the host
+EGL stack still fails, the documented escape hatch is
+`WEBKIT_DISABLE_COMPOSITING_MODE=1`; the default keeps hardware compositing.
+
+The recipe's `after_runtime` step fails the build if `AppRun.env` is missing one
+of those keys or if a WebKit helper is absent, so a broken AppImage is not
+shipped silently. The artifact is larger than the old host-dependent one; the
+correctness floor is that it starts on a Debian 12 system without
+`libwebkit2gtk-4.1-0` installed.
