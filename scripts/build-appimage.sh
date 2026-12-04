@@ -1,4 +1,16 @@
 #!/usr/bin/env bash
+# Build the self-contained Linux AppImage with appimage-builder.
+#
+# This replaces the hand-rolled minimal AppDir (make-appimage.sh). That approach
+# shipped only our binaries and leaned on the host for GTK/WebKit because
+# linuxdeploy's arbitrary ELF closure mixed the build distro's Wayland/EGL
+# client with the host driver and made WebKit fail with EGL_BAD_PARAMETER on
+# other distros. appimage-builder assembles the AppDir from the Debian 12 base
+# itself, so the whole stack shares one glibc floor and WebKitGTK can be
+# bundled without mixing host libraries.
+#
+# Everything runs inside the chemistry-builder image; the host checkout stays
+# clean (the AppDir and build directory live in the container's /tmp).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -17,9 +29,28 @@ fi
 
 docker image inspect chemistry-builder &>/dev/null || bash scripts/build-image.sh
 
-echo "==> Building AppImage inside Docker (custom AppDir, no linuxdeploy)..."
+VERSION="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+echo "==> Building Chemistry Draw $VERSION AppImage inside Docker (appimage-builder)..."
+
+# The container writes its Debian 12 native libs into the bind-mounted source
+# tree (it needs them to link/build), which would replace the developer's host
+# libs with a different OpenCV/glibc build. Snapshot the host set first and
+# restore it on any exit, success or failure, so the host state is never left
+# changed. The snapshot lives outside the repo.
+LIB_DIR="src-tauri/lib/linux-x86_64"
+LIB_SNAPSHOT="$(mktemp -d "${TMPDIR:-/tmp}/chemistry-draw-libs.XXXXXX")"
+cp -a "$LIB_DIR/." "$LIB_SNAPSHOT/"
+
+restore_host_libs() {
+  rm -rf "$LIB_DIR"
+  mkdir -p "$LIB_DIR"
+  cp -a "$LIB_SNAPSHOT/." "$LIB_DIR/"
+  rm -rf "$LIB_SNAPSHOT"
+}
+trap restore_host_libs EXIT
 
 docker run --rm \
+  -e VERSION="$VERSION" \
   -v "$(pwd):/app" -w /app \
   -v cargo-registry:/usr/local/cargo/registry \
   -v cargo-git:/usr/local/cargo/git \
@@ -41,10 +72,15 @@ docker run --rm \
   cp target/release/imago-worker target/release/imago-worker-x86_64-unknown-linux-gnu
 
   pnpm install --frozen-lockfile --prefer-offline
-  # --no-bundle: we assemble the AppImage ourselves (see make-appimage.sh).
+  # --no-bundle: appimage-builder owns the AppDir, not Tauri/linuxdeploy.
   NO_STRIP=1 pnpm tauri build --no-bundle
 
-  bash scripts/make-appimage.sh /app/build/packages
+  rm -rf /tmp/ChemistryDraw.AppDir /tmp/appimage-build
+  mkdir -p build/packages
+  appimage-builder \
+    --recipe scripts/appimage/AppImageBuilder.yml \
+    --appdir /tmp/ChemistryDraw.AppDir \
+    --build-dir /tmp/appimage-build
 
   # The libs above were copied into the bind-mounted source tree; keep only the
   # tracked ones so the host checkout stays clean.

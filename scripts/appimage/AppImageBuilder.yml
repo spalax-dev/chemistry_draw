@@ -1,0 +1,69 @@
+# AppImage recipe for Chemistry Draw (Linux, x86_64, Debian 12 base).
+#
+# appimage-builder replaces the hand-rolled minimal AppDir (make-appimage.sh).
+# That AppDir shipped only our binaries and leaned on the host for GTK/WebKit,
+# because linuxdeploy's arbitrary ELF closure mixed the build distro's
+# Wayland/EGL client with the host driver and made WebKit fail with
+# EGL_BAD_PARAMETER on other distros. appimage-builder instead assembles the
+# AppDir from the Debian 12 base itself: the entire stack shares one glibc
+# floor, so WebKitGTK and its helper processes can be bundled together with the
+# app without mixing host libraries.
+#
+# ACT-03 adds the full WebKitGTK closure and the AppRun environment. This
+# recipe already bundles the app, its sidecars and the native Indigo/Imago
+# libraries.
+version: 1
+
+script:
+  - |
+    set -e
+    ROOT="$(cd "$SOURCE_DIR/../.." && pwd)"
+    APPDIR="$TARGET_APPDIR"
+    mkdir -p "$APPDIR/usr/bin" \
+             "$APPDIR/usr/lib/chemistry-draw/lib/linux-x86_64" \
+             "$APPDIR/usr/share/applications" \
+             "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+    install -m755 "$ROOT/target/release/chemistry-draw" "$APPDIR/usr/bin/"
+    install -m755 "$ROOT/target/release/indigo-server" "$APPDIR/usr/bin/"
+    install -m755 "$ROOT/target/release/imago-worker" "$APPDIR/usr/bin/"
+    cp -a "$ROOT/src-tauri/lib/linux-x86_64/." \
+          "$APPDIR/usr/lib/chemistry-draw/lib/linux-x86_64/"
+    install -m644 "$ROOT/src-tauri/icons/128x128@2x.png" \
+          "$APPDIR/usr/share/icons/hicolor/256x256/apps/chemistry-draw.png"
+    cat > "$APPDIR/usr/share/applications/dev.spalax.ChemistryDraw.desktop" <<'DESKTOP'
+    [Desktop Entry]
+    Type=Application
+    Name=Chemistry Draw
+    Comment=Desktop chemical structure editor
+    Exec=chemistry-draw
+    Icon=chemistry-draw
+    Categories=Education;Science;
+    Terminal=false
+    DESKTOP
+
+AppDir:
+  app_info:
+    id: dev.spalax.ChemistryDraw
+    name: chemistry-draw
+    icon: chemistry-draw
+    version: "{{ VERSION }}"
+    exec: usr/bin/chemistry-draw
+    exec_args: "$@"
+  apt:
+    arch: amd64
+    sources:
+      - sourceline: "deb [arch=amd64] http://deb.debian.org/debian bookworm main"
+        key_url: "https://ftp-master.debian.org/keys/archive-key-12.asc"
+      - sourceline: "deb [arch=amd64] http://deb.debian.org/debian bookworm-updates main"
+        key_url: "https://ftp-master.debian.org/keys/archive-key-12.asc"
+      - sourceline: "deb [arch=amd64] http://security.debian.org/debian-security bookworm-security main"
+        key_url: "https://ftp-master.debian.org/keys/archive-key-12-security.asc"
+    include:
+      # Minimal GTK3 base. ACT-03 replaces this with the full WebKitGTK 4.1
+      # closure (helpers, schemas, pixbuf loaders) and its AppRun environment.
+      - libgtk-3-0
+      - libayatana-appindicator3-1
+
+AppImage:
+  arch: x86_64
+  file_name: "build/packages/chemistry-draw_{{ VERSION }}_amd64.AppImage"
