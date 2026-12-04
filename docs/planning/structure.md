@@ -7,8 +7,18 @@ root; there are no absolute paths and no `../`.
 src/                    React + Ketcher frontend
   App.tsx               composition root: useAppShell() + <AppView shell>; no
                         domain or integration logic (200 code-line ceiling)
-  useAppShell.ts        application shell: state, refs, effects and the wiring
-                        of every command to the editor and the window
+  useAppShell.ts        application shell: composes the state, command and
+                        effect hooks and returns the AppShell view model
+                        (250 code-line ceiling)
+  useShellEffects.ts    binding effects: tab restore, editor wiring/autosave/
+                        close guard, file-saver routing, document shortcuts
+  state hooks:          one concern each, no domain decisions
+    useEditorSession.ts editor readiness, provider, shared refs and callbacks
+    useTabs.ts          tab-set state, restore promise and id allocator
+    useDialogs.ts       dialog flags, setters and the keydown mirrors
+    useRecents.ts       recent-document list and the Welcome rows
+    useLibrary.ts       structure-library data and preview rendering
+    useAppCommands.ts   instantiates the command controllers, returns handlers
   controllers:          pure, dependency-injected command and lifecycle rules
     backstageController.ts backstage open/close and the workflow commands it dispatches
     fileCommands.ts     File menu dispatch table and the Export dialog command
@@ -54,8 +64,16 @@ build/                  generated packages (ignored)
 - `src/App.tsx` is a **composition root**: it builds the shell with
   `useAppShell()` and renders `<AppView shell={...} />`. Domain and integration
   logic must not live there; command dispatch, lifecycle effects and I/O stay in
-  the controllers, services and the shell hook. 200 code lines is the ceiling,
+  the controllers, services and the shell hooks. 200 code lines is the ceiling,
   enforced by `src/appRoot.test.ts`.
+- `src/useAppShell.ts` only **composes hooks**: `useEditorSession`, `useTabs`,
+  `useDialogs`, `useRecents`, `useLibrary`, `useAppCommands` and
+  `useShellEffects`, plus the window-title effect, and returns the `AppShell`
+  view model. It constructs no controller and runs no command body. 250 code
+  lines is the ceiling, enforced by `src/appRoot.test.ts`.
+- `src/useShellEffects.ts` owns the effects that bind the composed state to the
+  editor and the window. Effect order and dependency arrays are part of its
+  contract; moving an effect must not change them.
 - The `controllers:` and `services:` labels in the tree name concerns, not
   folders: those modules are flat files in `src/`.
 - New host commands go under `src-tauri/src/`; chemistry stays in the sidecar.

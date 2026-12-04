@@ -33,7 +33,7 @@ community packaging: it is not an official EPAM product.
 ```text
 ┌──────────────────────────── WebView ────────────────────────────┐
 │  React + Ketcher                                                │
-│  useAppShell → resolveApiBase() → RemoteStructServiceProvider   │
+│  useEditorSession→resolveApiBase()→RemoteStructServiceProvider  │
 │  logging.ts → console/errors forwarded to the host log          │
 └─────────────────────────────┬───────────────────────────────────┘
                               │ HTTP 127.0.0.1:<port>/v2/*
@@ -91,9 +91,10 @@ Pattern rules:
 
 ## 4. Frontend integration
 
-- `src/useAppShell.ts` resolves the API base by polling `GET /v2/info` until the
+- `src/useEditorSession.ts` resolves the API base by polling `GET /v2/info` until the
   sidecar answers (it starts asynchronously), using the port reported by the
-  `indigo_port` command; `src/App.tsx` only builds the shell and renders it.
+  `indigo_port` command; `src/useAppShell.ts` composes the hooks and
+  `src/App.tsx` only builds the shell and renders it.
 - Ketcher is mounted through `RemoteStructServiceProvider` pointing at
   `http://127.0.0.1:<port>/v2/`.
 - `src/logging.ts` transparently mirrors `console.*`, uncaught errors and
@@ -142,7 +143,7 @@ and also rebuilds the render (clears and recreates the client area).
 `handleInit` therefore must not call `ketcher.editor.options({ app: ... })`.
 The compatibility contract is:
 
-- `src/useAppShell.ts` `handleInit(ketcher)` stores `ketcherRef.current` and
+- `src/useEditorSession.ts` `handleInit(ketcher)` stores `ketcherRef.current` and
   calls `applyKetcherAppOptions(ketcher, { server: true })`.
 - `src/ketcherOptions.ts` exports
   `applyKetcherAppOptions(ketcher: Ketcher | null, app: Record<string, unknown>): boolean`.
@@ -167,7 +168,7 @@ The compatibility contract is:
 The adapter is private Ketcher internals and stays defensive: a Ketcher upgrade
 must re-check the store shape and the `APP_OPTIONS`/`UPDATE`/`ACTION` contract
 before bumping the dependency. `src/ketcherOptions.test.ts` covers
-`applyAppOptionsToStore` with a fake store and asserts `useAppShell.ts` uses
+`applyAppOptionsToStore` with a fake store and asserts `useEditorSession.ts` uses
 `applyKetcherAppOptions` (and no longer passes `app` to `editor.options()`);
 the observable outcome is the manual step in `docs/verification.md` §2,
 "Ketcher 3.21.0 upgrade and language selector".
@@ -245,7 +246,8 @@ changes what that editor shows. Switching is a fixed four-step sequence:
 
 - Change events emitted while `loading` is set are ignored, so a programmatic
   load never marks the incoming tab dirty.
-- Switches are serialized by a `busyRef` guard in `useAppShell.ts`: a switch that
+- Switches are serialized by the `busyRef` guard owned by `useEditorSession.ts` and
+  enforced in `editorLifecycle.ts`: a switch that
   arrives while one is still running is ignored, so two loads never interleave.
   After every `await` the code re-checks the active id before applying state,
   and snapshot writes capture the tab id and the text at call time instead of
@@ -403,7 +405,7 @@ user's file:
 - **Corrupt or missing snapshot**: a tab whose metadata or `.ket` file is
   missing or unreadable is dropped, and a `.ket` that does not pass
   `isKetDocument` (empty, or JSON without a `root`) is dropped too. If the
-  restored **active** tab still fails to load into Ketcher, `useAppShell.ts`
+  restored **active** tab still fails to load into Ketcher, `useShellEffects.ts`
   drops it and falls back to the next tab (or one empty tab), so a bad snapshot never
   leaves an unusable window. When `index.json` is missing, unreadable or empty,
   or no listed tab survives, launch yields one empty tab. Launch never shows an
@@ -466,7 +468,14 @@ The strip's close control (X) and a middle click close one tab:
 | `src/tabStore.ts`                                                                                                                                                      | `recovery/tabs/` paths, per-tab snapshot write/read/clear (validated, cleared-id tombstoned), serialized `index.json` write/read, Discard cleanup by dirty tab, no-op outside Tauri                                                                                                                                                                                                                  |
 | `src/document.ts`                                                                                                                                                      | save target and export names shared by a tab's save/export actions: `<name>.ket` prefill with the `untitled.ket` fallback                                                                                                                                                                                                                                                                            |
 | `src/App.tsx`                                                                                                                                                          | composition root: calls `useAppShell()` and renders `<AppView shell={...} />`; owns no state, no command and no I/O. `src/appRoot.test.ts` pins the 200 code-line ceiling, the `<AppView` render and the absence of command dispatch                                                                                                                                                                 |
-| `src/useAppShell.ts`                                                                                                                                                   | application shell: state, refs and effects, and the wiring that binds every controller to the editor and the window (tabs, autosave, close guards, File menu, shortcuts, recent list, backstage data)                                                                                                                                                                                                |
+| `src/useAppShell.ts`                                                                                                                                                   | application shell composition: calls `useEditorSession`, `useTabs`, `useDialogs`, `useRecents`, `useLibrary`, `useAppCommands` and `useShellEffects`, keeps the window-title effect and returns the `AppShell` view model; constructs no controller and runs no command body. `src/appRoot.test.ts` pins the 250 code-line ceiling                                                                   |
+| `src/useShellEffects.ts`                                                                                                                                               | binding effects in their original order: tab-set restore, editor wiring (dirty tracking, debounced per-tab autosave, close guard), Ketcher `file-saver` routing and the capture-phase document shortcut listener                                                                                                                                                                                     |
+| `src/useEditorSession.ts`                                                                                                                                              | editor-session state: readiness, provider, `apiBase`, `indigoInfo`, the shared refs (editor, scheduler, busy/closing/loading) and `handleInit`/`handleError`; resolves the API base and enables server mode                                                                                                                                                                                          |
+| `src/useTabs.ts`                                                                                                                                                       | tab-set state, the `tabsRef` mirror, the id counter, the restore promise and the `setTabs`/`allocateTabId` accessors                                                                                                                                                                                                                                                                                 |
+| `src/useDialogs.ts`                                                                                                                                                    | dialog flags and setters (export, close prompt, error, notice, File menu) and the keydown mirrors                                                                                                                                                                                                                                                                                                    |
+| `src/useRecents.ts`                                                                                                                                                    | recent-document list, its persistence and the Welcome rows                                                                                                                                                                                                                                                                                                                                           |
+| `src/useLibrary.ts`                                                                                                                                                    | structure-library data and the preview renderer                                                                                                                                                                                                                                                                                                                                                      |
+| `src/useAppCommands.ts`                                                                                                                                                | instantiates the command controllers with the live refs and returns the handlers the view renders and the effects bind; holds no domain rule of its own                                                                                                                                                                                                                                              |
 | `src/ui/AppView.tsx`                                                                                                                                                   | presentational shell: tab strip, File menu, Ketcher `Editor`, backstage and document dialogs; read-only render data and handlers from the shell                                                                                                                                                                                                                                                      |
 | `src/backstageController.ts`, `src/fileCommands.ts`, `src/editorLifecycle.ts`, `src/saveCommands.ts`, `src/closeCommands.ts`, `src/tabCommands.ts`, `src/shortcuts.ts` | pure, dependency-injected controllers: backstage commands, File menu dispatch and Export, single-editor switching/autosave flush, Save/Save As and routed blobs, window/tab close guards, new/tab cycles/restore/title, and the keyboard matcher                                                                                                                                                     |
 | `src/autosave.ts`                                                                                                                                                      | debounce/interval scheduling per active tab, write-generation counter and serial task queue (all pure)                                                                                                                                                                                                                                                                                               |

@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const APP_SOURCE = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
+const APP_SHELL_SOURCE = readFileSync(new URL("./useAppShell.ts", import.meta.url), "utf8");
 
 /**
  * The harness code-line counter: non-blank lines that do not start with `//`,
@@ -38,5 +39,30 @@ describe("App.tsx composition root", () => {
     expect(APP_SOURCE).not.toMatch(/changeEvent\.(add|remove)/);
     expect(APP_SOURCE).not.toMatch(/onCloseRequested/);
     expect(APP_SOURCE).not.toMatch(/structService\.check/);
+  });
+});
+
+describe("useAppShell composition", () => {
+  it("stays at or under the 250 code-line ceiling", () => {
+    expect(codeLineCount(APP_SHELL_SOURCE)).toBeLessThanOrEqual(250);
+  });
+
+  it("composes the state and command hooks", () => {
+    for (const hook of [
+      "useDialogs",
+      "useTabs",
+      "useRecents",
+      "useLibrary",
+      "useEditorSession",
+      "useAppCommands",
+      "useShellEffects",
+    ]) {
+      expect(APP_SHELL_SOURCE).toMatch(new RegExp(`\\b${hook}\\s*\\(`));
+    }
+  });
+
+  it("contains no controller construction", () => {
+    expect(APP_SHELL_SOURCE).not.toMatch(/create[A-Za-z]*Controller\s*\(/);
+    expect(APP_SHELL_SOURCE).not.toMatch(/create[A-Za-z]*Commands\s*\(/);
   });
 });
