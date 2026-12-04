@@ -1,3 +1,17 @@
+/**
+ * Application shell: the React component that owns the single Ketcher editor
+ * and every lifecycle concern around it.
+ *
+ * It mounts and unmounts the editor, tracks the dirty state of the active tab,
+ * runs the debounced per-tab autosave, installs the window and tab close guards,
+ * and owns the tab set. It also composes the surrounding chrome: the
+ * `TabStrip` with the `FileMenu`, the start `Backstage`, and the export,
+ * close-guard, error and notice dialogs.
+ *
+ * I/O stays in the imported modules (`document.ts`, `tabs.ts`, `tabStore.ts`,
+ * `fileSaver.ts`); this file only wires them to the editor and the window.
+ */
+
 import "ketcher-react/dist/index.css";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -307,6 +321,14 @@ function loadLibraryTemplates(): Promise<LibraryTemplate[]> {
   return libraryBuild;
 }
 
+/**
+ * Root of the application.
+ *
+ * Owns the Ketcher mount from `onInit` to unmount, marks the active tab dirty on
+ * real user edits, schedules autosave, and installs the window/tab close guard.
+ * Restores the persisted tab set on launch and keeps the window title in sync.
+ * Composes `TabStrip`, `FileMenu`, `Editor`, `Backstage` and the dialogs.
+ */
 function App() {
   const lastError = useRef<{ msg: string; at: number }>({ msg: "", at: 0 });
   const [ready, setReady] = useState(false);

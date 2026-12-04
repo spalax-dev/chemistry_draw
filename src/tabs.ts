@@ -20,6 +20,11 @@ export interface TabState {
   dirty: boolean;
 }
 
+/**
+ * The ordered tab strip plus the editor's active tab. `tabs` is never empty:
+ * closing the last tab yields a fresh empty one. `activeId` always names a
+ * member of `tabs`. Consumed by the tab store, the close guard and the strip UI.
+ */
 export interface TabSet {
   /** Tabs left to right; never empty. */
   tabs: TabState[];
@@ -33,10 +38,23 @@ export type TabInit = Partial<Omit<TabState, "id">>;
 /** Fields a caller may patch on an existing tab; the id is immutable. */
 export type TabPatch = Partial<Omit<TabState, "id">>;
 
+/**
+ * The three answers to the window close prompt. `null` at a call site means the
+ * user has not answered yet.
+ */
 export type TabsCloseChoice = "save" | "discard" | "cancel";
 
+/**
+ * What `decideTabsCloseGuard` decides a window close does. Unlike the
+ * single-document `CloseGuardAction` there is no `save-as`: the window has one
+ * editor, so a tab can be saved only if it already has a path.
+ */
 export type TabsCloseGuardAction = "close" | "prompt" | "stay" | "discard" | "save";
 
+/**
+ * Wrapper around the chosen window-close action so callers switch on `.action`
+ * instead of a bare string; returned by `decideTabsCloseGuard`.
+ */
 export interface TabsCloseGuardDecision {
   action: TabsCloseGuardAction;
 }

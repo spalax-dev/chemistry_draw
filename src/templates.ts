@@ -44,6 +44,12 @@ export interface TemplatePreview {
   labels?: TemplateLabel[];
 }
 
+/**
+ * One curated ring card: the stable id, display text, the SMILES loaded through
+ * `setMolecule`, and the inline-SVG preview recipe. Consumed by `TEMPLATES` and
+ * the legacy template helpers; the live Welcome cards come from Ketcher's
+ * Structure Library.
+ */
 export interface TemplateDescriptor {
   id: TemplateId;
   /** Card title, also the tab's first display name. */

@@ -13,6 +13,10 @@ import { tabTitle, type TabSet, type TabState } from "../tabs";
 import { HomeButton } from "./HomeButton";
 import { tokens } from "./tokens";
 
+/**
+ * Props for {@link TabStrip}: the backstage hook, optional `leading` chrome
+ * (the File button), the tab set and the activate / close / new callbacks.
+ */
 export interface TabStripProps {
   /** Opens the backstage; the home button is the first control of the strip. */
   onOpenBackstage: () => void;

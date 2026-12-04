@@ -44,6 +44,11 @@ function format(args: unknown[]): string {
 
 let installed = false;
 
+/**
+ * Installs the console mirror and the uncaught-error listeners once, then logs
+ * one session-start line. Called by `main.tsx` before render; idempotent and a
+ * no-op outside Tauri, so tests and the browser dev server can call it freely.
+ */
 export function initLogging(): void {
   if (!inTauri || installed) return;
   installed = true;

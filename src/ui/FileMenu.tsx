@@ -20,6 +20,11 @@ import { FILE_MENU_ITEMS, RECENT_SECTION_LABEL, type FileMenuId } from "../fileM
 import { recentName } from "../recent";
 import { tokens } from "./tokens";
 
+/**
+ * Props for {@link FileMenu}: the recent `.ket` paths, the callbacks that run a
+ * command or open a recent document, and the optional controlled open state
+ * (`open` / `onOpenChange`); omit those to let the component own it.
+ */
 export interface FileMenuProps {
   /** Absolute `.ket` paths, newest first. */
   recent: string[];

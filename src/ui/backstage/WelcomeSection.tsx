@@ -105,6 +105,11 @@ const RECENT_HEADER: CSSProperties = {
   margin: "24px 0 8px",
 };
 
+/**
+ * Props for {@link WelcomeSection}: the start-document callbacks, the open
+ * tabs, the real library entries with their loading flag, the preview renderer
+ * and the recent-rows data.
+ */
 export interface WelcomeSectionProps {
   onNew: () => void;
   onImport: () => void;
@@ -162,6 +167,11 @@ function WelcomeTemplateCard({
   );
 }
 
+/**
+ * Renders the Welcome pane: the start actions, a sampled template grid
+ * (skeletons while loading, empty hint when there is no library) and the Recent
+ * structures table.
+ */
 export function WelcomeSection({
   onNew,
   onImport,

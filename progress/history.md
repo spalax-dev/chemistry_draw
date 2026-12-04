@@ -601,3 +601,24 @@ re-review.
 - at: 2026-12-03T14:57:33.858Z
 - approved by: Jorge
 - planning is closed: it cannot be re-entered.
+
+## US-101 — Burn down the documentation baseline
+
+- approved by: spalax-dev at 2026-12-04T14:54:35.893Z
+
+### Evidence
+
+- branch: `us-101-docblock-baseline` (from `main` @ `7a75009`)
+- diff: 37 files, +593 / -133 (28 frontend, 3 sidecar, 2 Tauri host, 2 docs,
+  1 backlog); no behaviour change.
+- docblocks: 92 baseline entries documented (58 TS symbols, 6 TS files, 26
+  Rust items, 2 Rust files); baseline shrunk **92 -> 0** (header only).
+- gate: `check-docblocks` 0 undocumented / 0 in baseline; `pnpm test` 451;
+  `cargo test -p indigo-server` 88; `docsgen.sh` green; full story gate green
+  (format, lint, type, structure, docs, test, build, docsgen, docblocks).
+- docs: `docs/harness/docstring-debt.md` corrected (stale 61 -> real 92 -> 0),
+  records the risk-first order and that generated docs stay local artifacts.
+- cosmetic: 2 pre-existing rustdoc private-intra-doc-link warnings from
+  `lib.rs`; docsgen does not use `-D warnings`.
+- process: ACT-05 was blocked once by its own `--schedule` clearing the batch
+  claims; re-claimed 7/7 and re-dispatched without scope change.

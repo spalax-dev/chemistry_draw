@@ -18,6 +18,11 @@ import type { RecentRow } from "../../recentStructures";
 import type { ValidationStatus } from "../../recentDetails";
 import { tokens } from "../tokens";
 
+/**
+ * Props for {@link RecentStructuresTable}: the recent rows and loading flag,
+ * `onOpen` for the Open action and the optional `onRemove` that only the Open
+ * pane supplies.
+ */
 export interface RecentStructuresTableProps {
   /** Rows in recent order, already capped by `App`. */
   rows: RecentRow[];
@@ -279,6 +284,11 @@ function RecentStructureRow({
   );
 }
 
+/**
+ * Renders the Recent structures table: one row per loader-built record with
+ * thumbnail, name, format, size, Indigo validation badge, modified date and
+ * the Open action, or the single loading / empty row when there are none.
+ */
 export function RecentStructuresTable({
   rows,
   loading,

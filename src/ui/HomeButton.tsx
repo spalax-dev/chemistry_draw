@@ -10,6 +10,7 @@ import { useState, type CSSProperties } from "react";
 
 import { tokens } from "./tokens";
 
+/** Props for {@link HomeButton}: `onClick` opens the backstage overlay. */
 export interface HomeButtonProps {
   onClick: () => void;
 }
@@ -37,6 +38,7 @@ const ICON: CSSProperties = {
   display: "block",
 };
 
+/** Renders the 28 px home icon that toggles the backstage; it never touches tabs. */
 export function HomeButton({ onClick }: HomeButtonProps) {
   const [hovered, setHovered] = useState(false);
 

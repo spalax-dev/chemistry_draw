@@ -16,6 +16,11 @@ export const AUTOSAVE_DEBOUNCE_MS = 2000;
 /** Slow safety-net interval; it only writes while the document is dirty. */
 export const AUTOSAVE_INTERVAL_MS = 30_000;
 
+/**
+ * The `autosave.json` sidecar record: enough to decide whether a snapshot is
+ * worth restoring. Parsed by `parseAutosaveMeta` and consumed by the recovery
+ * flow, which compares it against the original file's mtime.
+ */
 export interface AutosaveMeta {
   /** Path of the original file, `null` when the document was never saved. */
   path: string | null;
@@ -25,12 +30,21 @@ export interface AutosaveMeta {
   dirty: boolean;
 }
 
+/**
+ * Injected I/O for `createAutosaveScheduler`: the real caller supplies the
+ * document's dirty check and the snapshot writer, so this module stays free of
+ * Tauri and the DOM.
+ */
 export interface AutosaveSchedulerOptions {
   /** Evaluated at write time, so a save in between cancels the write. */
   isDirty: () => boolean;
   write: () => void;
 }
 
+/**
+ * Handle returned by `createAutosaveScheduler`: the app starts it once, signals
+ * editor changes, and stops it when the document or session ends.
+ */
 export interface AutosaveScheduler {
   /** Starts the slow interval; safe to call once. */
   start: () => void;

@@ -7,6 +7,7 @@
 
 import { EMPTY_HINT, SECTION_TITLE } from "./sectionStyles";
 
+/** Renders the placeholder Models pane: a heading and a muted note, no actions. */
 export function ModelsSection() {
   return (
     <section aria-labelledby="backstage-models-title">

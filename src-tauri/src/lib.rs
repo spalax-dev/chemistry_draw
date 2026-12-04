@@ -1,3 +1,11 @@
+//! Tauri host for Chemistry Draw.
+//!
+//! Owns the desktop application lifecycle only; it does no chemistry. It
+//! registers the logging, opener, dialog, filesystem and shell plugins, picks a
+//! free port, spawns the `indigo-server` sidecar with the native library path,
+//! forwards the sidecar's stdout/stderr into the shared log, and kills the
+//! sidecar when the app exits so its port is released.
+
 #[allow(unused_imports)]
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
@@ -88,6 +96,31 @@ fn kill_sidecar(process: &SidecarProcess) {
     }
 }
 
+/// Starts the Tauri application and runs the desktop event loop.
+///
+/// Builds the app with:
+///
+/// - **Plugins**, in order: `tauri-plugin-log` (stdout plus rotated files in
+///   the app log dir, info level, last five files kept), then
+///   `tauri-plugin-opener`, `tauri-plugin-dialog`, `tauri-plugin-fs` and
+///   `tauri-plugin-shell`.
+/// - **Commands** exposed to the frontend: `indigo_port` (the port the sidecar
+///   bound to) and `log_dir` (the rotated-log directory for support workflows).
+/// - **Managed state**: [`IndigoPort`] holds the current sidecar port and
+///   [`SidecarProcess`] keeps the child handle for shutdown.
+///
+/// The setup hook resolves the native library directory (`lib/<platform>`,
+/// from `task libs` in development or the bundled resources in release),
+/// chooses a free port (honouring `INDIGO_PORT`, defaulting to 9321), spawns the
+/// `indigo-server` sidecar with that port and the platform library path, then
+/// forwards its output into the log while watching for the `INDIGO_PORT=<port>`
+/// line the sidecar prints. The final run loop kills the sidecar on
+/// [`tauri::RunEvent::Exit`] so the port is not left bound.
+///
+/// # Panics
+///
+/// Panics if the Tauri context cannot be built or the sidecar command cannot be
+/// constructed; both mean the packaged app is broken and cannot start.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Log panics with their location instead of losing them on stderr.

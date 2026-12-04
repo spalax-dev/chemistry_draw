@@ -6,6 +6,12 @@
 
 export type DocumentFormat = "ket";
 
+/**
+ * Current document identity and edit state, independent of React and the
+ * editor. `path` is the user's `.ket` file or `null` when never saved, `format`
+ * is always KET, and `dirty` tracks edits since the last save/open. Consumed by
+ * the save, export and close-guard logic and by the window title.
+ */
 export interface DocumentState {
   /** User-chosen `.ket` file, or `null` when the document was never saved. */
   path: string | null;
@@ -15,10 +21,25 @@ export interface DocumentState {
   dirty: boolean;
 }
 
+/**
+ * The targets Export can produce. Save never uses them: export writes a
+ * separate file and leaves the document path and format untouched. Each member
+ * maps to a Ketcher source and extension through `exportRequest`.
+ */
 export type ExportFormat = "v2000" | "v3000" | "smiles" | "inchi" | "svg" | "png";
 
+/**
+ * Ketcher bridge methods that supply export content. `getMolfile` serves
+ * `v2000`/`v3000`, `generateImage` serves `svg`/`png`, and the remaining
+ * methods take no argument.
+ */
 export type ExportSource = "getMolfile" | "getSmiles" | "getInchi" | "generateImage";
 
+/**
+ * Fully resolved `.ket` write for Save and Save As: destination path, the only
+ * document format, its extension and the Ketcher source. Produced by
+ * `saveRequest` and consumed by the file-save layer.
+ */
 export interface SaveRequest {
   path: string;
   format: DocumentFormat;
@@ -26,6 +47,11 @@ export interface SaveRequest {
   source: "getKet";
 }
 
+/**
+ * Fully resolved export: target format, Ketcher source, the argument passed to
+ * that source (`null` when it takes none) and the appended file extension.
+ * Produced by `exportRequest`/`applyExport` and consumed by the export dialog.
+ */
 export interface ExportRequest {
   format: ExportFormat;
   source: ExportSource;
@@ -34,14 +60,32 @@ export interface ExportRequest {
   extension: string;
 }
 
+/**
+ * The three answers to the Save / Discard / Cancel close prompt. `null` at a
+ * call site means the user has not answered yet.
+ */
 export type CloseChoice = "save" | "discard" | "cancel";
 
+/**
+ * What `decideCloseGuard` decides a close request does: `prompt` awaits a
+ * choice, `stay` keeps the window, `close`/`discard` close without writing, and
+ * `save`/`save-as` enter the save flow (Save As only when the document has no
+ * path yet).
+ */
 export type CloseGuardAction = "close" | "prompt" | "stay" | "discard" | "save" | "save-as";
 
+/**
+ * Wrapper around the chosen close action so callers switch on `.action` instead
+ * of a bare string; returned by `decideCloseGuard`.
+ */
 export interface CloseGuardDecision {
   action: CloseGuardAction;
 }
 
+/**
+ * Result of a save attempt; only `saved` lets the window close, as enforced by
+ * `closeAfterSave`.
+ */
 export type SaveOutcome = "saved" | "cancelled" | "failed";
 
 const KET_EXTENSION = ".ket";
