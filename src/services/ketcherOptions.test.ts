@@ -110,11 +110,11 @@ describe("applyKetcherAppOptions", () => {
 });
 
 describe("useEditorSession init contract", () => {
-  const app = readSource("../useEditorSession.ts");
+  const app = readSource("../app/hooks/useEditorSession.ts");
 
   it("enables server mode through applyKetcherAppOptions", () => {
     expect(app).toMatch(
-      /import\s*\{[^}]*applyKetcherAppOptions[^}]*\}\s*from\s*["']\.\/services\/ketcherOptions["']/,
+      /import\s*\{[^}]*applyKetcherAppOptions[^}]*\}\s*from\s*["']\.\.\/\.\.\/services\/ketcherOptions["']/,
     );
     expect(app).toMatch(
       /applyKetcherAppOptions\s*\(\s*ketcher\s*,\s*\{\s*server:\s*true\s*\}\s*\)/,

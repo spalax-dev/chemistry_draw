@@ -25,7 +25,7 @@ describe("App.tsx composition root", () => {
   });
 
   it("renders the presentational AppView with the shell", () => {
-    expect(APP_SOURCE).toMatch(/import\s*\{\s*AppView\s*\}\s*from\s*["']\.\/ui\/AppView["']/);
+    expect(APP_SOURCE).toMatch(/import\s*\{\s*AppView\s*\}\s*from\s*["']\.\.\/ui\/AppView["']/);
     expect(APP_SOURCE).toMatch(/<AppView\b/);
   });
 

@@ -187,7 +187,7 @@ describe("settings module removal", () => {
  * the toolbar's own settings dialog stays the only settings surface
  * (`docs/architecture.md` §5.11).
  */
-const COMMANDS_SOURCE = readFileSync(new URL("../useAppCommands.ts", import.meta.url), "utf8");
+const COMMANDS_SOURCE = readFileSync(new URL("../app/useAppCommands.ts", import.meta.url), "utf8");
 
 describe("App settings wiring removal", () => {
   it.each([

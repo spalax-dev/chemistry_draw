@@ -1,6 +1,6 @@
 /** Composition root: builds the app shell and hands it to the presentational view. */
 
-import { AppView } from "./ui/AppView";
+import { AppView } from "../ui/AppView";
 import { useAppShell } from "./useAppShell";
 
 /** Renders the shell built by `useAppShell`. */

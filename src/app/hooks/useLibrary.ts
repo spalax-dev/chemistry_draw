@@ -13,8 +13,8 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { Ketcher } from "ketcher-core";
 
-import { libraryBuild, loadLibraryTemplates } from "./services/structureLibrary";
-import { previewKetWithoutSgroups, type LibraryTemplate } from "./core/templateLibrary";
+import { libraryBuild, loadLibraryTemplates } from "../../services/structureLibrary";
+import { previewKetWithoutSgroups, type LibraryTemplate } from "../../core/templateLibrary";
 
 /** The state the library reads and previews are keyed on. */
 export interface UseLibraryOptions {

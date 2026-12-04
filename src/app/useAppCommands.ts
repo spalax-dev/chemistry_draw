@@ -22,26 +22,26 @@ import { readTextFile } from "@tauri-apps/plugin-fs";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Ketcher } from "ketcher-core";
 
-import type { AutosaveScheduler } from "./core/autosave";
-import type { CloseChoice, ExportFormat } from "./core/document";
-import type { FileMenuId } from "./core/fileMenu";
-import type { SaveOutcome } from "./core/document";
+import type { AutosaveScheduler } from "../core/autosave";
+import type { CloseChoice, ExportFormat } from "../core/document";
+import type { FileMenuId } from "../core/fileMenu";
+import type { SaveOutcome } from "../core/document";
 import {
   clearDirtyTabSnapshots,
   clearTabSnapshot,
   writeTabIndex,
   writeTabSnapshot,
-} from "./services/tabStore";
-import { hasFileSaverHandler, saveBlobAs, writeTextFileAt } from "./services/fileSaver";
-import type { LibraryTemplate } from "./core/templateLibrary";
-import { cancelActiveTool, openStructureLibrary } from "./services/ketcherOptions";
-import { createBackstageController } from "./controllers/backstageController";
-import { createCloseCommands, type ClosePrompt } from "./controllers/closeController";
-import { createEditorLifecycle } from "./controllers/editorLifecycle";
-import { createFileCommands } from "./controllers/fileController";
-import { createSaveCommands } from "./controllers/saveController";
-import { createTabCommands } from "./controllers/tabController";
-import type { TabSet, TabState } from "./core/tabs";
+} from "../services/tabStore";
+import { hasFileSaverHandler, saveBlobAs, writeTextFileAt } from "../services/fileSaver";
+import type { LibraryTemplate } from "../core/templateLibrary";
+import { cancelActiveTool, openStructureLibrary } from "../services/ketcherOptions";
+import { createBackstageController } from "../controllers/backstageController";
+import { createCloseCommands, type ClosePrompt } from "../controllers/closeController";
+import { createEditorLifecycle } from "../controllers/editorLifecycle";
+import { createFileCommands } from "../controllers/fileController";
+import { createSaveCommands } from "../controllers/saveController";
+import { createTabCommands } from "../controllers/tabController";
+import type { TabSet, TabState } from "../core/tabs";
 
 /** The shared state, refs and handlers the command controllers bind. */
 export interface UseAppCommandsOptions {

@@ -27,7 +27,7 @@ const TEMPLATE_CARD_SOURCE = readFileSync(
   "utf8",
 );
 
-const LIBRARY_SOURCE = readFileSync(new URL("../useLibrary.ts", import.meta.url), "utf8");
+const LIBRARY_SOURCE = readFileSync(new URL("../app/hooks/useLibrary.ts", import.meta.url), "utf8");
 
 const EDITOR_LIFECYCLE_SOURCE = readFileSync(
   new URL("../controllers/editorLifecycle.ts", import.meta.url),
@@ -372,7 +372,7 @@ describe("sgroup-free preview contract", () => {
     );
 
     expect(LIBRARY_SOURCE).toMatch(
-      /import\s*\{[^}]*previewKetWithoutSgroups[^}]*\}\s*from\s*["']\.\/core\/templateLibrary["']/,
+      /import\s*\{[^}]*previewKetWithoutSgroups[^}]*\}\s*from\s*["']\.\.\/\.\.\/core\/templateLibrary["']/,
     );
     expect(previewBlock).toMatch(/previewKetWithoutSgroups\(\s*ket\s*\)/);
     expect(previewBlock.indexOf("previewKetWithoutSgroups(")).toBeLessThan(

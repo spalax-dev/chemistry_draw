@@ -5,20 +5,22 @@ root; there are no absolute paths and no `../`.
 
 ```text
 src/                    React + Ketcher frontend
-  App.tsx               composition root: useAppShell() + <AppView shell>; no
+  main.tsx              bootstrap: install logging, mount the React root
+  app/                  composition root and shell hooks
+    App.tsx             composition root: useAppShell() + <AppView shell>; no
                         domain or integration logic (200 code-line ceiling)
-  useAppShell.ts        application shell: composes the state, command and
+    useAppShell.ts      application shell: composes the state, command and
                         effect hooks and returns the AppShell view model
                         (250 code-line ceiling)
-  useShellEffects.ts    binding effects: tab restore, editor wiring/autosave/
+    useShellEffects.ts  binding effects: tab restore, editor wiring/autosave/
                         close guard, file-saver routing, document shortcuts
-  state hooks:          one concern each, no domain decisions
-    useEditorSession.ts editor readiness, provider, shared refs and callbacks
-    useTabs.ts          tab-set state, restore promise and id allocator
-    useDialogs.ts       dialog flags, setters and the keydown mirrors
-    useRecents.ts       recent-document list and the Welcome rows
-    useLibrary.ts       structure-library data and preview rendering
     useAppCommands.ts   instantiates the command controllers, returns handlers
+    hooks/              one concern each, no domain decisions
+      useEditorSession.ts editor readiness, provider, shared refs and callbacks
+      useTabs.ts          tab-set state, restore promise and id allocator
+      useDialogs.ts       dialog flags, setters and the keydown mirrors
+      useRecents.ts       recent-document list and the Welcome rows
+      useLibrary.ts       structure-library data and preview rendering
   controllers/          command and lifecycle decisions, dependency-injected:
                         they receive their state, refs and callbacks as
                         arguments, hold no JSX and import no React
@@ -107,19 +109,27 @@ template-card and insert-failure contracts moved to
 ## Rules
 
 - New frontend modules go under `src/`, with their test beside them.
-- `src/App.tsx` is a **composition root**: it builds the shell with
-  `useAppShell()` and renders `<AppView shell={...} />`. Domain and integration
-  logic must not live there; command dispatch, lifecycle effects and I/O stay in
-  the controllers, services and the shell hooks. 200 code lines is the ceiling,
-  enforced by `src/appRoot.test.ts`.
-- `src/useAppShell.ts` only **composes hooks**: `useEditorSession`, `useTabs`,
+- `src/app/` is the **composition root**: it holds the shell hooks, the command
+  binding and the app entry wiring. Only `src/main.tsx` and
+  `src/vite-env.d.ts` stay at the `src/` root; everything that composes the
+  application lives under `src/app/`.
+- `src/app/App.tsx` is the **composition root component**: it builds the shell
+  with `useAppShell()` and renders `<AppView shell={...} />`. Domain and
+  integration logic must not live there; command dispatch, lifecycle effects and
+  I/O stay in the controllers, services and the shell hooks. 200 code lines is
+  the ceiling, enforced by `src/app/appRoot.test.ts`.
+- `src/app/useAppShell.ts` only **composes hooks**: `useEditorSession`, `useTabs`,
   `useDialogs`, `useRecents`, `useLibrary`, `useAppCommands` and
   `useShellEffects`, plus the window-title effect, and returns the `AppShell`
   view model. It constructs no controller and runs no command body. 250 code
-  lines is the ceiling, enforced by `src/appRoot.test.ts`.
-- `src/useShellEffects.ts` owns the effects that bind the composed state to the
-  editor and the window. Effect order and dependency arrays are part of its
+  lines is the ceiling, enforced by `src/app/appRoot.test.ts`.
+- `src/app/useShellEffects.ts` owns the effects that bind the composed state to
+  the editor and the window. Effect order and dependency arrays are part of its
   contract; moving an effect must not change them.
+- `src/app/hooks/` holds the per-concern state hooks (`useEditorSession`,
+  `useTabs`, `useDialogs`, `useRecents`, `useLibrary`). `useAppCommands` stays in
+  `src/app/` because it instantiates the controllers and is the command-binding
+  seam, not a state concern.
 - `src/core/` is defined by **purity**, not by domain: its modules import no
   React, no DOM or `localStorage`, no Tauri API and no Ketcher. They may hold
   UI copy and command rules as well as the document/tab model. A module that
@@ -130,7 +140,7 @@ template-card and insert-failure contracts moved to
   command or lifecycle follows, kept out of React. A controller takes its state,
   refs and callbacks as injected dependencies (a `*Deps` interface), holds no
   JSX and imports no React; the hook that owns the live state
-  (`src/useAppCommands.ts`) instantiates it. Every command module is named
+  (`src/app/useAppCommands.ts`) instantiates it. Every command module is named
   `<concern>Controller.ts` (`fileController.ts`, `saveController.ts`,
   `closeController.ts`, `tabController.ts`, `backstageController.ts`); the
   editor lifecycle keeps its `editorLifecycle.ts` name because it is a

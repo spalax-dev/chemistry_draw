@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 
-import type { ClosePrompt } from "./controllers/closeController";
+import type { ClosePrompt } from "../../controllers/closeController";
 
 /** The state, refs and setters the dialog surfaces need. */
 export interface UseDialogsResult {

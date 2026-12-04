@@ -17,7 +17,7 @@ import { CloseGuardDialog, ErrorDialog, ExportDialog, NoticeDialog } from "./Doc
 import { EDITOR_BUTTONS } from "./editorButtons";
 import { FileMenu } from "./FileMenu";
 import { TabStrip } from "./TabStrip";
-import type { AppShell } from "../useAppShell";
+import type { AppShell } from "../app/useAppShell";
 
 /** Props for {@link AppView}: the whole shell object from `useAppShell`. */
 export interface AppViewProps {

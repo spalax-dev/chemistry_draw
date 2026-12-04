@@ -16,14 +16,14 @@ import { useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-import { windowTitleTarget } from "./controllers/tabController";
+import { windowTitleTarget } from "../controllers/tabController";
 import { useAppCommands } from "./useAppCommands";
-import { useDialogs } from "./useDialogs";
-import { useEditorSession } from "./useEditorSession";
-import { useLibrary } from "./useLibrary";
-import { useRecents } from "./useRecents";
+import { useDialogs } from "./hooks/useDialogs";
+import { useEditorSession } from "./hooks/useEditorSession";
+import { useLibrary } from "./hooks/useLibrary";
+import { useRecents } from "./hooks/useRecents";
 import { useShellEffects } from "./useShellEffects";
-import { useTabs } from "./useTabs";
+import { useTabs } from "./hooks/useTabs";
 
 /**
  * Builds the app shell. All hooks are unconditional so call order is stable
