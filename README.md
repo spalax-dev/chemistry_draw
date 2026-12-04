@@ -68,12 +68,17 @@ Get the latest version from the
 | -------------------- | ------------- | -------------------------------------------- |
 | Debian / Ubuntu      | `.deb`        | x86_64, glibc ≥ 2.36                         |
 | Fedora / RHEL        | `.rpm`        | x86_64, glibc ≥ 2.36                         |
-| Other Linux          | `.AppImage`   | x86_64, glibc ≥ 2.36                         |
+| Other Linux          | `.AppImage`   | x86_64, glibc ≥ 2.36, self-contained         |
 | Windows 10/11 x86_64 | `.exe` (NSIS) | Requires the Microsoft Edge WebView2 runtime |
 
 **Linux notes:** supported on distros with glibc ≥ 2.36 (e.g. Debian 12+,
-Ubuntu 24.04+, Arch). To run an AppImage directly you may need FUSE; otherwise
-use `APPIMAGE_EXTRACT_AND_RUN=1`.
+Ubuntu 24.04+, Arch). The `.AppImage` is **self-contained**: it bundles GTK3,
+WebKitGTK 4.1 and the WebKit helper processes, so it starts on a clean Debian 12
+system with no `libwebkit2gtk-4.1` installed. The GPU driver stack stays on the
+host. It is about **164 MB** (0.2.0), up from 21 MB in 0.1.8, because of that
+bundled stack. **To update, replace the AppImage file** — there is no in-app
+updater and no delta update. To run it directly you may need FUSE; otherwise use
+`APPIMAGE_EXTRACT_AND_RUN=1`.
 
 **Windows notes:** image recognition (Imago/OpenCV) is not included in Windows
 builds. The app requires the Microsoft Edge WebView2 runtime, which is normally

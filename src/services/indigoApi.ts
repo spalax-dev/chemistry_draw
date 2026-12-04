@@ -5,7 +5,9 @@
  * preferred one if that port was already in use, and it starts asynchronously.
  * `resolveApiBase` therefore polls `GET /v2/info` until it answers or the
  * startup deadline expires, and `parseIndigoInfo` reads the version and real
- * port from that body without trusting it.
+ * port from that body without trusting it. It never throws on a missing
+ * sidecar: the deadline returns the fallback base with `available: false` so
+ * the shell can report the engine as unavailable.
  */
 
 import { invoke } from "@tauri-apps/api/core";
@@ -26,6 +28,12 @@ export interface ResolvedApi {
   apiBase: string;
   /** The version and port parsed from `/v2/info`. */
   info: IndigoInfo;
+  /**
+   * Whether `/v2/info` actually answered before the deadline. `false` means the
+   * returned `apiBase` is the fallback: callers show the engine-unavailable
+   * message instead of treating the sidecar as present.
+   */
+  available: boolean;
 }
 
 /** The I/O seams `resolveApiBase` uses; tests inject them to avoid Tauri/timers. */
@@ -84,7 +92,8 @@ export function parseIndigoInfo(body: unknown, fallbackPort: number): IndigoInfo
  * The sidecar reports the port it actually bound to, which may not be the
  * preferred one if that port was already in use. It also starts asynchronously,
  * so we poll until /v2/info answers. When the deadline passes the function
- * still returns a base, so Ketcher surfaces the connection error.
+ * still returns a base with `available: false`, so the shell can report the
+ * missing engine without throwing or blocking the window.
  */
 export async function resolveApiBase(deps: Partial<ResolveApiBaseDeps> = {}): Promise<ResolvedApi> {
   const { invokePort, probe, sleep, now } = { ...defaultDeps, ...deps };
@@ -107,7 +116,7 @@ export async function resolveApiBase(deps: Partial<ResolveApiBaseDeps> = {}): Pr
         } catch {
           // The endpoint answered but not with JSON; keep the fallback.
         }
-        return { apiBase: `http://127.0.0.1:${port}/v2/`, info };
+        return { apiBase: `http://127.0.0.1:${port}/v2/`, info, available: true };
       }
     } catch {
       // Sidecar not ready yet.
@@ -116,6 +125,10 @@ export async function resolveApiBase(deps: Partial<ResolveApiBaseDeps> = {}): Pr
     await sleep(POLL_INTERVAL_MS);
   }
 
-  // Give up and let Ketcher surface the connection error.
-  return { apiBase: `http://127.0.0.1:${port}/v2/`, info: { version: null, port } };
+  // Give up and report the missing engine while still returning a base.
+  return {
+    apiBase: `http://127.0.0.1:${port}/v2/`,
+    info: { version: null, port },
+    available: false,
+  };
 }

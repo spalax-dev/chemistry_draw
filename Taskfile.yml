@@ -112,7 +112,7 @@ tasks:
       - bash scripts/build-rpm.sh
 
   packages:
-    desc: Build deb, rpm and AppImage inside Docker (one pass)
+    desc: Build deb and rpm in one Docker pass, then the self-contained AppImage
     deps:
       - task: builder-image
     cmds:

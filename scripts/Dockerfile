@@ -40,15 +40,26 @@ RUN apt-get update && \
 
 WORKDIR /app
 
-# AppImage packaging without linuxdeploy: we assemble the AppDir ourselves so the
-# bundle does not drag in the host GTK/WebKit/Wayland stack (linuxdeploy copies
-# 200+ libraries, which breaks EGL on distros other than the build one).
+# AppImage packaging with appimage-builder. Unlike linuxdeploy (which copies the
+# host's full ELF closure) appimage-builder assembles the AppDir from the Debian
+# 12 base itself, so the whole GTK/WebKit stack is bundled from one glibc floor
+# instead of mixing the build distro with host libraries.
+#
+# appimage-builder is a Python tool and Debian 12 marks the system Python as
+# externally managed, so it lives in its own venv. It drives appimagetool and
+# needs fakeroot/dpkg-dev to download and unpack the apt closure at build time.
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends squashfs-tools file desktop-file-utils && \
+    apt-get install -y --no-install-recommends \
+      squashfs-tools file desktop-file-utils \
+      fakeroot dpkg-dev python3-venv zsync && \
+    python3 -m venv /opt/appimage-builder && \
+    /opt/appimage-builder/bin/pip install --no-cache-dir 'appimage-builder==1.1.0' && \
+    ln -sf /opt/appimage-builder/bin/appimage-builder /usr/local/bin/appimage-builder && \
     curl -fsSL -o /tmp/appimagetool \
       https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage && \
     chmod +x /tmp/appimagetool && \
     cd /opt && /tmp/appimagetool --appimage-extract >/dev/null && \
     mv squashfs-root appimagetool && rm -f /tmp/appimagetool && \
+    ln -sf /opt/appimagetool/AppRun /usr/local/bin/appimagetool && \
     rm -rf /var/lib/apt/lists/*
 ENV APPIMAGETOOL=/opt/appimagetool/AppRun

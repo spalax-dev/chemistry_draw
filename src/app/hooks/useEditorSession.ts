@@ -15,6 +15,7 @@ import { RemoteStructServiceProvider, type Ketcher } from "ketcher-core";
 import { message } from "@tauri-apps/plugin-dialog";
 
 import { friendly } from "../../core/errorText";
+import { describeStartup, type StartupStatus } from "../../core/startup";
 import { resolveApiBase, type IndigoInfo } from "../../services/indigoApi";
 import { applyKetcherAppOptions } from "../../services/ketcherOptions";
 import type { AutosaveScheduler } from "../../core/autosave";
@@ -27,6 +28,8 @@ export interface UseEditorSessionResult {
   provider: RemoteStructServiceProvider | null;
   /** The Indigo version and port the sidecar reported. */
   indigoInfo: IndigoInfo;
+  /** Startup state (`connecting`/`ready`/`unavailable`) and its message. */
+  startup: StartupStatus;
   /** The resolved sidecar base (`http://127.0.0.1:<port>/v2/`), null until ready. */
   apiBase: string | null;
   /** The mounted editor, read synchronously by the command factories. */
@@ -60,6 +63,8 @@ export function useEditorSession(): UseEditorSessionResult {
   const [ready, setReady] = useState(false);
   const [provider, setProvider] = useState<RemoteStructServiceProvider | null>(null);
   const [indigoInfo, setIndigoInfo] = useState<IndigoInfo>({ version: null, port: null });
+  /** Discovery state; starts `connecting` and settles on the resolve result. */
+  const [startup, setStartup] = useState<StartupStatus>(() => describeStartup(null));
   /** The resolved sidecar base (`http://127.0.0.1:<port>/v2/`), null until ready. */
   const [apiBase, setApiBase] = useState<string | null>(null);
 
@@ -74,12 +79,13 @@ export function useEditorSession(): UseEditorSessionResult {
   /** Resolves the sidecar base once and builds the shared struct provider. */
   useEffect(() => {
     let cancelled = false;
-    resolveApiBase().then(({ apiBase, info }) => {
+    resolveApiBase().then(({ apiBase, info, available }) => {
       if (cancelled) return;
       console.info("[chemistry-draw] Indigo API:", apiBase);
       setApiBase(apiBase);
       setProvider(new RemoteStructServiceProvider(apiBase));
       setIndigoInfo(info);
+      setStartup(describeStartup(available));
     });
     return () => {
       cancelled = true;
@@ -120,6 +126,7 @@ export function useEditorSession(): UseEditorSessionResult {
     ready,
     provider,
     indigoInfo,
+    startup,
     apiBase,
     ketcherRef,
     schedulerRef,

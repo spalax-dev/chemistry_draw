@@ -708,10 +708,70 @@ on disk.
    preview, validation or thumbnail field. Thumbnails exist only under
    `<appDataDir>/previews/`.
 
+### Self-contained AppImage (0.2.0)
+
+The 0.2.0 AppImage bundles GTK3, WebKitGTK 4.1 and the WebKit helper processes
+from the Debian 12 base. It must start without the host's `libwebkit2gtk-4.1`.
+The GPU driver stack (EGL/GL/GBM/DRI) stays on the host on purpose; the app
+falls back to X11 through XWayland.
+
+1. **Static check.** Run
+   `scripts/verify-appimage.sh build/packages/chemistry-draw_0.2.0_amd64.AppImage`.
+   It extracts the AppImage and must end with `verify-appimage: OK`. The output
+   shows `[ OK ]` for `chemistry-draw`, `indigo-server.bin`, `imago-worker.bin`
+   and `WebKit{Web,Network,GPU}Process`, `WEBKIT_EXEC_PATH exported`, and
+   `highest required: GLIBC_2.36 (documented floor 2.36)`. The artifact size is
+   printed as `171205824 bytes (164MB)` for this build; a changed size is not a
+   failure, a changed glibc floor is.
+2. **glibc floor.** The floor is the base's real floor, not an assumption:
+   `ldd --version | head -n1` on the Debian 12 builder reports 2.36, and the
+   bundled ELFs require nothing newer. On the test host
+   `ldd --version | head -n1` must report **2.36 or newer**; an older host is
+   unsupported and must not be used to judge the build.
+3. **No host WebKit.** In the test container or host,
+   `dpkg -l | grep libwebkit2gtk` must print nothing (or only a package that the
+   AppImage does not use). A `libwebkit2gtk-4.1-0` install means the check is
+   not proving self-containment.
+4. **Offline start without firejail.** firejail is not installed on every host.
+   Substitute the same guarantees with Docker on a clean `debian:12-slim`:
+   install only `xvfb`/X and the GPU client libraries (`libgl1`, `libegl1`,
+   `libglx-mesa0`, `libgles2`, `libegl-mesa0`, `libgbm1`, `libdrm2`, `xauth`,
+   `iproute2`, `procps`) — **not** `libwebkit2gtk-4.1` — and run the extracted
+   AppDir with `--network none`:
+
+   ```bash
+   docker run --rm --network none --cap-add=NET_ADMIN \
+     -v "$PWD/squashfs-root:/app:ro" chemistry-draw-offline-test bash -c '
+       ip link set lo up
+       export HOME=/root
+       xvfb-run -a /app/AppRun > /tmp/app.log 2>&1 &
+       sleep 30
+       ps -ef | grep -E "chemistry-draw|indigo-server|WebKit"
+       cat /tmp/app.log
+       exec 3<>/dev/tcp/1.1.1.1/443 && echo EXTERNAL_REACHABLE || echo EXTERNAL_BLOCKED
+     '
+   ```
+
+   For this build the observed result was: `chemistry-draw` alive,
+   `WebKitNetworkProcess`/`WebKitWebProcess` alive, `indigo-server.bin` alive,
+   `indigo-server listening on http://127.0.0.1:9321`, `127.0.0.1:9321 open`,
+   `EXTERNAL_BLOCKED`, and no missing-library line. This was **headless**: the
+   process tree and sidecar were observed, the window was not visually
+   inspected. Where firejail exists the shorter equivalent is
+   `firejail --net=none --quiet ./chemistry-draw_0.2.0_amd64.AppImage`.
+
+5. **Visual pass on a desktop.** On a host with X11/Wayland and no
+   `libwebkit2gtk-4.1`, launch the AppImage: the window and editor appear, the
+   sidecar logs `indigo-server listening`, and
+   `curl -s http://127.0.0.1:9321/v2/info` answers. If a host's EGL stack
+   misbehaves, retry with `WEBKIT_DISABLE_COMPOSITING_MODE=1` before reporting a
+   regression.
+
 ### Packaging
 
-- AppImage extracts to a minimal AppDir: only our libraries, no GTK/WebKit/
-  Wayland.
+- The AppImage is self-contained: it bundles GTK3, WebKitGTK 4.1, the WebKit
+  helpers and the X11/Wayland client libraries from the Debian 12 base, and
+  leaves the GPU driver stack to the host.
 - `.deb`/`.rpm` install into `/usr/bin` and `/usr/lib/chemistry-draw`.
 - No `libstdc++`/`libgcc_s` inside any artifact.
 - No bundled `libfontconfig*`, `libfreetype*`, `libexpat*`, `libpng*` or
