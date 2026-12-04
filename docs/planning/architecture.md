@@ -1228,9 +1228,9 @@ tag, not `master`, and the pinned tag reports `1.49.0` through `/v2/info` and
 - **Packaging implication**: `.deb`/`.rpm` ship only the bundled set and use the
   distribution's fontconfig/freetype/png libraries. GTK, already in the
   Tauri/WebKit dependency closure, pulls fontconfig and freetype, so the
-  packages add no explicit runtime dependency for them. The custom AppImage
-  likewise contains only our libraries and resolves the platform libraries from
-  the host.
+  packages add no explicit runtime dependency for them. The AppImage adds the
+  WebKit/GTK/GIO closure on top of our libraries, but still resolves
+  fontconfig/freetype/expat/png and the GPU driver stack from the host.
 - **Windows**: `scripts/fetch-windows-libs.ps1` downloads the pinned EPAM
   Indigo **1.49.0** x86_64 archive, verifies the SHA-256
   `5bd405cc4c2b19521b88e015e7266f1a2914bc7d5ca7b769f1e1c16378871515`, extracts
@@ -1251,10 +1251,12 @@ Linux: `task packages` runs everything inside `chemistry-builder` and writes to
 `build/packages/`:
 
 - `.deb` / `.rpm`: Tauri bundler (`tauri build --bundles deb,rpm`).
-- AppImage: **custom AppDir** assembled by `scripts/make-appimage.sh` and packed
-  with `appimagetool`. Tauri's linuxdeploy bundler is deliberately not used
-  because it copies the whole ELF closure (GTK/WebKit/Wayland), which breaks EGL
-  on other distros.
+- AppImage: **self-contained bundle built with `appimage-builder`** from
+  `scripts/appimage/AppImageBuilder.yml` by `scripts/build-appimage.sh`. It
+  unpacks the WebKitGTK 4.1/GTK/GIO closure and the WebKit helper processes
+  from apt on the Debian 12 base, so everything shares the glibc 2.36 floor and
+  the host does not need `libwebkit2gtk-4.1`. The old hand-rolled
+  `scripts/make-appimage.sh` AppDir path is removed.
 
 Windows: `pnpm tauri build --bundles nsis` produces an NSIS installer under
 `target/release/bundle/nsis/`. It bundles `indigo-server.exe` plus the five

@@ -418,3 +418,22 @@ of those keys or if a WebKit helper is absent, so a broken AppImage is not
 shipped silently. The artifact is larger than the old host-dependent one; the
 correctness floor is that it starts on a Debian 12 system without
 `libwebkit2gtk-4.1-0` installed.
+
+Measured on the 0.2.0 build (Debian 12 base), not assumed:
+
+- **Size.** The AppImage is **164 MB** (171,205,824 bytes) and the unpacked
+  AppDir is 552 MB, against 21 MB for the 0.1.8 AppImage. The increase is the
+  bundled WebKitGTK/GTK/GIO closure and the WebKit helpers.
+- **glibc floor: 2.36.** `readelf --version-info` over every bundled ELF reports
+  `GLIBC_2.36` as the highest required version; no symbol above it is required.
+  Debian 12 is therefore the real floor.
+- **Startup.** Verified on a clean `debian:12-slim` container with no
+  `libwebkit2gtk-4.1` installed: the app starts, WebKit's helper processes run
+  and the sidecar listens on loopback.
+- **Offline.** Verified with `docker run --network none` (firejail is not
+  installed on the dev host). Loopback stays up, so the sidecar remains
+  reachable; no external route is used.
+- **Update path.** Replace the AppImage file. There is no in-app updater and no
+  delta update.
+- **Catalog.** Submission to an AppImage catalog is a **1.0** task, not part of
+  0.x. The 0.x artifact is meant for reviewers to run directly.
