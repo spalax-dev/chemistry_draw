@@ -27,7 +27,17 @@ const TEMPLATE_CARD_SOURCE = readFileSync(
   "utf8",
 );
 
-const APP_SOURCE = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
+const LIBRARY_SOURCE = readFileSync(new URL("./useLibrary.ts", import.meta.url), "utf8");
+
+const EDITOR_LIFECYCLE_SOURCE = readFileSync(
+  new URL("./editorLifecycle.ts", import.meta.url),
+  "utf8",
+);
+
+const BACKSTAGE_CONTROLLER_SOURCE = readFileSync(
+  new URL("./backstageController.ts", import.meta.url),
+  "utf8",
+);
 
 const KETCHER_OPTIONS_SOURCE = readFileSync(
   new URL("./ketcherOptions.ts", import.meta.url),
@@ -164,8 +174,8 @@ describe("welcome template source contract", () => {
 describe("template tool reset contract", () => {
   it("calls cancelActiveTool first when opening the backstage", () => {
     const openBackstage = sourceBetween(
-      APP_SOURCE,
-      "const openBackstage = useCallback(",
+      BACKSTAGE_CONTROLLER_SOURCE,
+      "const openBackstage = (): void => {",
       "\n  const closeBackstage",
     );
 
@@ -177,9 +187,9 @@ describe("template tool reset contract", () => {
 
   it("calls cancelActiveTool before serializing and loading in activateTabById", () => {
     const activateTabById = sourceBetween(
-      APP_SOURCE,
-      "const activateTabById = useCallback(",
-      "\n  const saveActiveTab",
+      EDITOR_LIFECYCLE_SOURCE,
+      "const activateTabById = async (",
+      "\n\n  return { loadTabIntoEditor",
     );
 
     expect(activateTabById).toMatch(/cancelActiveTool\(/);
@@ -356,12 +366,12 @@ const LEGACY_EXPANSION_HELPER = ["expandSgroups", "ForPreview"].join("");
 describe("sgroup-free preview contract", () => {
   it("strips the SGroups in the preview renderer before Ketcher draws it", () => {
     const previewBlock = sourceBetween(
-      APP_SOURCE,
+      LIBRARY_SOURCE,
       "const renderTemplatePreview = useCallback(",
-      "\n  const handleError",
+      "\n  return {",
     );
 
-    expect(APP_SOURCE).toMatch(
+    expect(LIBRARY_SOURCE).toMatch(
       /import\s*\{[^}]*previewKetWithoutSgroups[^}]*\}\s*from\s*["']\.\/templateLibrary["']/,
     );
     expect(previewBlock).toMatch(/previewKetWithoutSgroups\(\s*ket\s*\)/);
@@ -374,9 +384,9 @@ describe("sgroup-free preview contract", () => {
 
   it("inserts the original entry KET without stripping it", () => {
     const insert = sourceBetween(
-      APP_SOURCE,
-      "const insertTemplate = useCallback(",
-      "\n  const applySetting",
+      BACKSTAGE_CONTROLLER_SOURCE,
+      "async insertTemplate(template: LibraryTemplate)",
+      "\n}",
     );
 
     expect(insert).toMatch(/setMolecule\(\s*template\.ket\s*\)/);
@@ -430,13 +440,16 @@ describe("template loading placeholder contract", () => {
  */
 describe("empty library retry contract", () => {
   const retryEffect = sourceBetween(
-    APP_SOURCE,
+    LIBRARY_SOURCE,
     "// A later backstage open retries an empty library build.",
-    "\n  const [tabSet",
+    "\n  /**\n   * Renders one library entry",
   );
 
   it("keys the retry on backstageOpen and ready, not on the templates result", () => {
     expect(retryEffect).toMatch(/useEffect\(/);
+    // The slice must stop at the hook composition boundary, never fall back to
+    // the rest of the file when the end marker goes stale.
+    expect(retryEffect.trimEnd()).toMatch(/\},\s*\[backstageOpen,\s*ready\]\);$/);
 
     const dependencies = retryEffect.match(/\},\s*\[([^\]]*)\]\);/)?.[1] ?? "";
     expect(dependencies).toContain("backstageOpen");

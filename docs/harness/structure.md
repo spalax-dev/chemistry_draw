@@ -112,9 +112,8 @@ If a file does not fit, the structure is wrong, not the folder.
 - [ ] The docs that describe the tree are still true.
 - [ ] `node --test scripts/harness-lib.spec.mjs` is green.
 
-## Size baseline on the 0.x line
+## Size limit on the 0.x line
 
-`src/App.tsx` predates this harness at 1308 code lines. The `maxLines` rule for
-`src` is baselined at 1350 and returns to 1200 when **US-102** splits the file.
-The story is the owner of the baseline; without it the extra 150 lines would be
-an undocumented weakening.
+The `maxLines` rule for `src` is **1200** code lines (tests excluded) and is
+enforced. There is no baseline: a source file that grows past the limit fails
+`--fast`, and the fix is to split the module, not to raise the limit.

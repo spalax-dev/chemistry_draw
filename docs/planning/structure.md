@@ -5,11 +5,39 @@ root; there are no absolute paths and no `../`.
 
 ```text
 src/                    React + Ketcher frontend
-  App.tsx               editor lifecycle, tabs, file menu, backstage wiring
+  App.tsx               composition root: useAppShell() + <AppView shell>; no
+                        domain or integration logic (200 code-line ceiling)
+  useAppShell.ts        application shell: composes the state, command and
+                        effect hooks and returns the AppShell view model
+                        (250 code-line ceiling)
+  useShellEffects.ts    binding effects: tab restore, editor wiring/autosave/
+                        close guard, file-saver routing, document shortcuts
+  state hooks:          one concern each, no domain decisions
+    useEditorSession.ts editor readiness, provider, shared refs and callbacks
+    useTabs.ts          tab-set state, restore promise and id allocator
+    useDialogs.ts       dialog flags, setters and the keydown mirrors
+    useRecents.ts       recent-document list and the Welcome rows
+    useLibrary.ts       structure-library data and preview rendering
+    useAppCommands.ts   instantiates the command controllers, returns handlers
+  controllers:          pure, dependency-injected command and lifecycle rules
+    backstageController.ts backstage open/close and the workflow commands it dispatches
+    fileCommands.ts     File menu dispatch table and the Export dialog command
+    editorLifecycle.ts  Ketcher load/switch, autosave restart and snapshot flush
+    saveCommands.ts     Save, Save As and the routed blob writer
+    closeCommands.ts    window and per-tab close guards and window destroy
+    tabCommands.ts      new document, tab cycles, restore and title decisions
+    shortcuts.ts        pure keyboard-shortcut matcher and consumption rule
+  services:             I/O and adapters kept out of the React tree
+    indigoInfo.ts       sidecar discovery: poll /v2/info, parse the real port
+    structureLibrary.ts deferred, cached Structure Library build
+    appErrors.ts        user-facing error copy and normalization
+    documentView.ts     tab-to-document adapter for Save and Export
   tabs.ts               tab state, titles and the close-guard decision
   document.ts           open/save/export request shapes and naming
   ketcherOptions.ts     private Ketcher seams (library, armed tool, server mode)
-  ui/                   backstage, dialogs, buttons and design tokens
+  ui/
+    AppView.tsx         presentational shell: strip, File menu, editor, backstage
+    ...                 dialogs, buttons and design tokens
   *.test.ts(x)          colocated Vitest suites
 
 src-tauri/              Tauri host
@@ -33,6 +61,21 @@ build/                  generated packages (ignored)
 ## Rules
 
 - New frontend modules go under `src/`, with their test beside them.
+- `src/App.tsx` is a **composition root**: it builds the shell with
+  `useAppShell()` and renders `<AppView shell={...} />`. Domain and integration
+  logic must not live there; command dispatch, lifecycle effects and I/O stay in
+  the controllers, services and the shell hooks. 200 code lines is the ceiling,
+  enforced by `src/appRoot.test.ts`.
+- `src/useAppShell.ts` only **composes hooks**: `useEditorSession`, `useTabs`,
+  `useDialogs`, `useRecents`, `useLibrary`, `useAppCommands` and
+  `useShellEffects`, plus the window-title effect, and returns the `AppShell`
+  view model. It constructs no controller and runs no command body. 250 code
+  lines is the ceiling, enforced by `src/appRoot.test.ts`.
+- `src/useShellEffects.ts` owns the effects that bind the composed state to the
+  editor and the window. Effect order and dependency arrays are part of its
+  contract; moving an effect must not change them.
+- The `controllers:` and `services:` labels in the tree name concerns, not
+  folders: those modules are flat files in `src/`.
 - New host commands go under `src-tauri/src/`; chemistry stays in the sidecar.
 - New sidecar routes follow `transport/ → service/ → ffi/`; the layers never
   point backwards.

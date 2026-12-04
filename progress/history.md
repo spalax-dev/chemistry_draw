@@ -622,3 +622,27 @@ re-review.
   `lib.rs`; docsgen does not use `-D warnings`.
 - process: ACT-05 was blocked once by its own `--schedule` clearing the batch
   claims; re-claimed 7/7 and re-dispatched without scope change.
+
+## US-102 — Split `App.tsx` back under the structure limit
+
+- approved by: spalax-dev at 2026-12-04T19:43:04.382Z
+
+### US-102 evidence
+
+- branch: `us-102-app-split` (from `main` @ e97e55f), 13 activities.
+- App.tsx: 1327 -> 6 code lines. It is a composition root; `appRoot.test.ts`
+  enforces <=200 lines, the `<AppView` render and no command dispatch.
+- useAppShell: 190 code lines (ceiling 250, enforced); composes useDialogs,
+  useTabs, useRecents, useLibrary, useEditorSession, useAppCommands and
+  useShellEffects.
+- controllers with suites: backstageController, fileCommands,
+  editorLifecycle, saveCommands, closeCommands, tabCommands, shortcuts.
+- services: indigoInfo, structureLibrary, appErrors, documentView.
+- useAppCommands is 474 code lines of controller binding (no decisions);
+  noted as a follow-up candidate for per-domain command hooks.
+- gates: 597 Vitest tests, tsc clean, eslint --max-warnings 0 clean, full
+  story gate green. The `src` maxLines rule is back to 1200 with no baseline.
+- process: scope was extended by the user from "under 1200" to a
+  composition root (<=200). Three executors touched source-contract suites
+  outside their declared scope; each was formally added to `touches` before
+  verification, never silently accepted.

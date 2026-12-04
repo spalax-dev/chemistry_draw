@@ -172,9 +172,7 @@ const CONFIG = {
     ],
     // { dir, extensions, limit, exclude }
     maxLines: [
-      // Baseline (2026-12-03): `src/App.tsx` predates this harness on the 0.x
-      // line at 1308 code lines. US-102 splits it and returns this to 1200.
-      { dir: "src", extensions: [".ts", ".tsx"], limit: 1350, exclude: [/\.test\./] },
+      { dir: "src", extensions: [".ts", ".tsx"], limit: 1200, exclude: [/\.test\./] },
       { dir: "src-tauri/src", extensions: [".rs"], limit: 400 },
       { dir: "src-tauri/sidecar/src/service", extensions: [".rs"], limit: 1300 },
     ],
