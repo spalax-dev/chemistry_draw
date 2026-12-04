@@ -16,17 +16,9 @@ import "ketcher-react/dist/index.css";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Editor } from "ketcher-react";
-import {
-  FunctionalGroupsProvider,
-  KetSerializer,
-  RemoteStructServiceProvider,
-  SaltsAndSolventsProvider,
-  type CheckTypes,
-  type Ketcher,
-  type Struct,
-} from "ketcher-core";
+import { RemoteStructServiceProvider, type CheckTypes, type Ketcher } from "ketcher-core";
 import { message } from "@tauri-apps/plugin-dialog";
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { isTauri } from "@tauri-apps/api/core";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { readTextFile } from "@tauri-apps/plugin-fs";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -37,12 +29,14 @@ import {
   saveAsTarget,
   saveRequest,
   type CloseChoice,
-  type DocumentState,
   type ExportFormat,
   type SaveOutcome,
 } from "./document";
 import { createAutosaveScheduler, type AutosaveScheduler } from "./autosave";
-import { fetchWithTimeout } from "./fetchWithTimeout";
+import { describeError, friendly } from "./appErrors";
+import { documentView } from "./documentView";
+import { resolveApiBase, type IndigoInfo } from "./indigoInfo";
+import { libraryBuild, loadLibraryTemplates } from "./structureLibrary";
 import {
   activeTab,
   addTab,
@@ -84,22 +78,12 @@ import { FileMenu } from "./ui/FileMenu";
 import { TabStrip } from "./ui/TabStrip";
 import { addRecent, loadRecent, saveRecent } from "./recent";
 import { loadRecentStructures, type RecentRow } from "./recentStructures";
-import {
-  buildLibraryTemplates,
-  previewKetWithoutSgroups,
-  type LibraryTemplate,
-  type TemplateSource,
-} from "./templateLibrary";
+import { previewKetWithoutSgroups, type LibraryTemplate } from "./templateLibrary";
 import { applyKetcherAppOptions, cancelActiveTool, openStructureLibrary } from "./ketcherOptions";
 import { createBackstageController } from "./backstageController";
 import { createEditorLifecycle } from "./editorLifecycle";
 import { createFileCommands } from "./fileCommands";
 import type { FileMenuId } from "./fileMenu";
-
-/** The Save / Export helpers work on a document view of the active tab. */
-function documentView(tab: TabState): DocumentState & { name: string | null } {
-  return { path: tab.path, name: tab.name, format: "ket", dirty: tab.dirty };
-}
 
 interface WindowClosePrompt {
   kind: "window";
@@ -128,193 +112,6 @@ const RECENT_CHECK_TYPES: CheckTypes[] = [
   "chiral",
   "3d",
 ];
-
-const SIMPLE_ERRORS: Record<string, string> = {
-  "already have edge between vertices":
-    "The structure contains duplicate bonds. Please remove overlapping bonds and try again.",
-  "Indigo load error":
-    "Cannot read the structure. The data may be corrupted or in an unsupported format.",
-  "Load failed": "The chemistry server is not responding. Restart the app or check the connection.",
-  "Connection terminated unexpectedly":
-    "The chemistry server stopped unexpectedly. Restart the app.",
-};
-
-function friendly(msg: string): string {
-  for (const [key, hint] of Object.entries(SIMPLE_ERRORS)) {
-    if (msg.includes(key)) return hint;
-  }
-  return "";
-}
-
-function describeError(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.length > 0 ? message : "unknown error";
-}
-
-/** Versions and the real port read from `GET /v2/info`; never assumed values. */
-interface IndigoInfo {
-  version: string | null;
-  port: number | null;
-}
-
-interface ResolvedApi {
-  apiBase: string;
-  info: IndigoInfo;
-}
-
-/** Reads `indigo_version` and the port in `api_path`, tolerating a bad body. */
-function parseIndigoInfo(body: unknown, fallbackPort: number): IndigoInfo {
-  if (typeof body !== "object" || body === null) {
-    return { version: null, port: fallbackPort };
-  }
-
-  const record = body as Record<string, unknown>;
-  const version =
-    typeof record.indigo_version === "string" && record.indigo_version.length > 0
-      ? record.indigo_version
-      : null;
-
-  let port = fallbackPort;
-  if (typeof record.api_path === "string") {
-    try {
-      const parsed = new URL(record.api_path);
-      if (parsed.port !== "") port = Number(parsed.port);
-    } catch {
-      // Keep the port the host reported.
-    }
-  }
-
-  return { version, port };
-}
-
-/**
- * Resolve the Indigo API base URL and the real sidecar info.
- *
- * The sidecar reports the port it actually bound to, which may not be the
- * preferred one if that port was already in use. It also starts asynchronously,
- * so we poll until /v2/info answers.
- */
-async function resolveApiBase(): Promise<ResolvedApi> {
-  const deadline = Date.now() + 20_000;
-  let port = 9321;
-
-  while (Date.now() < deadline) {
-    try {
-      port = await invoke<number>("indigo_port");
-    } catch {
-      // Not running under Tauri (plain browser): keep the default.
-    }
-
-    try {
-      const res = await fetchWithTimeout(`http://127.0.0.1:${port}/v2/info`, 1_000);
-      if (res.ok) {
-        let info: IndigoInfo = { version: null, port };
-        try {
-          info = parseIndigoInfo(await res.json(), port);
-        } catch {
-          // The endpoint answered but not with JSON; keep the fallback.
-        }
-        return { apiBase: `http://127.0.0.1:${port}/v2/`, info };
-      }
-    } catch {
-      // Sidecar not ready yet.
-    }
-
-    await new Promise((r) => setTimeout(r, 300));
-  }
-
-  // Give up and let Ketcher surface the connection error.
-  return { apiBase: `http://127.0.0.1:${port}/v2/`, info: { version: null, port } };
-}
-
-/**
- * Reads Ketcher's real Structure Library (§5.11). Ketcher appends salts and
- * solvents to the functional-groups list, so the salts are classified first
- * and their names are skipped when mapping groups. Every entry keeps its own
- * KET, the only structure a card previews or inserts.
- */
-function readLibraryTemplates(): LibraryTemplate[] {
-  const salts = SaltsAndSolventsProvider.getInstance().getSaltsAndSolventsList();
-  const groups = FunctionalGroupsProvider.getInstance().getFunctionalGroupsList();
-  const serializer = new KetSerializer();
-
-  const nameOf = (struct: Struct): string => (struct.abbreviation || struct.name).trim();
-  const saltNames = new Set(salts.map((struct) => nameOf(struct).toLowerCase()));
-  const entries: TemplateSource[] = [];
-
-  // A struct the serializer cannot handle is skipped: one bad library entry
-  // must not empty or crash the whole Welcome grid (§5.11).
-  const serialize = (struct: Struct): string | null => {
-    try {
-      return serializer.serializeMicromolecules(struct);
-    } catch {
-      return null;
-    }
-  };
-
-  for (const struct of groups) {
-    const name = nameOf(struct);
-    if (saltNames.has(name.toLowerCase())) continue;
-    const ket = serialize(struct);
-    if (ket === null) continue;
-    entries.push({ name, group: "functional-group", ket });
-  }
-  for (const struct of salts) {
-    const ket = serialize(struct);
-    if (ket === null) continue;
-    entries.push({ name: nameOf(struct), group: "salt-solvent", ket });
-  }
-
-  return buildLibraryTemplates(entries);
-}
-
-/**
- * The shared Structure Library build (§5.11). Building it serializes every
- * entry, so it runs after the first paint and its result is reused by every
- * later backstage open; the in-flight promise keeps two openers from reading
- * the providers twice.
- */
-let libraryCache: LibraryTemplate[] | null = null;
-let libraryBuild: Promise<LibraryTemplate[]> | null = null;
-
-/** Defers `run` to the next idle slot, falling back to a macrotask. */
-function afterPaint(run: () => void): void {
-  const idle = (
-    globalThis as {
-      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
-    }
-  ).requestIdleCallback;
-  if (typeof idle === "function") {
-    idle(run, { timeout: 1_000 });
-    return;
-  }
-  setTimeout(run, 0);
-}
-
-/** Resolves the cached library, scheduling one deferred build when absent. */
-function loadLibraryTemplates(): Promise<LibraryTemplate[]> {
-  if (libraryCache !== null) return Promise.resolve(libraryCache);
-  if (libraryBuild !== null) return libraryBuild;
-
-  libraryBuild = new Promise<LibraryTemplate[]>((resolve) => {
-    afterPaint(() => {
-      let entries: LibraryTemplate[];
-      try {
-        entries = readLibraryTemplates();
-        // An empty read is not cached: the providers may not be populated yet,
-        // so a later backstage open gets to try again (§5.11).
-        if (entries.length > 0) libraryCache = entries;
-      } catch (error) {
-        // Not cached, so a later open retries once the providers are usable.
-        console.warn("[chemistry-draw] could not read the structure library:", error);
-        entries = [];
-      }
-      libraryBuild = null;
-      resolve(entries);
-    });
-  });
-  return libraryBuild;
-}
 
 /**
  * Root of the application.
