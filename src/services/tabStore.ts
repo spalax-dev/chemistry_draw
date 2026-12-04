@@ -23,8 +23,8 @@ import {
   createWriteGeneration,
   parseAutosaveMeta,
   type AutosaveMeta,
-} from "./core/autosave";
-import { isKetDocument, pathBaseName, pathKey, type TabState } from "./core/tabs";
+} from "../core/autosave";
+import { isKetDocument, pathBaseName, pathKey, type TabState } from "../core/tabs";
 
 /** The `{ name, path, savedAt, dirty }` record committed after a tab's structure. */
 export interface TabSnapshotMeta extends AutosaveMeta {

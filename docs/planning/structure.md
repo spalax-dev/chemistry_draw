@@ -43,11 +43,20 @@ src/                    React + Ketcher frontend
     recentList.ts       pure recent-document list operations
     recentRows.ts       recent-row formatting and preview file names
     errorText.ts        user-facing error copy and normalization
-  services:             I/O and adapters kept out of the React tree
-    indigoInfo.ts       sidecar discovery: poll /v2/info, parse the real port
+  services:             I/O and adapters kept out of the React tree. Services
+                        own every Tauri, Ketcher, filesystem, localStorage and
+                        network boundary; nothing above them talks to those
+                        runtimes directly.
+    indigoApi.ts        sidecar discovery: poll /v2/info, parse the real port
+    fetchWithTimeout.ts abortable fetch with a hard platform timeout
+    logging.ts          Tauri log bridge initialization
+    ketcherOptions.ts   private Ketcher seams (library, armed tool, server mode)
     structureLibrary.ts deferred, cached Structure Library build
     recentStorage.ts    localStorage adapter for the recent-document list
-  ketcherOptions.ts     private Ketcher seams (library, armed tool, server mode)
+    recentLoader.ts     recent-structure rows: file facts, validation, previews
+    previewCache.ts     on-disk structure-preview cache
+    tabStore.ts         per-tab recovery snapshots and discards on the filesystem
+    fileSaver.ts        routed blob and text writer (Tauri fs + browser download)
   ui/
     AppView.tsx         presentational shell: strip, File menu, editor, backstage
     ...                 dialogs, buttons and design tokens
@@ -78,7 +87,8 @@ document a contract the app no longer has:
 
 - `src/autosaveStore.ts` — Tauri I/O for recovery snapshots with **zero
   references** from `src/` or `scripts/`. The live autosave path is
-  `src/autosave.ts` (scheduler) plus `src/tabStore.ts` (per-tab snapshots);
+  `src/core/autosave.ts` (scheduler) plus `src/services/tabStore.ts` (per-tab
+  snapshots);
   `autosaveStore` was the abandoned earlier design.
 - `src/templates.ts` — the legacy curated ring pool. Only its own test imported
   it, and its last line was a compatibility re-export

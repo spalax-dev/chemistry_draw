@@ -15,8 +15,8 @@ import { RemoteStructServiceProvider, type Ketcher } from "ketcher-core";
 import { message } from "@tauri-apps/plugin-dialog";
 
 import { friendly } from "./core/errorText";
-import { resolveApiBase, type IndigoInfo } from "./indigoInfo";
-import { applyKetcherAppOptions } from "./ketcherOptions";
+import { resolveApiBase, type IndigoInfo } from "./services/indigoApi";
+import { applyKetcherAppOptions } from "./services/ketcherOptions";
 import type { AutosaveScheduler } from "./core/autosave";
 
 /** The editor state, refs and callbacks the shell and the command factories share. */

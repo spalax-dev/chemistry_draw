@@ -13,7 +13,7 @@
 import { useMemo, useState, type CSSProperties } from "react";
 
 import { activeTab, isUntouchedTab, tabTitle, type TabSet } from "../../core/tabs";
-import type { RecentRow } from "../../recentStructures";
+import type { RecentRow } from "../../services/recentLoader";
 import {
   sampleTemplates,
   TEMPLATE_CARD_COUNT,

@@ -31,10 +31,10 @@ import {
   clearTabSnapshot,
   writeTabIndex,
   writeTabSnapshot,
-} from "./tabStore";
-import { hasFileSaverHandler, saveBlobAs, writeTextFileAt } from "./fileSaver";
+} from "./services/tabStore";
+import { hasFileSaverHandler, saveBlobAs, writeTextFileAt } from "./services/fileSaver";
 import type { LibraryTemplate } from "./core/templateLibrary";
-import { cancelActiveTool, openStructureLibrary } from "./ketcherOptions";
+import { cancelActiveTool, openStructureLibrary } from "./services/ketcherOptions";
 import { createBackstageController } from "./backstageController";
 import { createCloseCommands, type ClosePrompt } from "./closeCommands";
 import { createEditorLifecycle } from "./editorLifecycle";

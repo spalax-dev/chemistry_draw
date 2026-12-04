@@ -14,7 +14,7 @@
 
 import { useState, type CSSProperties } from "react";
 
-import type { RecentRow } from "../../recentStructures";
+import type { RecentRow } from "../../services/recentLoader";
 import type { ValidationStatus } from "../../core/recentRows";
 import { tokens } from "../tokens";
 

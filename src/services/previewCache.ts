@@ -15,7 +15,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { appDataDir, join } from "@tauri-apps/api/path";
 import { mkdir, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 
-import { previewFileName } from "./core/recentRows";
+import { previewFileName } from "../core/recentRows";
 
 /** Directory under the app-data root that holds every rendered preview. */
 const PREVIEW_DIRECTORY = "previews";

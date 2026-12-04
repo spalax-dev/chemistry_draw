@@ -20,7 +20,7 @@ import {
   buildLibraryTemplates,
   type LibraryTemplate,
   type TemplateSource,
-} from "./core/templateLibrary";
+} from "../core/templateLibrary";
 
 /**
  * The host scheduling hooks `afterPaint` uses. Production passes the real

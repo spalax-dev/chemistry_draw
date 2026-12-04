@@ -260,11 +260,11 @@ describe("template insert failure", () => {
 
 /**
  * **More templates** closes the overlay and opens Ketcher's real Structure
- * Library through `src/ketcherOptions.ts` (`docs/architecture.md` §5.11). There
+ * Library through `src/services/ketcherOptions.ts` (`docs/architecture.md` §5.11). There
  * is no DOM test runner, so the pane/wiring and the dispatched action are
  * checked against the source.
  */
-const KETCHER_OPTIONS_URL = new URL("./ketcherOptions.ts", import.meta.url);
+const KETCHER_OPTIONS_URL = new URL("./services/ketcherOptions.ts", import.meta.url);
 
 function ketcherOptionsSource(): string {
   return existsSync(KETCHER_OPTIONS_URL) ? readFileSync(KETCHER_OPTIONS_URL, "utf8") : "";
@@ -296,7 +296,7 @@ describe("welcome More templates", () => {
 
   it("closes the backstage before opening the structure library", () => {
     expect(COMMANDS_SOURCE).toMatch(
-      /import\s*\{[^}]*openStructureLibrary[^}]*\}\s*from\s*["']\.\/ketcherOptions["']/,
+      /import\s*\{[^}]*openStructureLibrary[^}]*\}\s*from\s*["']\.\/services\/ketcherOptions["']/,
     );
     expect(BACKSTAGE_CONTROLLER_SOURCE).toMatch(
       /handleMoreTemplates[\s\S]{0,120}?setBackstageOpen\(false\);[\s\S]{0,400}?openStructureLibrary\(/,

@@ -20,7 +20,7 @@ import {
   type BackstageSectionId,
 } from "../core/backstage";
 import type { LibraryTemplate } from "../core/templateLibrary";
-import type { RecentRow } from "../recentStructures";
+import type { RecentRow } from "../services/recentLoader";
 import type { TabSet } from "../core/tabs";
 import { Button } from "./Button";
 import { AboutSection } from "./backstage/AboutSection";

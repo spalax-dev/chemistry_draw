@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { parseIndigoInfo, resolveApiBase, type ResolveApiBaseDeps } from "./indigoInfo";
+import { parseIndigoInfo, resolveApiBase, type ResolveApiBaseDeps } from "./indigoApi";
 
 /** Minimal `Response` fake: only `ok` and `json` are read by the resolver. */
 function jsonResponse(body: unknown, ok = true): Response {

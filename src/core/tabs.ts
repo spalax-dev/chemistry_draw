@@ -4,7 +4,7 @@
  * Vitest can exercise it directly.
  *
  * A tab is file state only; the single Ketcher instance lives in `App.tsx` and
- * the I/O lives in `tabStore.ts`.
+ * the I/O lives in `services/tabStore.ts`.
  */
 
 export interface TabState {

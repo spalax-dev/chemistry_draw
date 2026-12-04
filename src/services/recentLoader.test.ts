@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildRecentRow, type RecentRowInput } from "./recentStructures";
+import { buildRecentRow, type RecentRowInput } from "./recentLoader";
 
 const OLD_MTIME = new Date(2020, 0, 2, 12, 0).getTime();
 

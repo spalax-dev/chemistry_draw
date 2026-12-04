@@ -3,7 +3,7 @@
  * §5.11): size and date labels, the Indigo check mapping and the preview key.
  *
  * Nothing here touches Tauri, the DOM or Ketcher: the loader
- * (`src/recentStructures.ts`) supplies file facts and the check result, and the
+ * (`src/services/recentLoader.ts`) supplies file facts and the check result, and the
  * UI only renders the labels. Keeping it pure lets Vitest pin every string.
  */
 

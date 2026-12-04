@@ -20,8 +20,8 @@ import { createAutosaveScheduler, type AutosaveScheduler } from "./core/autosave
 import { describeError } from "./core/errorText";
 import type { SaveOutcome } from "./core/document";
 import { activeTab, closeTab, updateTab, type TabSet, type TabState } from "./core/tabs";
-import { clearTabSnapshot, writeTabIndex, type RestoredTabSet } from "./tabStore";
-import { registerFileSaver, resetFileSaver } from "./fileSaver";
+import { clearTabSnapshot, writeTabIndex, type RestoredTabSet } from "./services/tabStore";
+import { registerFileSaver, resetFileSaver } from "./services/fileSaver";
 import { highestTabNumber, restoredTabSet } from "./tabCommands";
 import { matchShortcut } from "./core/shortcuts";
 

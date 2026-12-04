@@ -6,7 +6,7 @@
  * builds a second list and never renders artwork of its own.
  */
 
-import type { RecentRow } from "../../recentStructures";
+import type { RecentRow } from "../../services/recentLoader";
 import { tabDisplayName, type TabSet } from "../../core/tabs";
 import { Button } from "../Button";
 import { RecentStructuresTable } from "./RecentStructuresTable";

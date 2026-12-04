@@ -40,7 +40,7 @@ const BACKSTAGE_CONTROLLER_SOURCE = readFileSync(
 );
 
 const KETCHER_OPTIONS_SOURCE = readFileSync(
-  new URL("../ketcherOptions.ts", import.meta.url),
+  new URL("../services/ketcherOptions.ts", import.meta.url),
   "utf8",
 );
 

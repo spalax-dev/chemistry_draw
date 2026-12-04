@@ -18,7 +18,7 @@ import {
   formatModified,
   validationStatus,
   type ValidationStatus,
-} from "./core/recentRows";
+} from "../core/recentRows";
 import { readCachedPreview, renderStructurePreview, writeCachedPreview } from "./previewCache";
 
 /** One rendered row of the Recent structures table. */

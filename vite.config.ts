@@ -38,8 +38,8 @@ export default defineConfig(async () => ({
     alias: {
       // Sanctioned third-party override (docs/architecture.md §5.7): Ketcher's
       // bundled `file-saver` save path must use the Tauri filesystem instead of
-      // a browser download. The shim lives in `src/fileSaver.ts`.
-      "file-saver": path.resolve(__dirname, "src/fileSaver.ts"),
+      // a browser download. The shim lives in `src/services/fileSaver.ts`.
+      "file-saver": path.resolve(__dirname, "src/services/fileSaver.ts"),
     },
   },
 }));
