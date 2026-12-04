@@ -33,7 +33,7 @@ community packaging: it is not an official EPAM product.
 ```text
 ┌──────────────────────────── WebView ────────────────────────────┐
 │  React + Ketcher                                                │
-│  App.tsx → resolveApiBase() → RemoteStructServiceProvider       │
+│  useAppShell → resolveApiBase() → RemoteStructServiceProvider   │
 │  logging.ts → console/errors forwarded to the host log          │
 └─────────────────────────────┬───────────────────────────────────┘
                               │ HTTP 127.0.0.1:<port>/v2/*
@@ -91,9 +91,9 @@ Pattern rules:
 
 ## 4. Frontend integration
 
-- `src/App.tsx` resolves the API base by polling `GET /v2/info` until the
+- `src/useAppShell.ts` resolves the API base by polling `GET /v2/info` until the
   sidecar answers (it starts asynchronously), using the port reported by the
-  `indigo_port` command.
+  `indigo_port` command; `src/App.tsx` only builds the shell and renders it.
 - Ketcher is mounted through `RemoteStructServiceProvider` pointing at
   `http://127.0.0.1:<port>/v2/`.
 - `src/logging.ts` transparently mirrors `console.*`, uncaught errors and
@@ -142,8 +142,8 @@ and also rebuilds the render (clears and recreates the client area).
 `handleInit` therefore must not call `ketcher.editor.options({ app: ... })`.
 The compatibility contract is:
 
-- `src/App.tsx` `handleInit(ketcher)` stores `ketcherRef.current` and calls
-  `applyKetcherAppOptions(ketcher, { server: true })`.
+- `src/useAppShell.ts` `handleInit(ketcher)` stores `ketcherRef.current` and
+  calls `applyKetcherAppOptions(ketcher, { server: true })`.
 - `src/ketcherOptions.ts` exports
   `applyKetcherAppOptions(ketcher: Ketcher | null, app: Record<string, unknown>): boolean`.
   It resolves the mounted store through the existing adapter
@@ -167,7 +167,7 @@ The compatibility contract is:
 The adapter is private Ketcher internals and stays defensive: a Ketcher upgrade
 must re-check the store shape and the `APP_OPTIONS`/`UPDATE`/`ACTION` contract
 before bumping the dependency. `src/ketcherOptions.test.ts` covers
-`applyAppOptionsToStore` with a fake store and asserts `App.tsx` uses
+`applyAppOptionsToStore` with a fake store and asserts `useAppShell.ts` uses
 `applyKetcherAppOptions` (and no longer passes `app` to `editor.options()`);
 the observable outcome is the manual step in `docs/verification.md` §2,
 "Ketcher 3.21.0 upgrade and language selector".
@@ -245,7 +245,7 @@ changes what that editor shows. Switching is a fixed four-step sequence:
 
 - Change events emitted while `loading` is set are ignored, so a programmatic
   load never marks the incoming tab dirty.
-- Switches are serialized by a `busyRef` guard in `App.tsx`: a switch that
+- Switches are serialized by a `busyRef` guard in `useAppShell.ts`: a switch that
   arrives while one is still running is ignored, so two loads never interleave.
   After every `await` the code re-checks the active id before applying state,
   and snapshot writes capture the tab id and the text at call time instead of
@@ -403,8 +403,8 @@ user's file:
 - **Corrupt or missing snapshot**: a tab whose metadata or `.ket` file is
   missing or unreadable is dropped, and a `.ket` that does not pass
   `isKetDocument` (empty, or JSON without a `root`) is dropped too. If the
-  restored **active** tab still fails to load into Ketcher, `App.tsx` drops it
-  and falls back to the next tab (or one empty tab), so a bad snapshot never
+  restored **active** tab still fails to load into Ketcher, `useAppShell.ts`
+  drops it and falls back to the next tab (or one empty tab), so a bad snapshot never
   leaves an unusable window. When `index.json` is missing, unreadable or empty,
   or no listed tab survives, launch yields one empty tab. Launch never shows an
   error dialog for snapshot state.
@@ -460,24 +460,27 @@ The strip's close control (X) and a middle click close one tab:
 
 ### 5.8 Modules and APIs
 
-| Module                       | Responsibility                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/tabs.ts`                | pure tab model: create/close/activate, `name` and the title precedence (`tabTitle` / `tabDisplayName`), dirty counting, commit content, open-target choice (`isUntouchedTab` / `importedTab`), `isKetDocument`, path ownership (`pathKey` / `findTabByPath`), close-guard decisions                                                                                                                  |
-| `src/tabStore.ts`            | `recovery/tabs/` paths, per-tab snapshot write/read/clear (validated, cleared-id tombstoned), serialized `index.json` write/read, Discard cleanup by dirty tab, no-op outside Tauri                                                                                                                                                                                                                  |
-| `src/document.ts`            | save target and export names shared by a tab's save/export actions: `<name>.ket` prefill with the `untitled.ket` fallback                                                                                                                                                                                                                                                                            |
-| `src/App.tsx`                | editor shell: renders the tab strip, backstage and dialogs, owns the refs/state and wires the controllers; delegates single-editor switching and the snapshot flush to `editorLifecycle.ts`, backstage and template commands to `backstageController.ts`, and File menu/Export dispatch to `fileCommands.ts`                                                                                         |
-| `src/autosave.ts`            | debounce/interval scheduling per active tab, write-generation counter and serial task queue (all pure)                                                                                                                                                                                                                                                                                               |
-| `src/autosaveStore.ts`       | app-data paths, atomic snapshot write, read/clear, original-file `stat`, no-op outside Tauri                                                                                                                                                                                                                                                                                                         |
-| `src/fileSaver.ts`           | Vite alias target for `file-saver`: `saveAs` delegates to the registered handler, browser download otherwise; direct text writer for Save                                                                                                                                                                                                                                                            |
-| `src/saveRoute.ts`           | pure routing of a saved blob by extension and active-tab state (§5.9.1)                                                                                                                                                                                                                                                                                                                              |
-| `src/ui/TabStrip.tsx`        | top tab strip: File button slot at the left, tabs, active tab, dirty dot, close (X / middle click), `+` button; separator = two layers of the same 1 px `#cad3dd` line: the strip's full-width `inset 0 -1px 0` box shadow for padding/gaps/after the last tab, plus a `borderBottom` on every inactive tab, while the active tab sets `borderBottom: none` and its white background covers the line |
-| `src/ui/Dialog.tsx`          | overlay, panel, title, action row                                                                                                                                                                                                                                                                                                                                                                    |
-| `src/ui/Button.tsx`          | `primary`, `secondary`, `danger` button styles                                                                                                                                                                                                                                                                                                                                                       |
-| `src/ui/DocumentDialogs.tsx` | close-guard (window and single tab) and export and error dialogs                                                                                                                                                                                                                                                                                                                                     |
-| `src/ui/editorButtons.ts`    | `Editor` `buttons` config: hides Ketcher's native Save As and recognize entries; native Open stays visible (§5.9)                                                                                                                                                                                                                                                                                    |
-| `src/ui/FileMenu.tsx`        | File button and popup at the left of the strip: item rendering, recent section, `role="menu"` keyboard and outside-click handling (§5.9)                                                                                                                                                                                                                                                             |
-| `src/fileMenu.ts`            | pure File menu item model: ids, labels, order, separators and the command each item runs (§5.9)                                                                                                                                                                                                                                                                                                      |
-| `src/recent.ts`              | pure recent-document list helpers: load/add (dedupe, newest first, cap 10)/remove, storage key and localStorage adapter (§5.9)                                                                                                                                                                                                                                                                       |
+| Module                                                                                                                                                                 | Responsibility                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/tabs.ts`                                                                                                                                                          | pure tab model: create/close/activate, `name` and the title precedence (`tabTitle` / `tabDisplayName`), dirty counting, commit content, open-target choice (`isUntouchedTab` / `importedTab`), `isKetDocument`, path ownership (`pathKey` / `findTabByPath`), close-guard decisions                                                                                                                  |
+| `src/tabStore.ts`                                                                                                                                                      | `recovery/tabs/` paths, per-tab snapshot write/read/clear (validated, cleared-id tombstoned), serialized `index.json` write/read, Discard cleanup by dirty tab, no-op outside Tauri                                                                                                                                                                                                                  |
+| `src/document.ts`                                                                                                                                                      | save target and export names shared by a tab's save/export actions: `<name>.ket` prefill with the `untitled.ket` fallback                                                                                                                                                                                                                                                                            |
+| `src/App.tsx`                                                                                                                                                          | composition root: calls `useAppShell()` and renders `<AppView shell={...} />`; owns no state, no command and no I/O. `src/appRoot.test.ts` pins the 200 code-line ceiling, the `<AppView` render and the absence of command dispatch                                                                                                                                                                 |
+| `src/useAppShell.ts`                                                                                                                                                   | application shell: state, refs and effects, and the wiring that binds every controller to the editor and the window (tabs, autosave, close guards, File menu, shortcuts, recent list, backstage data)                                                                                                                                                                                                |
+| `src/ui/AppView.tsx`                                                                                                                                                   | presentational shell: tab strip, File menu, Ketcher `Editor`, backstage and document dialogs; read-only render data and handlers from the shell                                                                                                                                                                                                                                                      |
+| `src/backstageController.ts`, `src/fileCommands.ts`, `src/editorLifecycle.ts`, `src/saveCommands.ts`, `src/closeCommands.ts`, `src/tabCommands.ts`, `src/shortcuts.ts` | pure, dependency-injected controllers: backstage commands, File menu dispatch and Export, single-editor switching/autosave flush, Save/Save As and routed blobs, window/tab close guards, new/tab cycles/restore/title, and the keyboard matcher                                                                                                                                                     |
+| `src/autosave.ts`                                                                                                                                                      | debounce/interval scheduling per active tab, write-generation counter and serial task queue (all pure)                                                                                                                                                                                                                                                                                               |
+| `src/autosaveStore.ts`                                                                                                                                                 | app-data paths, atomic snapshot write, read/clear, original-file `stat`, no-op outside Tauri                                                                                                                                                                                                                                                                                                         |
+| `src/fileSaver.ts`                                                                                                                                                     | Vite alias target for `file-saver`: `saveAs` delegates to the registered handler, browser download otherwise; direct text writer for Save                                                                                                                                                                                                                                                            |
+| `src/saveRoute.ts`                                                                                                                                                     | pure routing of a saved blob by extension and active-tab state (§5.9.1)                                                                                                                                                                                                                                                                                                                              |
+| `src/ui/TabStrip.tsx`                                                                                                                                                  | top tab strip: File button slot at the left, tabs, active tab, dirty dot, close (X / middle click), `+` button; separator = two layers of the same 1 px `#cad3dd` line: the strip's full-width `inset 0 -1px 0` box shadow for padding/gaps/after the last tab, plus a `borderBottom` on every inactive tab, while the active tab sets `borderBottom: none` and its white background covers the line |
+| `src/ui/Dialog.tsx`                                                                                                                                                    | overlay, panel, title, action row                                                                                                                                                                                                                                                                                                                                                                    |
+| `src/ui/Button.tsx`                                                                                                                                                    | `primary`, `secondary`, `danger` button styles                                                                                                                                                                                                                                                                                                                                                       |
+| `src/ui/DocumentDialogs.tsx`                                                                                                                                           | close-guard (window and single tab) and export and error dialogs                                                                                                                                                                                                                                                                                                                                     |
+| `src/ui/editorButtons.ts`                                                                                                                                              | `Editor` `buttons` config: hides Ketcher's native Save As and recognize entries; native Open stays visible (§5.9)                                                                                                                                                                                                                                                                                    |
+| `src/ui/FileMenu.tsx`                                                                                                                                                  | File button and popup at the left of the strip: item rendering, recent section, `role="menu"` keyboard and outside-click handling (§5.9)                                                                                                                                                                                                                                                             |
+| `src/fileMenu.ts`                                                                                                                                                      | pure File menu item model: ids, labels, order, separators and the command each item runs (§5.9)                                                                                                                                                                                                                                                                                                      |
+| `src/recent.ts`                                                                                                                                                        | pure recent-document list helpers: load/add (dedupe, newest first, cap 10)/remove, storage key and localStorage adapter (§5.9)                                                                                                                                                                                                                                                                       |
 
 Ketcher API used:
 
@@ -643,7 +646,7 @@ app still intercepts `Ctrl+O` for File → Open….
 **Custom buttons removed.** Activity 2's `customButtons` registration, its
 `chemistry-draw:*` ids and the generated toolbar style in
 `src/ui/toolbarIcons.ts` are gone with the File menu: `Editor` receives no
-`customButtons` prop, and `App.tsx` has no `CUSTOM_BUTTON_PRESSED` listener and
+`customButtons` prop, and the app has no `CUSTOM_BUTTON_PRESSED` listener and
 no injected `<style>`.
 
 **`file-saver` alias.** Ketcher saves through its bundled `file-saver`
@@ -774,7 +777,7 @@ dialog's `aria-labelledby` target. The panel scrolls inside the content pane, so
 the rail and top bar stay fixed.
 
 **Startup takeover.** The backstage replaces the `Loading chemistry editor...`
-splash: `App.tsx` renders it from the first frame instead of the splash, while
+splash: `src/ui/AppView.tsx` renders it from the first frame instead of the splash, while
 the provider resolves, Ketcher initializes and `readTabSet()` restores the tab
 set underneath. Readiness does **not** dismiss it — every launch shows the
 backstage until the user leaves it through the rail's **Back to editor** or
@@ -887,7 +890,7 @@ layout). It never duplicates an entry, never returns more than
 `entries.length` (a smaller library shows all of it rather than inventing cards)
 and never invents an entry. The RNG is injected so Vitest is deterministic; the
 UI passes `Math.random`. The subset is re-drawn every time the Welcome section
-mounts — because `App` unmounts the backstage when it closes, that means
+mounts — because `AppView` unmounts the backstage when it closes, that means
 **every time the backstage opens**. The grid uses
 `repeat(auto-fit, minmax(150px, 1fr))`, so the four cards fill a wide pane and
 wrap onto more rows when the pane narrows; the count, not CSS alone, decides how
@@ -921,7 +924,7 @@ list changes while it stays open.
 
 **Shared Open table.** The **Open** section renders the same
 `RecentStructuresTable` component as Welcome, not a second list. `OpenSection`
-passes the rows and loading flag `App` already loaded for Welcome
+passes the rows and loading flag `useAppShell` already loaded for Welcome
 (`src/recentStructures.ts`), so both panes show the same thumbnails, formats,
 sizes, Indigo validation badges and Last Modified values from **one** loader,
 with no duplicate stat, check or render request. The table keeps its six columns
@@ -1049,7 +1052,7 @@ unsaved new document whose first Save is a Save As. A failed load shows the
 in-app error and leaves the backstage open.
 
 **Default section.** `DEFAULT_BACKSTAGE_SECTION` is `welcome`. `Backstage` holds
-it in `useState(DEFAULT_BACKSTAGE_SECTION)` and `App` renders it only while
+it in `useState(DEFAULT_BACKSTAGE_SECTION)` and `AppView` renders it only while
 `backstageOpen` is true, so the component unmounts on close and the next open
 starts from Welcome again. There is no persisted section and no reset effect to
 forget. This is the fix for the blank-on-reopen bug: the committed
@@ -1124,7 +1127,7 @@ status.
 | `src/ui/backstage/WelcomeSection.tsx`        | title, subtitle, document-derived actions (primary Back to editor with a document, otherwise primary Blank canvas), Import structure…, Open project…, More templates and four random library cards, four skeletons while the library builds, or the `No templates available` empty state |
 | `src/ui/backstage/TemplateCard.tsx`          | one card: rendered SVG preview (cached, with a spinner while rendering and an error placeholder), name, abbreviation line and group chip; click inserts the entry's KET into a new tab                                                                                                   |
 | `src/ui/backstage/useTemplatePreview.ts`     | preview cache: one `generateImage` render per entry id, object URLs, loading and error states                                                                                                                                                                                            |
-| `src/ui/backstage/OpenSection.tsx`           | the shared `RecentStructuresTable` (rows/loading from `App`, optional Remove) followed by the open-tab rows                                                                                                                                                                              |
+| `src/ui/backstage/OpenSection.tsx`           | the shared `RecentStructuresTable` (rows/loading from `useAppShell`, optional Remove) followed by the open-tab rows                                                                                                                                                                      |
 | `src/ui/backstage/RecentStructuresTable.tsx` | the Welcome and Open table: header and rows (thumbnail, name, format, size, validation badge, modified, Open, optional Remove), its empty line and its degraded placeholders                                                                                                             |
 | `src/recentDetails.ts`                       | pure recent-table helpers: `formatFileSize`, `formatModified`, `validationStatus` mapping, `previewFileName` and `contentHash`                                                                                                                                                           |
 | `src/recentStructures.ts`                    | recent-table loader plus the pure `buildRecentRow` over path, `stat`, text, check result and preview (+ missing-file placeholders)                                                                                                                                                       |
