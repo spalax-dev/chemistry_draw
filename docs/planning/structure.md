@@ -5,7 +5,11 @@ root; there are no absolute paths and no `../`.
 
 ```text
 src/                    React + Ketcher frontend
-  App.tsx               editor lifecycle, tabs, file menu, backstage wiring
+  App.tsx               editor shell: tab strip and Ketcher wiring; delegates
+                        backstage, file commands and lifecycle to controllers
+  backstageController.ts backstage open/close and the workflow commands it dispatches
+  fileCommands.ts       File menu dispatch table and the Export dialog command
+  editorLifecycle.ts    Ketcher load/switch, autosave restart and snapshot flush
   tabs.ts               tab state, titles and the close-guard decision
   document.ts           open/save/export request shapes and naming
   ketcherOptions.ts     private Ketcher seams (library, armed tool, server mode)
