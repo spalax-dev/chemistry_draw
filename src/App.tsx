@@ -24,33 +24,20 @@ import { readTextFile } from "@tauri-apps/plugin-fs";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import packageJson from "../package.json";
-import {
-  closeAfterSave,
-  saveAsTarget,
-  saveRequest,
-  type CloseChoice,
-  type ExportFormat,
-  type SaveOutcome,
-} from "./document";
+import type { CloseChoice, ExportFormat } from "./document";
 import { createAutosaveScheduler, type AutosaveScheduler } from "./autosave";
 import { describeError, friendly } from "./appErrors";
-import { documentView } from "./documentView";
 import { resolveApiBase, type IndigoInfo } from "./indigoInfo";
 import { libraryBuild, loadLibraryTemplates } from "./structureLibrary";
 import {
   activeTab,
   addTab,
-  ALREADY_OPEN_MESSAGE,
-  canSaveToPath,
   closeTab,
   createTab,
-  decideTabsCloseGuard,
-  dirtyTabs,
   emptyTabSet,
   EMPTY_KET,
   isEmptyCanvasKet,
   newDocumentTarget,
-  tabDisplayName,
   tabTitle,
   updateTab,
   type TabSet,
@@ -70,34 +57,21 @@ import {
   saveBlobAs,
   writeTextFileAt,
 } from "./fileSaver";
-import { routeSavedBlob } from "./saveRoute";
 import { CloseGuardDialog, ErrorDialog, ExportDialog, NoticeDialog } from "./ui/DocumentDialogs";
 import { Backstage } from "./ui/Backstage";
 import { EDITOR_BUTTONS } from "./ui/editorButtons";
 import { FileMenu } from "./ui/FileMenu";
 import { TabStrip } from "./ui/TabStrip";
-import { addRecent, loadRecent, saveRecent } from "./recent";
+import { loadRecent, saveRecent } from "./recent";
 import { loadRecentStructures, type RecentRow } from "./recentStructures";
 import { previewKetWithoutSgroups, type LibraryTemplate } from "./templateLibrary";
 import { applyKetcherAppOptions, cancelActiveTool, openStructureLibrary } from "./ketcherOptions";
 import { createBackstageController } from "./backstageController";
+import { createCloseCommands, type ClosePrompt } from "./closeCommands";
 import { createEditorLifecycle } from "./editorLifecycle";
 import { createFileCommands } from "./fileCommands";
+import { createSaveCommands } from "./saveCommands";
 import type { FileMenuId } from "./fileMenu";
-
-interface WindowClosePrompt {
-  kind: "window";
-  documentName: string;
-  dirtyCount: number;
-  allowSave: boolean;
-}
-
-interface TabClosePrompt {
-  kind: "tab";
-  documentName: string;
-}
-
-type ClosePrompt = WindowClosePrompt | TabClosePrompt;
 
 /** Check types the Recent structures validation asks Indigo for (§5.11). */
 const RECENT_CHECK_TYPES: CheckTypes[] = [
@@ -379,131 +353,39 @@ function App() {
     [makeEditorLifecycle],
   );
 
-  /** Saves the active tab; Save As asks for a destination. */
-  const saveActiveTab = useCallback(
-    async (mode: "save" | "save-as"): Promise<SaveOutcome> => {
-      const ketcher = ketcherRef.current;
-      if (!ketcher || busyRef.current) return "cancelled";
-
-      busyRef.current = true;
-      try {
-        const tab = activeTab(tabsRef.current);
-        const view = documentView(tab);
-        const request = saveRequest(view, view.name);
-        const ket = await ketcher.getKet();
-
-        if (!isTauri()) {
-          // Browser fallback: download, and a download has no writable path.
-          await saveBlobAs(new Blob([ket], { type: "application/json" }), request.path);
-          setTabs(updateTab(tabsRef.current, tab.id, { ket, dirty: false }));
-          return "saved";
-        }
-
-        let path = tab.path;
-        if (mode === "save-as" || path === null) {
-          const chosen = await saveDialog({
-            title: mode === "save-as" ? "Save structure as" : "Save structure",
-            defaultPath: request.path,
-            filters: [
-              {
-                name: "Ketcher files",
-                extensions: [request.extension.replace(/^\./, "")],
-              },
-            ],
-          });
-          if (chosen === null) return "cancelled";
-          path = saveAsTarget(chosen);
-        }
-
-        // A path owned by another tab is refused before the write; the active
-        // tab's own path still saves (§5.10).
-        if (!canSaveToPath(tabsRef.current, path, tab.id)) {
-          setNotice({ title: "Already open", message: ALREADY_OPEN_MESSAGE });
-          return "cancelled";
-        }
-
-        await writeTextFileAt(path, ket);
-        updateRecent((list) => addRecent(list, path));
-
-        const next = updateTab(tabsRef.current, tab.id, { path, ket, dirty: false });
-        setTabs(next);
-        const saved = next.tabs.find((entry) => entry.id === tab.id);
-        if (saved) await writeTabSnapshot(saved, Date.now());
-        return "saved";
-      } catch (error) {
-        showError(
-          `Could not save the document: ${describeError(error)}. Check that the folder is writable and try again.`,
-        );
-        return "failed";
-      } finally {
-        busyRef.current = false;
-      }
-    },
+  /**
+   * Save holds the destination and `.ket` rules in `saveCommands.ts`; this
+   * factory binds the editor, the tab set, the dialogs, the saver and
+   * `setTabs`. It is built inside the handlers so each call reads the live refs.
+   */
+  const makeSaveCommands = useCallback(
+    () =>
+      createSaveCommands({
+        getKetcher: () => ketcherRef.current,
+        busyRef,
+        getTabSet: () => tabsRef.current,
+        setTabSet: setTabs,
+        isDesktop: isTauri,
+        hasHandler: hasFileSaverHandler,
+        saveDialog,
+        saveBlobAs,
+        writeTextFileAt,
+        setNotice,
+        updateRecent,
+        writeTabSnapshot,
+        showError,
+        now: Date.now,
+      }),
     [setTabs, showError, updateRecent],
   );
-
-  /**
-   * Routes a blob Ketcher asked to save through the aliased `file-saver`.
-   * `.ket` writes the active tab; every other format is an export.
-   */
+  const saveActiveTab = useCallback(
+    (mode: "save" | "save-as") => makeSaveCommands().saveActiveTab(mode),
+    [makeSaveCommands],
+  );
   const saveRoutedBlob = useCallback(
-    async (blob: Blob, filename: string): Promise<void> => {
-      const tab = activeTab(tabsRef.current);
-      const route = routeSavedBlob(filename, documentView(tab), {
-        desktop: isTauri(),
-        hasHandler: hasFileSaverHandler(),
-      });
-
-      switch (route.kind) {
-        case "document-save": {
-          // Dormant while native Save As is hidden: the app's Save path
-          // enforces `canSaveToPath`, and this branch only runs when Ketcher's
-          // own save handler is reachable.
-          let path = route.path;
-          if (path === null) {
-            const chosen = await saveDialog({
-              title: "Save structure",
-              defaultPath: route.defaultName,
-              filters: [{ name: "Ketcher files", extensions: ["ket"] }],
-            });
-            if (chosen === null) return;
-            path = saveAsTarget(chosen);
-          }
-
-          const text = await blob.text();
-          await writeTextFileAt(path, text);
-          updateRecent((list) => addRecent(list, path));
-
-          const next = updateTab(tabsRef.current, tab.id, { path, ket: text, dirty: false });
-          setTabs(next);
-          const saved = next.tabs.find((entry) => entry.id === tab.id);
-          if (saved) await writeTabSnapshot(saved, Date.now());
-          return;
-        }
-        case "export-save":
-        case "download":
-          await saveBlobAs(blob, route.defaultName);
-          return;
-      }
-    },
-    [setTabs, updateRecent],
+    (blob: Blob, filename: string) => makeSaveCommands().saveRoutedBlob(blob, filename),
+    [makeSaveCommands],
   );
-
-  const askCloseChoice = useCallback(
-    (prompt: ClosePrompt): Promise<CloseChoice> =>
-      new Promise((resolve) => {
-        closeChoiceRef.current = resolve;
-        setClosePrompt(prompt);
-      }),
-    [],
-  );
-
-  const answerCloseChoice = useCallback((choice: CloseChoice) => {
-    setClosePrompt(null);
-    const resolve = closeChoiceRef.current;
-    closeChoiceRef.current = null;
-    resolve?.(choice);
-  }, []);
 
   /**
    * New reuses an untouched empty active tab, so an empty canvas is never
@@ -727,127 +609,55 @@ function App() {
     [makeBackstageController],
   );
 
-  const destroyWindow = useCallback(async () => {
-    try {
-      await getCurrentWindow().destroy();
-    } catch (error) {
-      showError(`Could not close the window: ${describeError(error)}`);
-    }
-  }, [showError]);
-
-  const handleCloseRequest = useCallback(
-    async (event: { preventDefault: () => void }) => {
-      const set = tabsRef.current;
-      const dirty = dirtyTabs(set);
-      if (dirty.length === 0) return;
-
-      event.preventDefault();
-      // A second close request while the prompt or a save is running is ignored.
-      if (closingRef.current || busyRef.current) return;
-
-      closingRef.current = true;
-      let stoppedScheduler = false;
-      try {
-        const allowSave = dirty.length === 1 && dirty[0].id === set.activeId;
-        const named = allowSave ? activeTab(set) : dirty[0];
-        const choice = await askCloseChoice({
-          kind: "window",
-          documentName: tabDisplayName(named),
-          dirtyCount: dirty.length,
-          allowSave,
-        });
-
-        const decision = decideTabsCloseGuard(tabsRef.current, choice);
-        if (decision.action === "stay") return;
-        if (decision.action === "discard") {
-          // Freeze autosave before the cleanup: the scheduler is stopped and
-          // `busyRef` turns every later flush away, so nothing re-writes the
-          // snapshots and index that Discard is about to remove.
-          busyRef.current = true;
-          schedulerRef.current?.stop();
-          stoppedScheduler = true;
-
-          // Discard drops only the dirty documents: their snapshots go and the
-          // index keeps the clean tabs, which still restore on next launch.
-          const discarded = dirtyTabs(tabsRef.current).map((tab) => tab.id);
-          const survivors = tabsRef.current.tabs.filter((tab) => !tab.dirty);
-          await clearDirtyTabSnapshots(
-            discarded,
-            survivors.map((tab) => tab.id),
-            tabsRef.current.activeId,
-          );
-          await destroyWindow();
-          return;
-        }
-        if (decision.action === "save") {
-          const outcome = await saveActiveTab("save");
-          if (closeAfterSave(outcome) === "close") await destroyWindow();
-        }
-      } finally {
-        closingRef.current = false;
-        // The window normally dies after a success; if it survives (destroy
-        // failed) or the close was cancelled before Discard, autosave resumes.
-        if (stoppedScheduler) {
-          busyRef.current = false;
-          schedulerRef.current?.start();
-        }
-      }
-    },
-    [askCloseChoice, destroyWindow, saveActiveTab],
-  );
-
-  /** Closes one tab, prompting for that tab when it is dirty. */
-  const closeTabById = useCallback(
-    async (id: string) => {
-      const tab = tabsRef.current.tabs.find((entry) => entry.id === id);
-      if (!tab || busyRef.current) return;
-
-      if (tab.dirty) {
-        if (tabsRef.current.activeId !== id) await activateTabById(id);
-        if (tabsRef.current.activeId !== id) return;
-
-        const choice = await askCloseChoice({
-          kind: "tab",
-          documentName: tabDisplayName(tab),
-        });
-        if (choice === "cancel") return;
-        if (choice === "save") {
-          const outcome = await saveActiveTab("save");
-          if (closeAfterSave(outcome) !== "close") return;
-        }
-      }
-
-      busyRef.current = true;
-      try {
-        const wasActive = tabsRef.current.activeId === id;
-        const next = closeTab(tabsRef.current, id, allocateTabId());
-        setTabs(next);
-
-        await clearTabSnapshot(id);
-        await writeTabIndex(
-          next.tabs.map((entry) => entry.id),
-          next.activeId,
-        );
-
-        if (wasActive) await loadTabIntoEditor(activeTab(next));
-        restartScheduler();
-      } catch (error) {
-        loadingRef.current = false;
-        showError(`Could not close the document: ${describeError(error)}`);
-      } finally {
-        busyRef.current = false;
-      }
-    },
+  /**
+   * Close holds the prompt answers and the scheduler freeze/resume in
+   * `closeCommands.ts`; this factory binds the live tabs, flags, scheduler,
+   * snapshot erasers, window and error reporter. It is built inside the
+   * handlers so each call reads the current refs.
+   */
+  const makeCloseCommands = useCallback(
+    () =>
+      createCloseCommands({
+        getTabSet: () => tabsRef.current,
+        setTabSet: setTabs,
+        busyRef,
+        closingRef,
+        loadingRef,
+        getScheduler: () => schedulerRef.current,
+        setClosePrompt,
+        closeChoiceRef,
+        clearDirtyTabSnapshots,
+        clearTabSnapshot,
+        writeTabIndex,
+        saveActiveTab,
+        activateTabById,
+        allocateTabId,
+        loadTabIntoEditor,
+        restartScheduler,
+        window: { destroy: () => getCurrentWindow().destroy() },
+        showError,
+      }),
     [
       activateTabById,
       allocateTabId,
-      askCloseChoice,
       loadTabIntoEditor,
       restartScheduler,
       saveActiveTab,
       setTabs,
       showError,
     ],
+  );
+  const answerCloseChoice = useCallback(
+    (choice: CloseChoice) => makeCloseCommands().answerCloseChoice(choice),
+    [makeCloseCommands],
+  );
+  const handleCloseRequest = useCallback(
+    (event: { preventDefault: () => void }) => makeCloseCommands().handleCloseRequest(event),
+    [makeCloseCommands],
+  );
+  const closeTabById = useCallback(
+    (id: string) => makeCloseCommands().closeTabById(id),
+    [makeCloseCommands],
   );
 
   /** Cycles to the next (or previous) tab in strip order. */
