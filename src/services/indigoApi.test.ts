@@ -73,6 +73,7 @@ describe("resolveApiBase", () => {
     expect(result).toEqual({
       apiBase: "http://127.0.0.1:9333/v2/",
       info: { version: "1.49.0", port: 9334 },
+      available: true,
     });
   });
 
@@ -123,10 +124,11 @@ describe("resolveApiBase", () => {
     expect(result).toEqual({
       apiBase: "http://127.0.0.1:9333/v2/",
       info: { version: null, port: 9333 },
+      available: true,
     });
   });
 
-  it("gives up after the startup deadline and still returns a base", async () => {
+  it("returns the fallback base and an unavailable marker instead of throwing after the deadline", async () => {
     const times = [0, 100, 20_000];
     let index = 0;
     const probe = vi.fn(async () => {
@@ -144,6 +146,7 @@ describe("resolveApiBase", () => {
     expect(result).toEqual({
       apiBase: "http://127.0.0.1:9321/v2/",
       info: { version: null, port: 9321 },
+      available: false,
     });
   });
 });

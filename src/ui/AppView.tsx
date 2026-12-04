@@ -65,6 +65,8 @@ export function AppView({ shell }: AppViewProps) {
     handleBackstageRemoveRecent,
     handleBackstageSwitchTab,
     indigoInfo,
+    startupNotice,
+    dismissStartupNotice,
     exportOpen,
     closeExport,
     exportDocument,
@@ -151,6 +153,13 @@ export function AppView({ shell }: AppViewProps) {
       {errorText !== null && <ErrorDialog message={errorText} onClose={clearError} />}
       {notice !== null && (
         <NoticeDialog title={notice.title} message={notice.message} onClose={clearNotice} />
+      )}
+      {startupNotice !== null && (
+        <NoticeDialog
+          title={startupNotice.title}
+          message={startupNotice.message}
+          onClose={dismissStartupNotice}
+        />
       )}
     </>
   );

@@ -12,7 +12,7 @@
  * the window.
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
@@ -40,6 +40,7 @@ export function useAppShell() {
     ready,
     provider,
     indigoInfo,
+    startup,
     apiBase,
     ketcherRef,
     schedulerRef,
@@ -72,6 +73,15 @@ export function useAppShell() {
     handleFileMenuOpenChange,
     dialogOpenRef,
   } = useDialogs({ backstageOpen });
+
+  // A missing engine is reported once through the existing notice dialog; the
+  // window and the rest of the shell stay usable. The user acknowledges it.
+  const [startupNoticeDismissed, setStartupNoticeDismissed] = useState(false);
+  const startupNotice =
+    startup.state === "unavailable" && startup.message !== null && !startupNoticeDismissed
+      ? { title: "Chemistry engine unavailable", message: startup.message }
+      : null;
+  const dismissStartupNotice = useCallback(() => setStartupNoticeDismissed(true), []);
 
   /**
    * The Recent structures previews live in `useRecents.ts`; it owns the recent
@@ -194,6 +204,9 @@ export function useAppShell() {
     handleBackstageRemoveRecent,
     handleBackstageSwitchTab,
     indigoInfo,
+    startup,
+    startupNotice,
+    dismissStartupNotice,
     exportOpen,
     closeExport,
     exportDocument,
