@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
  * therefore list the concrete roots the app writes to: the recovery directory
  * under `$APPDATA` and the documents a user opens from `$HOME`.
  */
-const CAPABILITIES_URL = new URL("../src-tauri/capabilities/default.json", import.meta.url);
+const CAPABILITIES_URL = new URL("../../src-tauri/capabilities/default.json", import.meta.url);
 
 const FS_PERMISSIONS = [
   "fs:allow-mkdir",

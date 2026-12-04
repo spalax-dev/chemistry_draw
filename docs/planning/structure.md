@@ -6,6 +6,7 @@ root; there are no absolute paths and no `../`.
 ```text
 src/                    React + Ketcher frontend
   main.tsx              bootstrap: install logging, mount the React root
+  vite-env.d.ts         Vite client typings
   app/                  composition root and shell hooks
     App.tsx             composition root: useAppShell() + <AppView shell>; no
                         domain or integration logic (200 code-line ceiling)
@@ -30,10 +31,11 @@ src/                    React + Ketcher frontend
     saveController.ts   Save, Save As and the routed blob writer
     closeController.ts  window and per-tab close guards and window destroy
     tabController.ts    new document, tab cycles, restore and title decisions
-  core:                 pure code: no React, no DOM/localStorage, no Tauri, no
-                        Ketcher. "Pure" is about isolation from the runtime,
-                        not "domain": these modules carry UI-copy and command
-                        rules as well as the document and tab model.
+  core/                 pure code: no React, no DOM/localStorage, no Tauri, no
+                        Ketcher, no import from services/ or above. "Pure" is
+                        about isolation from the runtime, not "domain": these
+                        modules carry UI-copy and command rules as well as the
+                        document and tab model.
     document.ts         open/save/export request shapes, naming and the tab
                         projection Save and Export consume
     tabs.ts             tab state, titles and the close-guard decision
@@ -47,7 +49,7 @@ src/                    React + Ketcher frontend
     recentList.ts       pure recent-document list operations
     recentRows.ts       recent-row formatting and preview file names
     errorText.ts        user-facing error copy and normalization
-  services:             I/O and adapters kept out of the React tree. Services
+  services/             I/O and adapters kept out of the React tree. Services
                         own every Tauri, Ketcher, filesystem, localStorage and
                         network boundary; nothing above them talks to those
                         runtimes directly.
@@ -75,10 +77,18 @@ src/                    React + Ketcher frontend
     tabs/
       TabStrip.tsx      tab strip chrome
       HomeButton.tsx    backstage home trigger
+      tabStrip.test.ts  tab-strip source and token contract
     backstage/
       Backstage.tsx     backstage overlay: rail and section router
       ...               welcome, open, models and about sections plus helpers
-  *.test.ts(x)          colocated Vitest suites
+      welcomeTemplates.test.ts  Welcome cards, template insert and backstage contracts
+  contracts/            repo-wide configuration contracts, not a module layer:
+                        Vitest suites that read src-tauri, scripts, Taskfile and
+                        patches. No app code imports anything from here.
+    capabilities.test.ts Tauri fs scope and permissions
+    ketcherPatch.test.ts narrowed ketcher-core patch and installed dist
+    nativeLibs.test.ts   host-library skip lists in the build scripts
+  *.test.ts(x)          colocated Vitest suites beside the module they own
 
 src-tauri/              Tauri host
   src/lib.rs            lifecycle: free port, spawn/supervise indigo-server
@@ -98,6 +108,36 @@ progress/               session state (current ignored) and durable history
 build/                  generated packages (ignored)
 ```
 
+## Layers and dependency direction
+
+Five module folders, one direction, plus a `contracts/` suite folder that no
+module imports. A module may import **downward only**:
+
+| Layer          | May import                                                                    | May not import                                       |
+| -------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `ui/`          | props and React; pure types when unavoidable                                  | `app/`, `controllers/`, `services/` or `core/` logic |
+| `app/`         | everything below it                                                           | — (it is the composition root)                       |
+| `controllers/` | `core/` and injected `services/` functions                                    | React, JSX, `ui/` or `app/`                          |
+| `core/`        | nothing external (no React, DOM, Tauri, Ketcher, `localStorage`, `services/`) | any other layer                                      |
+| `services/`    | platform APIs (Tauri, Ketcher, filesystem, network) and pure `core/` helpers  | `app/`, `controllers/` or `ui/`                      |
+| `contracts/`   | repo files (`src-tauri/`, `scripts/`, `Taskfile.yml`, `patches/`) for tests   | app code; nothing in `src/` imports it               |
+
+- `ui/` renders from props only: it receives data and handlers from `app/` and
+  never reaches into a controller or an adapter. It may hold presentational
+  constants (tokens, button definitions) but no command rule.
+- `app/` is the only layer that wires everything: it builds the shell, owns the
+  hooks and instantiates the controllers with live state.
+- `controllers/` hold decisions, not effects: they receive their state, refs and
+  callbacks as a `*Deps` interface and import `core/` rules (and, through an
+  injected callback, a `services/` adapter).
+- `core/` is the bottom of the tree. "Pure" means no runtime: it is not a domain
+  layer, so it may carry UI copy and command rules alongside the document and
+  tab models.
+- `services/` are the only modules that touch a runtime boundary.
+- `contracts/` holds the Vitest suites that guard repo-wide configuration
+  (Tauri capabilities, build-script skip lists, Ketcher patches). They read real
+  files with `../../` paths and are not an importable layer.
+
 ## Removed legacy modules
 
 Two modules were deleted because nothing consumed them; keeping them would
@@ -112,21 +152,23 @@ document a contract the app no longer has:
   it, and its last line was a compatibility re-export
   (`export { sampleTemplates as pickTemplates } from "./templateLibrary"`). The
   Welcome cards read Ketcher's real Structure Library through
-  `src/templateLibrary.ts`; the facade and its curated descriptors were
+  `src/core/templateLibrary.ts`; the facade and its curated descriptors were
   therefore removed rather than moved.
 
-The mixed `src/templates.test.ts` was split at the same time: its legacy
+The mixed legacy templates test was split at the same time: its
 curated-template blocks went with the module, and the live Welcome,
 template-card and insert-failure contracts moved to
-`src/welcomeTemplates.test.ts`.
+`src/ui/backstage/welcomeTemplates.test.ts`.
 
 ## Rules
 
 - New frontend modules go under `src/`, with their test beside them.
 - `src/app/` is the **composition root**: it holds the shell hooks, the command
-  binding and the app entry wiring. Only `src/main.tsx` and
-  `src/vite-env.d.ts` stay at the `src/` root; everything that composes the
-  application lives under `src/app/`.
+  binding and the app entry wiring. The `src/` root holds exactly two files,
+  `src/main.tsx` and `src/vite-env.d.ts`; every module and every test lives in
+  one of the folders (`app/`, `controllers/`, `contracts/`, `core/`,
+  `services/`, `ui/`). The root contract is pinned by
+  `src/app/appRoot.test.ts`.
 - `src/app/App.tsx` is the **composition root component**: it builds the shell
   with `useAppShell()` and renders `<AppView shell={...} />`. Domain and
   integration logic must not live there; command dispatch, lifecycle effects and

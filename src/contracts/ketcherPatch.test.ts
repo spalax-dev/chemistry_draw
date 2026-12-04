@@ -23,7 +23,7 @@ import { describe, expect, it } from "vitest";
 const REMOTE_STRUCT_FILES = ["remoteStructService.js", "remoteStructService.modern.js"] as const;
 const REMOTE_STRUCT_DIR = "dist/infrastructure/services/struct";
 
-const PATCH_URL = new URL("../patches/ketcher-core@3.21.0.patch", import.meta.url);
+const PATCH_URL = new URL("../../patches/ketcher-core@3.21.0.patch", import.meta.url);
 
 const require = createRequire(import.meta.url);
 const KETCHER_CORE_DIR = dirname(require.resolve("ketcher-core/package.json"));

@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const TEMPLATE_LIBRARY_SOURCE = readFileSync(
-  new URL("./core/templateLibrary.ts", import.meta.url),
+  new URL("../../core/templateLibrary.ts", import.meta.url),
   "utf8",
 );
 
@@ -14,7 +14,7 @@ const TEMPLATE_LIBRARY_SOURCE = readFileSync(
  */
 describe("TEMPLATE_CARD_COUNT", () => {
   it("exports the constant from the template library", async () => {
-    const library = await import("./core/templateLibrary");
+    const library = await import("../../core/templateLibrary");
 
     expect("TEMPLATE_CARD_COUNT" in library).toBe(true);
     expect(library.TEMPLATE_CARD_COUNT).toBe(4);
@@ -25,7 +25,7 @@ describe("TEMPLATE_CARD_COUNT", () => {
   });
 
   it("samples at most four cards whatever the library size", async () => {
-    const { sampleTemplates, TEMPLATE_CARD_COUNT } = await import("./core/templateLibrary");
+    const { sampleTemplates, TEMPLATE_CARD_COUNT } = await import("../../core/templateLibrary");
 
     for (const size of [1, 4, 7, 40]) {
       const entries = Array.from({ length: size }, (_, index) => ({ id: `template-${index}` }));
@@ -56,29 +56,26 @@ function seededRandom(seed: number): () => number {
  * an inline drawing or a raster asset) and the cards stay inert until the
  * editor can load a structure (`docs/testing.md`, `docs/conventions.md` §6.8).
  */
-const TEMPLATE_CARD_SOURCE = readFileSync(
-  new URL("./ui/backstage/TemplateCard.tsx", import.meta.url),
-  "utf8",
-);
+const TEMPLATE_CARD_SOURCE = readFileSync(new URL("./TemplateCard.tsx", import.meta.url), "utf8");
 
 const WELCOME_SECTION_SOURCE = readFileSync(
-  new URL("./ui/backstage/WelcomeSection.tsx", import.meta.url),
+  new URL("./WelcomeSection.tsx", import.meta.url),
   "utf8",
 );
 
-const APP_SOURCE = readFileSync(new URL("./ui/AppView.tsx", import.meta.url), "utf8");
+const APP_SOURCE = readFileSync(new URL("../AppView.tsx", import.meta.url), "utf8");
 
-const COMMANDS_SOURCE = readFileSync(new URL("./app/useAppCommands.ts", import.meta.url), "utf8");
+const COMMANDS_SOURCE = readFileSync(
+  new URL("../../app/useAppCommands.ts", import.meta.url),
+  "utf8",
+);
 
 const BACKSTAGE_CONTROLLER_SOURCE = readFileSync(
-  new URL("./controllers/backstageController.ts", import.meta.url),
+  new URL("../../controllers/backstageController.ts", import.meta.url),
   "utf8",
 );
 
-const BACKSTAGE_UI_SOURCE = readFileSync(
-  new URL("./ui/backstage/Backstage.tsx", import.meta.url),
-  "utf8",
-);
+const BACKSTAGE_UI_SOURCE = readFileSync(new URL("./Backstage.tsx", import.meta.url), "utf8");
 
 /**
  * The Welcome grid is a pure function of the viewport width and an injected
@@ -195,7 +192,7 @@ describe("template card previews", () => {
  */
 describe("welcome template skeletons", () => {
   it("renders exactly four skeletons from TEMPLATE_CARD_COUNT", async () => {
-    const { TEMPLATE_CARD_COUNT } = await import("./core/templateLibrary");
+    const { TEMPLATE_CARD_COUNT } = await import("../../core/templateLibrary");
 
     expect(TEMPLATE_CARD_COUNT).toBe(4);
     expect(WELCOME_SECTION_SOURCE).toMatch(
@@ -267,7 +264,7 @@ describe("template insert failure", () => {
  * is no DOM test runner, so the pane/wiring and the dispatched action are
  * checked against the source.
  */
-const KETCHER_OPTIONS_URL = new URL("./services/ketcherOptions.ts", import.meta.url);
+const KETCHER_OPTIONS_URL = new URL("../../services/ketcherOptions.ts", import.meta.url);
 
 function ketcherOptionsSource(): string {
   return existsSync(KETCHER_OPTIONS_URL) ? readFileSync(KETCHER_OPTIONS_URL, "utf8") : "";
@@ -423,9 +420,9 @@ describe("backstage top bar", () => {
  * no-preview rule and the rename are checked against the source
  * (`docs/architecture.md` §5.11).
  */
-const OPEN_SECTION_URL = new URL("./ui/backstage/OpenSection.tsx", import.meta.url);
+const OPEN_SECTION_URL = new URL("./OpenSection.tsx", import.meta.url);
 
-const RECENT_SECTION_URL = new URL("./ui/backstage/RecentSection.tsx", import.meta.url);
+const RECENT_SECTION_URL = new URL("./RecentSection.tsx", import.meta.url);
 
 function openSectionSource(): string {
   return existsSync(OPEN_SECTION_URL) ? readFileSync(OPEN_SECTION_URL, "utf8") : "";
@@ -467,10 +464,7 @@ describe("backstage Open pane", () => {
  * the pane source: switching back to a column, stretching the buttons or adding
  * a fifth action must each fail these assertions.
  */
-const SECTION_STYLES_SOURCE = readFileSync(
-  new URL("./ui/backstage/sectionStyles.ts", import.meta.url),
-  "utf8",
-);
+const SECTION_STYLES_SOURCE = readFileSync(new URL("./sectionStyles.ts", import.meta.url), "utf8");
 
 function styleBlock(source: string, name: string): string {
   const match = source.match(
@@ -532,10 +526,7 @@ describe("welcome action row layout", () => {
  * checked against the source: a second hand-built list, an unconditional
  * Remove button or an unwired pane must each fail these assertions.
  */
-const RECENT_STRUCTURES_TABLE_URL = new URL(
-  "./ui/backstage/RecentStructuresTable.tsx",
-  import.meta.url,
-);
+const RECENT_STRUCTURES_TABLE_URL = new URL("./RecentStructuresTable.tsx", import.meta.url);
 
 function recentStructuresTableSource(): string {
   return existsSync(RECENT_STRUCTURES_TABLE_URL)

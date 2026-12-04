@@ -10,7 +10,7 @@ import {
   parseAutosaveMeta,
   shouldOfferRecovery,
   type AutosaveMeta,
-} from "./core/autosave";
+} from "./autosave";
 
 const SAVED_AT = 1_700_000_100_000;
 

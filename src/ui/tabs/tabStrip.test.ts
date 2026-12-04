@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { tokens } from "./ui/tokens";
+import { tokens } from "../tokens";
 
 /**
  * The tab strip is a CSS-only React component: this suite runs with
@@ -22,7 +22,7 @@ import { tokens } from "./ui/tokens";
  * top/left/right edges on every tab.
  */
 const STRIP_SOURCE = readFileSync(
-  fileURLToPath(new URL("./ui/tabs/TabStrip.tsx", import.meta.url)),
+  fileURLToPath(new URL("./TabStrip.tsx", import.meta.url)),
   "utf8",
 );
 

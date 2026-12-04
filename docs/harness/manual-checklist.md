@@ -180,7 +180,7 @@ installed artifacts.
    ```
 
    must print nothing (the test that names the old patch file,
-   `src/ketcherPatch.test.ts`, is updated in activity 4; do not grep
+   `src/contracts/ketcherPatch.test.ts`, is updated in activity 4; do not grep
    `docs/`/history). `pnpm-workspace.yaml` registers `ketcher-core@3.21.0` and
    `patches/ketcher-core@3.21.0.patch` contains only the `parametrizeUrl`
    hunks. The installed `ketcher-react` is the vendor tarball, not the

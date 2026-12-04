@@ -13,10 +13,10 @@ import { parse } from "yaml";
  */
 const HOST_LIB_FAMILIES = ["libfontconfig", "libfreetype", "libexpat", "libpng", "libbrotli"];
 
-const LIBS_DIR_URL = new URL("../src-tauri/lib/linux-x86_64", import.meta.url);
+const LIBS_DIR_URL = new URL("../../src-tauri/lib/linux-x86_64", import.meta.url);
 
 function readRepoFile(relativePath: string): string {
-  return readFileSync(new URL(`../${relativePath}`, import.meta.url), "utf8");
+  return readFileSync(new URL(`../../${relativePath}`, import.meta.url), "utf8");
 }
 
 /** Text between `case "$name" in` and its matching `esac`. */
