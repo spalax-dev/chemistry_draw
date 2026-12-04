@@ -4,54 +4,30 @@
  *
  * It keeps the Ketcher mount and lifecycle, the tab set and dirty tracking, the
  * debounced per-tab autosave, the window/tab close guards, the recent-document
- * list and the backstage data. `App.tsx` is only a composition root: it calls
- * this hook and hands the result to the presentational `AppView`. I/O stays in
- * the imported modules; this hook wires them to the editor and the window.
+ * list and the backstage data. The command controllers are instantiated by
+ * `useAppCommands`; this hook composes that result with the state hooks and the
+ * effects that bind them. `App.tsx` is only a composition root: it calls this
+ * hook and hands the result to the presentational `AppView`. I/O stays in the
+ * imported modules; this hook wires them to the editor and the window.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { readTextFile } from "@tauri-apps/plugin-fs";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-import type { CloseChoice, ExportFormat } from "./document";
 import { createAutosaveScheduler } from "./autosave";
 import { describeError } from "./appErrors";
-import { activeTab, closeTab, updateTab, type TabState } from "./tabs";
-import {
-  clearDirtyTabSnapshots,
-  clearTabSnapshot,
-  writeTabIndex,
-  writeTabSnapshot,
-} from "./tabStore";
-import {
-  hasFileSaverHandler,
-  registerFileSaver,
-  resetFileSaver,
-  saveBlobAs,
-  writeTextFileAt,
-} from "./fileSaver";
-import type { LibraryTemplate } from "./templateLibrary";
-import { cancelActiveTool, openStructureLibrary } from "./ketcherOptions";
-import { createBackstageController } from "./backstageController";
-import { createCloseCommands } from "./closeCommands";
-import { createEditorLifecycle } from "./editorLifecycle";
-import { createFileCommands } from "./fileCommands";
-import { createSaveCommands } from "./saveCommands";
-import {
-  createTabCommands,
-  highestTabNumber,
-  restoredTabSet,
-  windowTitleTarget,
-} from "./tabCommands";
+import { activeTab, closeTab, updateTab } from "./tabs";
+import { clearTabSnapshot, writeTabIndex } from "./tabStore";
+import { registerFileSaver, resetFileSaver } from "./fileSaver";
+import { highestTabNumber, restoredTabSet, windowTitleTarget } from "./tabCommands";
 import { matchShortcut } from "./shortcuts";
+import { useAppCommands } from "./useAppCommands";
 import { useDialogs } from "./useDialogs";
 import { useEditorSession } from "./useEditorSession";
 import { useLibrary } from "./useLibrary";
 import { useRecents } from "./useRecents";
 import { useTabs } from "./useTabs";
-import type { FileMenuId } from "./fileMenu";
 
 /**
  * Builds the app shell. All hooks are unconditional so call order is stable
@@ -101,8 +77,6 @@ export function useAppShell() {
     dialogOpenRef,
   } = useDialogs({ backstageOpen });
 
-  const closeChoiceRef = useRef<((choice: CloseChoice) => void) | null>(null);
-
   /**
    * The Recent structures previews live in `useRecents.ts`; it owns the recent
    * paths, their persisted list and the Welcome rows. The editor is read through
@@ -125,345 +99,48 @@ export function useAppShell() {
       .catch((error) => console.warn("[chemistry-draw] could not set the window title:", error));
   }, [tabSet]);
 
-  /**
-   * The single-editor lifecycle lives in `editorLifecycle.ts`; this factory
-   * binds the mounted editor, the live tab set and the closing/busy/loading
-   * flags. It is built inside the handlers, never during render, so the refs
-   * are read only when a command runs. The flush guard order and the load/switch
-   * contract are documented on that module.
-   */
-  const makeEditorLifecycle = useCallback(
-    () =>
-      createEditorLifecycle({
-        getKetcher: () => ketcherRef.current,
-        getTabSet: () => tabsRef.current,
-        setTabSet: setTabs,
-        loadingRef,
-        busyRef,
-        closingRef,
-        getScheduler: () => schedulerRef.current,
-        writeTabSnapshot,
-        writeTabIndex,
-        cancelActiveTool,
-        showError,
-        now: Date.now,
-      }),
-    [busyRef, closingRef, ketcherRef, loadingRef, schedulerRef, setTabs, showError, tabsRef],
-  );
-
-  const loadTabIntoEditor = useCallback(
-    (tab: TabState) => makeEditorLifecycle().loadTabIntoEditor(tab),
-    [makeEditorLifecycle],
-  );
-  const restartScheduler = useCallback(
-    () => makeEditorLifecycle().restartScheduler(),
-    [makeEditorLifecycle],
-  );
-  const flushActiveTab = useCallback(
-    () => makeEditorLifecycle().flushActiveTab(),
-    [makeEditorLifecycle],
-  );
-  const activateTabById = useCallback(
-    (id: string) => makeEditorLifecycle().activateTabById(id),
-    [makeEditorLifecycle],
-  );
-
-  /**
-   * Save holds the destination and `.ket` rules in `saveCommands.ts`; this
-   * factory binds the editor, the tab set, the dialogs, the saver and
-   * `setTabs`. It is built inside the handlers so each call reads the live refs.
-   */
-  const makeSaveCommands = useCallback(
-    () =>
-      createSaveCommands({
-        getKetcher: () => ketcherRef.current,
-        busyRef,
-        getTabSet: () => tabsRef.current,
-        setTabSet: setTabs,
-        isDesktop: isTauri,
-        hasHandler: hasFileSaverHandler,
-        saveDialog,
-        saveBlobAs,
-        writeTextFileAt,
-        setNotice,
-        updateRecent,
-        writeTabSnapshot,
-        showError,
-        now: Date.now,
-      }),
-    [busyRef, ketcherRef, setTabs, showError, updateRecent, setNotice, tabsRef],
-  );
-  const saveActiveTab = useCallback(
-    (mode: "save" | "save-as") => makeSaveCommands().saveActiveTab(mode),
-    [makeSaveCommands],
-  );
-  const saveRoutedBlob = useCallback(
-    (blob: Blob, filename: string) => makeSaveCommands().saveRoutedBlob(blob, filename),
-    [makeSaveCommands],
-  );
-
-  /**
-   * Tab commands live in `tabCommands.ts`; this factory binds the editor, the
-   * live tab set, the flags and the tab store. It is built inside the handlers
-   * so each call reads the current refs. The new-document and cycle rules are
-   * documented on that module.
-   */
-  const makeTabCommands = useCallback(
-    () =>
-      createTabCommands({
-        getKetcher: () => ketcherRef.current,
-        busyRef,
-        loadingRef,
-        getTabSet: () => tabsRef.current,
-        setTabSet: setTabs,
-        allocateTabId,
-        loadTabIntoEditor,
-        restartScheduler,
-        writeTabSnapshot,
-        writeTabIndex,
-        showError,
-        activateTabById,
-        now: Date.now,
-      }),
-    [
-      activateTabById,
-      allocateTabId,
-      busyRef,
-      ketcherRef,
-      loadTabIntoEditor,
-      loadingRef,
-      restartScheduler,
-      setTabs,
-      showError,
-      tabsRef,
-    ],
-  );
-  const startNewDocument = useCallback(
-    () => makeTabCommands().startNewDocument(),
-    [makeTabCommands],
-  );
-  const cycleTabs = useCallback(
-    (direction: 1 | -1) => makeTabCommands().cycleTabs(direction),
-    [makeTabCommands],
-  );
-
-  /**
-   * File commands live in `fileCommands.ts`; this factory binds the editor,
-   * the tab set, the file dialogs and the saver. It is built once from stable
-   * callbacks, so one instance serves every render.
-   */
-  const makeFileCommands = useCallback(
-    () =>
-      createFileCommands({
-        isDialogOpen: () => dialogOpenRef.current,
-        isBusy: () => busyRef.current,
-        getKetcher: () => ketcherRef.current,
-        getTabSet: () => tabsRef.current,
-        setTabSet: setTabs,
-        loadingRef,
-        busyRef,
-        allocateTabId,
-        loadTabIntoEditor,
-        restartScheduler,
-        writeTabSnapshot,
-        writeTabIndex,
-        readText: readTextFile,
-        activateTabById,
-        setNotice,
-        updateRecent,
-        startNewDocument,
-        saveActiveTab,
-        setExportOpen,
-        saveBlobAs,
-        showError,
-        openDialog,
-      }),
-    [
-      activateTabById,
-      allocateTabId,
-      busyRef,
-      dialogOpenRef,
-      ketcherRef,
-      loadTabIntoEditor,
-      loadingRef,
-      restartScheduler,
-      saveActiveTab,
-      setExportOpen,
-      setNotice,
-      setTabs,
-      showError,
-      startNewDocument,
-      tabsRef,
-      updateRecent,
-    ],
-  );
-  const handleFileAction = useCallback(
-    (id: FileMenuId) => makeFileCommands().handleFileAction(id),
-    [makeFileCommands],
-  );
-  const exportDocument = useCallback(
-    (format: ExportFormat) => makeFileCommands().exportDocument(format),
-    [makeFileCommands],
-  );
-  const openKetFile = useCallback(() => makeFileCommands().openKetFile(), [makeFileCommands]);
-  const importStructureFile = useCallback(
-    () => makeFileCommands().importStructureFile(),
-    [makeFileCommands],
-  );
-  const openRecentDocument = useCallback(
-    (path: string) => makeFileCommands().openRecentDocument(path),
-    [makeFileCommands],
-  );
-
-  /**
-   * Backstage commands live in `backstageController.ts`; this factory binds the
-   * editor, the tab set and the file handlers. It is built inside the handlers,
-   * never during render, so the refs are read only when a command runs. The
-   * overlay ordering (cancel before open, close before New/Open/Import/switch,
-   * close only after a successful insert) is documented on that module.
-   */
-  const makeBackstageController = useCallback(
-    () =>
-      createBackstageController({
-        getKetcher: () => ketcherRef.current,
-        getTabSet: () => tabsRef.current,
-        setTabSet: setTabs,
-        loadingRef,
-        busyRef,
-        allocateTabId,
-        loadTabIntoEditor,
-        restartScheduler,
-        writeTabSnapshot,
-        writeTabIndex,
-        now: Date.now,
-        cancelActiveTool,
-        setBackstageOpen,
-        startNewDocument,
-        openKetFile,
-        importStructureFile,
-        openRecentDocument,
-        updateRecent,
-        activateTabById,
-        openStructureLibrary,
-        showError,
-        requestFrame: (callback) => requestAnimationFrame(callback),
-      }),
-    [
-      activateTabById,
-      allocateTabId,
-      busyRef,
-      importStructureFile,
-      ketcherRef,
-      loadTabIntoEditor,
-      loadingRef,
-      openKetFile,
-      openRecentDocument,
-      restartScheduler,
-      setTabs,
-      showError,
-      startNewDocument,
-      tabsRef,
-      updateRecent,
-    ],
-  );
-
-  const openBackstage = useCallback(
-    () => makeBackstageController().openBackstage(),
-    [makeBackstageController],
-  );
-  const closeBackstage = useCallback(
-    () => makeBackstageController().closeBackstage(),
-    [makeBackstageController],
-  );
-  const handleBackstageNew = useCallback(
-    () => makeBackstageController().handleBackstageNew(),
-    [makeBackstageController],
-  );
-  const handleBackstageOpen = useCallback(
-    () => makeBackstageController().handleBackstageOpen(),
-    [makeBackstageController],
-  );
-  const handleBackstageImport = useCallback(
-    () => makeBackstageController().handleBackstageImport(),
-    [makeBackstageController],
-  );
-  const handleBackstageOpenRecent = useCallback(
-    (path: string) => makeBackstageController().handleBackstageOpenRecent(path),
-    [makeBackstageController],
-  );
-  const handleBackstageRemoveRecent = useCallback(
-    (path: string) => makeBackstageController().handleBackstageRemoveRecent(path),
-    [makeBackstageController],
-  );
-  const handleBackstageSwitchTab = useCallback(
-    (id: string) => makeBackstageController().handleBackstageSwitchTab(id),
-    [makeBackstageController],
-  );
-  const handleMoreTemplates = useCallback(
-    () => makeBackstageController().handleMoreTemplates(),
-    [makeBackstageController],
-  );
-  const insertTemplate = useCallback(
-    (template: LibraryTemplate) => makeBackstageController().insertTemplate(template),
-    [makeBackstageController],
-  );
-
-  /**
-   * Close holds the prompt answers and the scheduler freeze/resume in
-   * `closeCommands.ts`; this factory binds the live tabs, flags, scheduler,
-   * snapshot erasers, window and error reporter. It is built inside the
-   * handlers so each call reads the current refs.
-   */
-  const makeCloseCommands = useCallback(
-    () =>
-      createCloseCommands({
-        getTabSet: () => tabsRef.current,
-        setTabSet: setTabs,
-        busyRef,
-        closingRef,
-        loadingRef,
-        getScheduler: () => schedulerRef.current,
-        setClosePrompt,
-        closeChoiceRef,
-        clearDirtyTabSnapshots,
-        clearTabSnapshot,
-        writeTabIndex,
-        saveActiveTab,
-        activateTabById,
-        allocateTabId,
-        loadTabIntoEditor,
-        restartScheduler,
-        window: { destroy: () => getCurrentWindow().destroy() },
-        showError,
-      }),
-    [
-      activateTabById,
-      allocateTabId,
-      busyRef,
-      closingRef,
-      loadTabIntoEditor,
-      loadingRef,
-      restartScheduler,
-      saveActiveTab,
-      schedulerRef,
-      setClosePrompt,
-      setTabs,
-      showError,
-      tabsRef,
-    ],
-  );
-  const answerCloseChoice = useCallback(
-    (choice: CloseChoice) => makeCloseCommands().answerCloseChoice(choice),
-    [makeCloseCommands],
-  );
-  const handleCloseRequest = useCallback(
-    (event: { preventDefault: () => void }) => makeCloseCommands().handleCloseRequest(event),
-    [makeCloseCommands],
-  );
-  const closeTabById = useCallback(
-    (id: string) => makeCloseCommands().closeTabById(id),
-    [makeCloseCommands],
-  );
+  const {
+    loadTabIntoEditor,
+    flushActiveTab,
+    activateTabById,
+    saveActiveTab,
+    saveRoutedBlob,
+    startNewDocument,
+    cycleTabs,
+    handleFileAction,
+    exportDocument,
+    openKetFile,
+    openRecentDocument,
+    openBackstage,
+    closeBackstage,
+    handleBackstageNew,
+    handleBackstageOpen,
+    handleBackstageImport,
+    handleBackstageOpenRecent,
+    handleBackstageRemoveRecent,
+    handleBackstageSwitchTab,
+    handleMoreTemplates,
+    insertTemplate,
+    answerCloseChoice,
+    handleCloseRequest,
+    closeTabById,
+  } = useAppCommands({
+    ketcherRef,
+    schedulerRef,
+    busyRef,
+    closingRef,
+    loadingRef,
+    tabsRef,
+    setTabs,
+    allocateTabId,
+    dialogOpenRef,
+    setExportOpen,
+    setClosePrompt,
+    setNotice,
+    showError,
+    setBackstageOpen,
+    updateRecent,
+  });
 
   // Restore the tab set silently once the editor exists, then show its content.
   useEffect(() => {

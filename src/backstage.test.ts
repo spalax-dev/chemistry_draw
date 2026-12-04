@@ -183,11 +183,11 @@ describe("settings module removal", () => {
 });
 
 /**
- * `App.tsx` no longer feeds Ketcher's live settings into the backstage; the
- * toolbar's own settings dialog stays the only settings surface
+ * The command hook no longer feeds Ketcher's live settings into the backstage;
+ * the toolbar's own settings dialog stays the only settings surface
  * (`docs/architecture.md` §5.11).
  */
-const APP_SOURCE = readFileSync(new URL("./useAppShell.ts", import.meta.url), "utf8");
+const COMMANDS_SOURCE = readFileSync(new URL("./useAppCommands.ts", import.meta.url), "utf8");
 
 describe("App settings wiring removal", () => {
   it.each([
@@ -197,7 +197,7 @@ describe("App settings wiring removal", () => {
     "loadPreset(",
     "resetToDefaults(",
   ])("contains no %s", (token) => {
-    expect(APP_SOURCE).not.toContain(token);
+    expect(COMMANDS_SOURCE).not.toContain(token);
   });
 });
 

@@ -403,7 +403,7 @@ const WELCOME_SECTION_SOURCE = readFileSync(
 
 const APP_SOURCE = readFileSync(new URL("./ui/AppView.tsx", import.meta.url), "utf8");
 
-const SHELL_SOURCE = readFileSync(new URL("./useAppShell.ts", import.meta.url), "utf8");
+const COMMANDS_SOURCE = readFileSync(new URL("./useAppCommands.ts", import.meta.url), "utf8");
 
 const BACKSTAGE_CONTROLLER_SOURCE = readFileSync(
   new URL("./backstageController.ts", import.meta.url),
@@ -630,7 +630,7 @@ describe("welcome More templates", () => {
   });
 
   it("closes the backstage before opening the structure library", () => {
-    expect(SHELL_SOURCE).toMatch(
+    expect(COMMANDS_SOURCE).toMatch(
       /import\s*\{[^}]*openStructureLibrary[^}]*\}\s*from\s*["']\.\/ketcherOptions["']/,
     );
     expect(BACKSTAGE_CONTROLLER_SOURCE).toMatch(
