@@ -16,7 +16,7 @@ to the AppDir.
 
 `AppImage/type2-runtime` publishes a musl static, static-PIE runtime that mounts
 the image without loading the host's `libfuse.so.2`. `appimage-builder`
-resolves its runtime to `<build_dir>/runtime-<arch>` and only downloads one
+resolves its runtime to `<build_dir>/prime/runtime-<arch>` and only downloads one
 `if not os.path.exists(runtime_path)`, so pre-placing the file skips the
 download entirely.
 
@@ -39,7 +39,11 @@ download entirely.
 - **Ship only `.deb` and `.rpm`.** Drops the distro-agnostic artifact users
   already rely on; packaging would lose its one portable Linux output.
 - **Patch `appimage-builder` or vendor its downloader.** More moving parts than
-  pre-seeding the documented `<build_dir>/runtime-<arch>` path.
+  pre-seeding the documented `<build_dir>/prime/runtime-<arch>` path. The one
+  unavoidable adaptation is the payload compression: `appimage-builder`
+  hardcodes `mksquashfs -comp xz`, which the musl static runtime cannot read,
+  so the build shadows `mksquashfs` with a wrapper that rewrites `xz` to
+  `zstd`; nothing in the appimage-builder package is edited.
 
 ## Consequences
 
@@ -47,6 +51,9 @@ download entirely.
   and `/dev/fuse` are still required to mount the image, as for every AppImage.
 - The runtime binary is bundled inside the AppImage, so artifact size changes
   with the pinned runtime; the pin is deliberate and auditable.
+- The payload is zstd-compressed instead of xz because the static runtime only
+  reads zlib/zstd. This trades a slightly larger artifact (less compression)
+  for the removed `libfuse2` dependency.
 - The pin is a supply-chain surface: it must be updated by editing the version
   and SHA-256 together, and the packaging gate added in the verification
   activity rejects a dynamically linked runtime.
