@@ -33,6 +33,27 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
+      - name: Refresh Cargo.lock on the release PR
+        # release-please bumps package.json, tauri.conf.json and the Cargo.toml
+        # files but not Cargo.lock. rust-audit.test.mjs fails when the lock
+        # resolves the workspace at the previous version, so update it on the
+        # PR branch before the checks run.
+        if: steps.rp.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          branch=$(gh pr view "${{ steps.rp.outputs.pr }}" --json headRefName --jq .headRefName)
+          git fetch origin "$branch"
+          git switch "$branch"
+          cargo update -p chemistry-draw -p indigo-server
+          if ! git diff --quiet Cargo.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore(release): refresh Cargo.lock" Cargo.lock
+            git push origin "$branch"
+          fi
+
   build-and-publish:
     name: Build & publish packages
     needs: [release-please]
