@@ -737,6 +737,6 @@ re-review.
   or X11 per session.
 - Gates: `verify-appimage.sh` fails on a dynamic runtime and on a bundled
   Wayland client stack. Artifact: static-PIE, glibc 2.36 floor, `verify-appimage:
-  OK`. On Fedora 45 with no `libfuse.so.2`, `auto` (Wayland), `GDK_BACKEND=wayland`
+OK`. On Fedora 45 with no `libfuse.so.2`, `auto` (Wayland), `GDK_BACKEND=wayland`
   and `GDK_BACKEND=x11` all render the editor (window capture confirmed).
-- `--story US-104` green; approved by Jorge; awaiting merge to `main`.
+- `--story US-104` green; approved by Jorge; merged to `main` on 2026-12-05.
