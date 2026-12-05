@@ -760,6 +760,15 @@ falls back to X11 through XWayland.
    inspected. Where firejail exists the shorter equivalent is
    `firejail --net=none --quiet ./chemistry-draw_0.2.0_amd64.AppImage`.
 
+   **firejail re-check (2026-12-04).** firejail 0.9.82.2 was installed on the
+   0.x host. `firejail --net=none` blocks external traffic (`NET: blocked`) and
+   `--private` leaves the home empty. The 0.2.0 AppImage started under
+   `firejail --net=none` reaches GTK init with no
+   `error while loading shared libraries`: the bundled stack resolves inside
+   the sandbox. The window could not be observed from the automation shell
+   (it has no X display; `xdpyinfo` fails outside firejail too), so the visual
+   pass in step 5 still applies.
+
 5. **Visual pass on a desktop.** On a host with X11/Wayland and no
    `libwebkit2gtk-4.1`, launch the AppImage: the window and editor appear, the
    sidecar logs `indigo-server listening`, and

@@ -702,3 +702,15 @@ re-review.
 - gates: full story gate green (format, lint, type, structure, docs, test,
   build, docsgen, docblocks); 585 frontend tests, 88 sidecar tests.
 - artifact not committed (build/ ignored).
+
+## Session close — 2026-12-04
+
+- Closed on `main`: US-101 (docblock baseline), US-102 (App.tsx split),
+  US-103 (frontend tree order) and US-11 (self-contained AppImage); all
+  pushed.
+- AppImage 0.2.0: 164 MB, bundles WebKitGTK 4.1 and helpers, glibc floor
+  2.36, offline start verified headless. Catalog submission is a 1.0 task.
+- firejail 0.9.82.2 re-check: network isolation and private home confirmed;
+  the AppImage resolves its libraries inside the sandbox. The visual window
+  pass on a real desktop is still pending (the automation shell has no X
+  access).
