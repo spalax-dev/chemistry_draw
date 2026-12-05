@@ -26,7 +26,10 @@ jobs:
       - uses: googleapis/release-please-action@v5
         id: rp
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          # A PAT (contents + pull-requests write) makes the release PR
+          # authored by a real user, so its checks run without approval.
+          # With the default GITHUB_TOKEN the PR checks stay action_required.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
@@ -75,10 +78,10 @@ jobs:
         run: bash scripts/build-rpm.sh
 
       - name: Build AppImage
-        # Optional: linuxdeploy needs FUSE. Don't fail the release over it;
-        # deb/rpm are the primary targets.
-        continue-on-error: true
         run: bash scripts/build-appimage.sh
+
+      - name: Verify AppImage
+        run: bash scripts/verify-appimage.sh build/packages/chemistry-draw_*_amd64.AppImage
 
       - name: List artifacts
         run: ls -lh build/packages/
