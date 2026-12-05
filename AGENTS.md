@@ -50,7 +50,8 @@ never edit it on `develop` or on a story branch.
   number across lines.
 - A story's `line` decides the branch it is based on and merged back to.
 - GitHub Issues and Projects are a generated mirror of this file, never a second
-  source of truth. Regenerate it with
+  source of truth. The `backlog-sync` workflow mirrors the issues automatically
+  on every push to `main`; refresh the Project board manually with
   `node scripts/backlog-sync.mjs --apply --project 1`.
 
 ## Repo map
