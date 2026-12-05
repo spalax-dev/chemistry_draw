@@ -14,6 +14,24 @@
   Indigo API URL contains an explicit port. Works around an upstream `ketcher-core`
   bug in `parametrizeUrl`; see `docs/KETCHER-BUG-parametrizeUrl.md`.
 
+## [0.3.0](https://github.com/spalax-dev/chemistry_draw/compare/chemistry-draw-v0.2.0...chemistry-draw-v0.3.0) (2026-12-05)
+
+
+### Features
+
+* **backlog:** sync the GitHub Project from BACKLOG.md ([4ef19a8](https://github.com/spalax-dev/chemistry_draw/commit/4ef19a8232e96d946c1feed0c15d72a8a280a695))
+
+
+### Bug Fixes
+
+* **app:** start without a sidecar and report it clearly ([c0b0746](https://github.com/spalax-dev/chemistry_draw/commit/c0b0746737f7abcd4ee6dc8f741e4603dd6f30b7))
+* **backlog:** close done stories when the issue is first created ([8f25ae7](https://github.com/spalax-dev/chemistry_draw/commit/8f25ae74447ea8d24f50ffc0411f9a8f345d7c12))
+* **backlog:** drop the duplicated how-to and add the GitHub mirror ([22fe177](https://github.com/spalax-dev/chemistry_draw/commit/22fe177cea0a4f61d89e312ef6707836c6fd2823))
+* **ci:** compare backlog blobs with cmp, not git diff paths ([b67916b](https://github.com/spalax-dev/chemistry_draw/commit/b67916b02ea4a5067c958bfc47a415a79f4ccb8f))
+* **ci:** let release PR checks run and gate the AppImage ([e021894](https://github.com/spalax-dev/chemistry_draw/commit/e0218940a72a408c1c5339b27f71eda323807b2c))
+* **ci:** use checkout@v7 and pin cross-spawn past the advisory ([0422ce1](https://github.com/spalax-dev/chemistry_draw/commit/0422ce1118c33648df6c852d50232220c90f47b5))
+* **deps:** patch cookie in the 0.x lock (RUSTSEC-2026-0594) ([fdf2f75](https://github.com/spalax-dev/chemistry_draw/commit/fdf2f757ec500e6e37cab1bb2771ad14b9b7a2dd))
+
 ## [0.2.0](https://github.com/spalax-dev/chemistry_draw/compare/chemistry-draw-v0.1.8...chemistry-draw-v0.2.0) (2026-11-22)
 
 
