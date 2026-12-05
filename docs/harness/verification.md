@@ -151,6 +151,11 @@ as-is) and fails when:
   runtime does not). This check runs only when the input is an artifact file,
   not an already-extracted AppDir, and prints
   `[ OK ] runtime is statically linked`.
+- the AppDir contains a bundled `libwayland-*.so*`. The Wayland client stack
+  must come from the host ([ADR 0005](../planning/adr/0005-host-wayland-client.md)):
+  Debian 12's `libwayland-client` 1.21 loaded into a Wayland 1.26 / Mesa 26 host
+  makes WebKit abort with `EGL_BAD_PARAMETER` and leaves the webview blank. The
+  script prints `[ OK ] Wayland client stack left to the host`.
 - `ldd` reports `not found` for `usr/bin/chemistry-draw`,
   `usr/bin/indigo-server.bin`, `usr/bin/imago-worker.bin`, or
   `WebKitWebProcess`, `WebKitNetworkProcess`, `WebKitGPUProcess`. The check uses

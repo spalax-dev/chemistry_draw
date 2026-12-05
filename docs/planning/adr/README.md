@@ -10,6 +10,7 @@ the date they were derived from the code.
 | 0002 | Pin Ketcher 3.21 and carry a patch             | accepted |
 | 0003 | Run chemistry in a native sidecar, not in WASM | accepted |
 | 0004 | Ship the statically linked AppImage runtime    | accepted |
+| 0005 | Keep the Wayland client stack on the host      | accepted |
 
 Add a new record for every decision that changes a contract, a dependency pin or
 the delivery model. Do not edit an accepted record; supersede it with a new one.

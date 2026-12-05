@@ -7,13 +7,15 @@
 #
 #   1. the embedded AppImage runtime is statically linked (no `INTERP` program
 #      header), the pinned AppImage/type2-runtime from ADR 0004;
-#   2. every bundled native binary resolves its shared libraries inside the
+#   2. the AppDir does not bundle the Wayland client stack (the host provides
+#      it; a bundled Debian 12 libwayland breaks EGL on newer hosts, ADR 0005);
+#   3. every bundled native binary resolves its shared libraries inside the
 #      AppDir (no `ldd` "not found"), with the AppDir library path;
-#   3. the three WebKit helper processes exist and AppRun.env exports
+#   4. the three WebKit helper processes exist and AppRun.env exports
 #      WEBKIT_EXEC_PATH;
-#   4. the highest GLIBC_ symbol version required by any bundled ELF does not
+#   5. the highest GLIBC_ symbol version required by any bundled ELF does not
 #      exceed the documented floor (2.36, the Debian 12 base);
-#   5. it prints the artifact size.
+#   6. it prints the artifact size.
 #
 # It does not start the app. The offline start is a separate check: see
 # docs/harness/verification.md ("AppImage verification") for the Docker/firejail
@@ -101,6 +103,19 @@ if [ -n "$ARTIFACT" ]; then
   fi
 fi
 
+# --- 2. Host Wayland client stack ----------------------------------------
+# The Wayland client libraries must come from the host: Debian 12's 1.21 mixed
+# with a newer host Mesa makes WebKit abort with EGL_BAD_PARAMETER (ADR 0005).
+echo "==> Checking the AppDir does not bundle the Wayland client stack"
+bundled_wayland="$(find "$APPDIR" -name 'libwayland-*.so*' -print)"
+if [ -n "$bundled_wayland" ]; then
+  echo "  [FAIL] the AppDir bundles the Wayland client stack; it must come from the host (ADR 0005)"
+  printf '%s\n' "$bundled_wayland" | sed 's/^/         /'
+  failed=1
+else
+  echo "  [ OK ] Wayland client stack left to the host"
+fi
+
 # The runtime library path is the one AppRun will export. Resolve $APPDIR in
 # AppRun.env instead of guessing a fixed list, so the check matches runtime.
 if [ -f "$APPDIR/AppRun.env" ]; then
@@ -110,7 +125,7 @@ else
   fail "AppRun.env is missing from the AppDir"
 fi
 
-# --- 2. ldd: no unresolved shared library --------------------------------
+# --- 3. ldd: no unresolved shared library --------------------------------
 # usr/bin/chemistry-draw is the real Tauri ELF. The sidecars are ELF binaries
 # behind small shell wrappers (usr/bin/indigo-server -> indigo-server.bin), so
 # check the .bin files and the wrappers separately.
@@ -155,7 +170,7 @@ for relative in "${SIDECAR_WRAPPERS[@]}"; do
   }
 done
 
-# --- 3. WebKit helpers and WEBKIT_EXEC_PATH ------------------------------
+# --- 4. WebKit helpers and WEBKIT_EXEC_PATH ------------------------------
 echo "==> Checking WebKit helpers and AppRun.env"
 WEBKIT_DIR="$APPDIR/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1"
 for helper in WebKitWebProcess WebKitNetworkProcess WebKitGPUProcess; do
@@ -173,7 +188,7 @@ else
   failed=1
 fi
 
-# --- 4. GLIBC floor ------------------------------------------------------
+# --- 5. GLIBC floor ------------------------------------------------------
 # Scan every bundled ELF. readelf is parallelised over the AppDir; files that
 # are not ELF simply produce no versions and are ignored.
 echo "==> Scanning bundled ELF files for the highest GLIBC_ version"
@@ -192,7 +207,7 @@ if [ "$(printf '%s\n%s\n' "$GLIBC_FLOOR" "$max_glibc" | sort -V | tail -n1)" != 
   failed=1
 fi
 
-# --- 5. Size -------------------------------------------------------------
+# --- 6. Size -------------------------------------------------------------
 if [ -n "$ARTIFACT" ]; then
   bytes="$(stat -c %s "$ARTIFACT")"
   human="$(numfmt --to=iec --suffix=B "$bytes" 2>/dev/null || printf '%sB' "$bytes")"

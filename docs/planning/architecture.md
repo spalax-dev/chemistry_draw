@@ -1260,7 +1260,9 @@ Linux: `task packages` runs everything inside `chemistry-builder` and writes to
   appimage-builder's deprecated dynamic runtime, so it does not need the host
   `libfuse2`; the FUSE 3 kernel module and `/dev/fuse` are still required to
   mount it. The old hand-rolled `scripts/make-appimage.sh` AppDir path is
-  removed.
+  removed. The Wayland client stack and the GPU driver stack stay on the host
+  (ADR 0005): bundling Debian 12's `libwayland-client` made WebKit abort with
+  `EGL_BAD_PARAMETER` on a Wayland 1.26/Mesa 26 host.
 
 Windows: `pnpm tauri build --bundles nsis` produces an NSIS installer under
 `target/release/bundle/nsis/`. It bundles `indigo-server.exe` plus the five

@@ -794,6 +794,17 @@ libfuse2 on the host)` line means the runtime was not the pinned static one.
    the reference), launch the AppImage: it must mount and start. The FUSE 3
    kernel module and `/dev/fuse` are still required; only the userspace
    `libfuse2` package dependency is gone.
+3. **The editor renders, on Wayland and on X11.** The window must show the
+   editor, not a blank surface. GTK picks the session backend (native Wayland,
+   or X11 when there is no compositor), and both must render. Repeat with
+   `GDK_BACKEND=x11` and, on a Wayland session, `GDK_BACKEND=wayland`. A blank
+   window with `Could not create default EGL display: EGL_BAD_PARAMETER` in the
+   log means the Wayland client stack was bundled: the host's `libwayland-*`
+   must be used (ADR 0005), and `scripts/verify-appimage.sh` prints
+   `[ OK ] Wayland client stack left to the host`. The static check fails with
+   `[FAIL] the AppDir bundles the Wayland client stack` otherwise. If a host's
+   EGL stack still misbehaves, retry with `GDK_BACKEND=x11` or
+   `WEBKIT_DISABLE_COMPOSITING_MODE=1`.
 
 ### Packaging
 
