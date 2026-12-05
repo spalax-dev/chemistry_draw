@@ -18,7 +18,7 @@
 > line (`main`); `US-0xx` to the 1.x line (`develop`). A harness only schedules
 > stories of its own line.
 >
-> **No story is active right now (2026-12-03).**
+> **No story is active right now (2026-12-05).**
 
 ---
 
@@ -595,6 +595,36 @@
   - resolved: new modules are pure, dependency-injected controllers with
     colocated Vitest suites; there is no React testing library, so React hooks
     stay thin wrappers and the decisions live in the tested module
+
+---
+
+## US-104 — Ship an AppImage that does not need libfuse2
+
+- status: done
+- line: main
+- value: a user downloads the AppImage and double-clicks it. Today the 0.2.0
+  artifact fails with `dlopen(): error loading libfuse.so.2` on Fedora 45 and
+  any distro that ships only FUSE 3; the user must find out about `fuse-libs`
+  and install it with root. That is a first-run failure, not a documentation
+  gap.
+- acceptance:
+  - the AppImage embeds the statically linked type2-runtime
+    (`AppImage/type2-runtime`), so the host needs no `libfuse2`
+  - the runtime is pinned to a release tag and a sha256, not the moving
+    `continuous` tag
+  - `scripts/verify-appimage.sh` fails when the artifact's runtime is
+    dynamically linked, so the regression cannot come back unnoticed
+  - a rebuilt artifact passes the existing static check and starts without
+    `libfuse2` (the offline start evidence is recorded)
+  - the AppImage does not bundle the Wayland client stack: on a modern Wayland
+    host (Fedora 45, Wayland 1.26 + Mesa 26) the bundled Debian 12
+    `libwayland-client` made WebKit abort with `EGL_BAD_PARAMETER` and left the
+    webview blank; the editor renders when the host Wayland libraries are used
+  - the verification and manual-checklist docs describe the new runtime and the
+    `/dev/fuse` (kernel module) remaining requirement
+- open questions:
+  - resolved: static runtime over documenting `libfuse2` or dropping the format
+  - resolved: pin release `20251108` and verify its sha256 in the build script
 
 ---
 

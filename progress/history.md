@@ -714,3 +714,29 @@ re-review.
   the AppImage resolves its libraries inside the sandbox. The visual window
   pass on a real desktop is still pending (the automation shell has no X
   access).
+
+## US-104 — Ship an AppImage that does not need libfuse2
+
+- approved by: Jorge at 2026-12-05T15:54:37.647Z
+
+## US-104 — Ship an AppImage that does not need libfuse2 (2026-12-05)
+
+- Branch `fix/appimage-static-runtime` (base `main`), 4 commits, not merged.
+- Runtime: appimage-builder's deprecated dynamic runtime `dlopen`ed
+  `libfuse.so.2`, so the AppImage failed at startup on FUSE-3-only hosts
+  (Fedora 45). The build now seeds `AppImage/type2-runtime` release `20251108`
+  (sha256 `2fca8b44…260d`) into `<build-dir>/prime/`; the primer's carrier path
+  was the real lookup location, not `<build-dir>/runtime-<arch>` (ADR 0004).
+- Payload: the static runtime only reads zlib/zstd, so a `mksquashfs` wrapper
+  rewrites appimage-builder's hardcoded `-comp xz` to zstd. Artifact 164 → 179 MB.
+- Second regression (also present in 0.2.0): the bundle shipped Debian 12's
+  `libwayland-client` 1.21; on Wayland 1.26 / Mesa 26 WebKit aborted with
+  `EGL_BAD_PARAMETER` and the webview was blank. The recipe now excludes
+  `libwayland-client0/cursor0/egl1/server0`; the host provides them (ADR 0005).
+  The launcher no longer forces `GDK_BACKEND=x11`, so GTK uses native Wayland
+  or X11 per session.
+- Gates: `verify-appimage.sh` fails on a dynamic runtime and on a bundled
+  Wayland client stack. Artifact: static-PIE, glibc 2.36 floor, `verify-appimage:
+  OK`. On Fedora 45 with no `libfuse.so.2`, `auto` (Wayland), `GDK_BACKEND=wayland`
+  and `GDK_BACKEND=x11` all render the editor (window capture confirmed).
+- `--story US-104` green; approved by Jorge; awaiting merge to `main`.
