@@ -34,25 +34,14 @@ docker image inspect chemistry-builder &>/dev/null || bash scripts/build-image.s
 VERSION="$(node -p "require('./src-tauri/tauri.conf.json').version")"
 echo "==> Building Chemistry Draw $VERSION AppImage inside Docker (appimage-builder)..."
 
-# The container writes its Debian 12 native libs into the bind-mounted source
-# tree (it needs them to link/build), which would replace the developer's host
-# libs with a different OpenCV/glibc build. Snapshot the host set first and
-# restore it on any exit, success or failure, so the host state is never left
-# changed. The snapshot lives outside the repo.
-LIB_DIR="src-tauri/lib/linux-x86_64"
-LIB_SNAPSHOT="$(mktemp -d "${TMPDIR:-/tmp}/chemistry-draw-libs.XXXXXX")"
-cp -a "$LIB_DIR/." "$LIB_SNAPSHOT/"
-
-restore_host_libs() {
-  rm -rf "$LIB_DIR"
-  mkdir -p "$LIB_DIR"
-  cp -a "$LIB_SNAPSHOT/." "$LIB_DIR/"
-  rm -rf "$LIB_SNAPSHOT"
-}
-trap restore_host_libs EXIT
-
+# The container needs the Debian 12 native libs to link and bundle, but it must
+# never write them into the bind-mounted source tree: that replaces the
+# developer's host libs (different OpenCV/glibc) and leaves root-owned files in
+# CI. Mount an anonymous volume over `src-tauri/lib`; the container populates
+# it inside, and the host directory is untouched.
 docker run --rm \
   -e VERSION="$VERSION" \
+  -v /app/src-tauri/lib \
   -v "$(pwd):/app" -w /app \
   -v cargo-registry:/usr/local/cargo/registry \
   -v cargo-git:/usr/local/cargo/git \
