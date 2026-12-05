@@ -14,6 +14,16 @@
   Indigo API URL contains an explicit port. Works around an upstream `ketcher-core`
   bug in `parametrizeUrl`; see `docs/KETCHER-BUG-parametrizeUrl.md`.
 
+## [0.3.1](https://github.com/spalax-dev/chemistry_draw/compare/chemistry-draw-v0.3.0...chemistry-draw-v0.3.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **appimage:** embed the statically linked type2-runtime ([8daf916](https://github.com/spalax-dev/chemistry_draw/commit/8daf916af12055de51bffda6f993286e4eb9693c))
+* **appimage:** keep the Wayland client stack on the host ([52f2162](https://github.com/spalax-dev/chemistry_draw/commit/52f216209c84a10fe13beff6950c795cd9493948))
+* **appimage:** patch the real WebKit library when relocating helpers ([f4a59cb](https://github.com/spalax-dev/chemistry_draw/commit/f4a59cb2e65c6e537ad090126fa0fb9a07cdd5ca))
+* **appimage:** seed the primer runtime and zstd payload ([c1c097f](https://github.com/spalax-dev/chemistry_draw/commit/c1c097f151db157e10b284b1d6f3d7590f752482))
+
 ## [0.3.0](https://github.com/spalax-dev/chemistry_draw/compare/chemistry-draw-v0.2.0...chemistry-draw-v0.3.0) (2026-12-05)
 
 
