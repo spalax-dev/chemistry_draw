@@ -776,6 +776,36 @@ falls back to X11 through XWayland.
    misbehaves, retry with `WEBKIT_DISABLE_COMPOSITING_MODE=1` before reporting a
    regression.
 
+### AppImage static runtime (unreleased, US-104)
+
+Builds after 0.2.0 embed the pinned statically linked `AppImage/type2-runtime`
+release `20251108` (ADR 0004) instead of the old dynamic runtime that
+`dlopen`ed `libfuse.so.2`. The 0.2.0 AppImage above is the **last artifact with
+the dynamic runtime** and is kept as historical evidence; on a FUSE 3 only host
+such as Fedora 45 it fails at startup, before the bundled application runs.
+
+To validate a fixed artifact:
+
+1. **Static check.** `scripts/verify-appimage.sh` prints the new
+   `[ OK ] runtime is statically linked` line and still ends with
+   `verify-appimage: OK`. A `[FAIL] runtime is dynamically linked (needs
+libfuse2 on the host)` line means the runtime was not the pinned static one.
+2. **Launch without `libfuse2`.** On a host without `libfuse2` (Fedora 45 is
+   the reference), launch the AppImage: it must mount and start. The FUSE 3
+   kernel module and `/dev/fuse` are still required; only the userspace
+   `libfuse2` package dependency is gone.
+3. **The editor renders, on Wayland and on X11.** The window must show the
+   editor, not a blank surface. GTK picks the session backend (native Wayland,
+   or X11 when there is no compositor), and both must render. Repeat with
+   `GDK_BACKEND=x11` and, on a Wayland session, `GDK_BACKEND=wayland`. A blank
+   window with `Could not create default EGL display: EGL_BAD_PARAMETER` in the
+   log means the Wayland client stack was bundled: the host's `libwayland-*`
+   must be used (ADR 0005), and `scripts/verify-appimage.sh` prints
+   `[ OK ] Wayland client stack left to the host`. The static check fails with
+   `[FAIL] the AppDir bundles the Wayland client stack` otherwise. If a host's
+   EGL stack still misbehaves, retry with `GDK_BACKEND=x11` or
+   `WEBKIT_DISABLE_COMPOSITING_MODE=1`.
+
 ### Packaging
 
 - The AppImage is self-contained: it bundles GTK3, WebKitGTK 4.1, the WebKit

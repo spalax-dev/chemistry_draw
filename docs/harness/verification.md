@@ -143,6 +143,19 @@ scripts/verify-appimage.sh /path/to/squashfs-root
 It extracts the AppImage into a temporary directory (a given directory is used
 as-is) and fails when:
 
+- the embedded AppImage runtime is dynamically linked. The artifact must carry
+  the statically linked `AppImage/type2-runtime` pinned in
+  [ADR 0004](../planning/adr/0004-static-fuse-appimage-runtime.md). The script
+  reads the `INTERP` program header of the artifact with `readelf -l` and fails
+  when one is present (a dynamic executable has one; the musl static-PIE
+  runtime does not). This check runs only when the input is an artifact file,
+  not an already-extracted AppDir, and prints
+  `[ OK ] runtime is statically linked`.
+- the AppDir contains a bundled `libwayland-*.so*`. The Wayland client stack
+  must come from the host ([ADR 0005](../planning/adr/0005-host-wayland-client.md)):
+  Debian 12's `libwayland-client` 1.21 loaded into a Wayland 1.26 / Mesa 26 host
+  makes WebKit abort with `EGL_BAD_PARAMETER` and leaves the webview blank. The
+  script prints `[ OK ] Wayland client stack left to the host`.
 - `ldd` reports `not found` for `usr/bin/chemistry-draw`,
   `usr/bin/indigo-server.bin`, `usr/bin/imago-worker.bin`, or
   `WebKitWebProcess`, `WebKitNetworkProcess`, `WebKitGPUProcess`. The check uses
@@ -156,6 +169,11 @@ as-is) and fails when:
   and update this document in the same change.
 
 It also prints the artifact size. Success ends with `verify-appimage: OK`.
+
+The statically linked runtime removes the host's **`libfuse2` userspace
+dependency only**. The host still needs the FUSE 3 kernel module and
+`/dev/fuse` to mount the image, exactly as for any AppImage; those are part of
+the kernel, not bundled by the runtime.
 
 **Offline start.** There must be no network and no host WebKit. `firejail
 --net=none` is the shortest form where firejail is installed:

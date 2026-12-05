@@ -18,10 +18,11 @@
 #     and shared MIME data. appimage-builder's runtime helpers discover these
 #     paths and write GDK_PIXBUF_MODULE_FILE, GSETTINGS_SCHEMA_DIR,
 #     GIO_MODULE_DIR and XDG_DATA_DIRS into AppRun.env.
-#   - X11/Wayland client libraries and libxcb, so GTK/WebKit link without a
-#     desktop base. The GPU driver stack (libEGL/libGL/libGLES/GBM/DRI) stays on
-#     the host on purpose: a bundled distro EGL mixed with the host driver is
-#     exactly the EGL_BAD_PARAMETER failure this recipe replaced.
+#   - X11/xcb client libraries, so GTK/WebKit link without a desktop base. The
+#     GPU driver stack (libEGL/libGL/libGLES/GBM/DRI) and the Wayland client
+#     stack stay on the host on purpose: a bundled distro EGL or libwayland mixed
+#     with the host driver is exactly the EGL_BAD_PARAMETER failure this recipe
+#     replaced. See ADR 0005.
 #
 # WebKit's helper processes need two extra measures:
 #   - Debian's libwebkit2gtk-4.1 is built without developer mode, so it ignores
@@ -38,9 +39,8 @@
 #
 # The AppRun runtime derives LD_LIBRARY_PATH from APPDIR_LIBRARY_PATH (which
 # includes usr/lib/x86_64-linux-gnu and our native Indigo/Imago directory).
-# Our launcher wraps the Tauri binary to set WEBKIT_INJECTED_BUNDLE_PATH and a
-# conservative GDK_BACKEND fallback: X11 through XWayland is the most portable
-# path on hosts whose EGL stack differs from the bundled GTK. The sidecars are
+# Our launcher wraps the Tauri binary to set WEBKIT_INJECTED_BUNDLE_PATH and
+# leaves the GTK backend to the session (native Wayland or X11, both supported). The sidecars are
 # wrapped separately because Tauri replaces their LD_LIBRARY_PATH with the
 # native-lib directory, which would hide the bundled GTK/WebKit support
 # libraries. If the host EGL stack still fails, the escape hatch is
@@ -97,11 +97,10 @@ script:
     if [ -f "$APPDIR/lib/x86_64/libapprun_hooks.so" ]; then
       export LD_PRELOAD="$APPDIR/lib/x86_64/libapprun_hooks.so"
     fi
-    # Conservative backend fallback. The AppImage bundles Debian 12 GTK/WebKit
-    # but uses the host GPU driver stack; X11 (through XWayland) is the most
-    # portable path. Users may override GDK_BACKEND in the environment.
-    : "${GDK_BACKEND:=x11}"
-    export GDK_BACKEND
+    # GTK picks the session backend: Wayland natively when the compositor offers
+    # it, X11 otherwise. Both are supported now that the Wayland client stack
+    # comes from the host (ADR 0005). Export GDK_BACKEND=x11 to force the X11
+    # path if a host's EGL stack misbehaves.
     # If the host EGL stack fails, export WEBKIT_DISABLE_COMPOSITING_MODE=1.
     exec "$APPDIR/usr/bin/chemistry-draw" "$@"
     LAUNCHER
@@ -156,10 +155,10 @@ AppDir:
       - gsettings-desktop-schemas
       - shared-mime-info
       - hicolor-icon-theme
-      # X11/Wayland/xcb client libraries. These are WebKit/GTK link-time
-      # dependencies and are excluded by appimage-builder's graphics deny-list;
-      # bundling the clients keeps the stack self-contained without bundling the
-      # GPU drivers themselves.
+      # X11/xcb client libraries. These are WebKit/GTK link-time dependencies
+      # and are excluded by appimage-builder's graphics deny-list; bundling the
+      # clients keeps the stack self-contained without bundling the GPU drivers
+      # themselves.
       - libx11-6
       - libx11-xcb1
       - libxcb1
@@ -171,6 +170,12 @@ AppDir:
       - libxcb-shape0
       - libxcb-shm0
       - libxcb-xfixes0
+    exclude:
+      # The Wayland client stack belongs to the host desktop, like the GPU
+      # driver. Debian 12's libwayland-client 1.21 loaded into a host with
+      # Wayland 1.26 / Mesa 26 (Fedora 45) makes WebKit abort with
+      # EGL_BAD_PARAMETER and leaves the webview blank. The host provides these
+      # libraries in every GTK/Wayland desktop.
       - libwayland-client0
       - libwayland-cursor0
       - libwayland-egl1

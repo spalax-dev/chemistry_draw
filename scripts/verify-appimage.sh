@@ -5,13 +5,17 @@
 # WebKitGTK 4.1 stack (library + helper processes) built on the Debian 12 base.
 # This script proves the static half of that claim:
 #
-#   1. every bundled native binary resolves its shared libraries inside the
+#   1. the embedded AppImage runtime is statically linked (no `INTERP` program
+#      header), the pinned AppImage/type2-runtime from ADR 0004;
+#   2. the AppDir does not bundle the Wayland client stack (the host provides
+#      it; a bundled Debian 12 libwayland breaks EGL on newer hosts, ADR 0005);
+#   3. every bundled native binary resolves its shared libraries inside the
 #      AppDir (no `ldd` "not found"), with the AppDir library path;
-#   2. the three WebKit helper processes exist and AppRun.env exports
+#   4. the three WebKit helper processes exist and AppRun.env exports
 #      WEBKIT_EXEC_PATH;
-#   3. the highest GLIBC_ symbol version required by any bundled ELF does not
+#   5. the highest GLIBC_ symbol version required by any bundled ELF does not
 #      exceed the documented floor (2.36, the Debian 12 base);
-#   4. it prints the artifact size.
+#   6. it prints the artifact size.
 #
 # It does not start the app. The offline start is a separate check: see
 # docs/harness/verification.md ("AppImage verification") for the Docker/firejail
@@ -80,6 +84,38 @@ fi
 
 echo "==> AppDir: $APPDIR"
 
+# --- 1. Static runtime ---------------------------------------------------
+# The runtime bundled into the artifact must be the musl static-PIE
+# AppImage/type2-runtime pinned in ADR 0004. A dynamic executable carries an
+# INTERP program header; the static runtime does not. Only artifacts have a
+# runtime prefix, so skip this for an already-extracted AppDir.
+failed=0
+if [ -n "$ARTIFACT" ]; then
+  echo "==> Checking the embedded AppImage runtime"
+  if ! program_headers="$(readelf -l "$ARTIFACT" 2>/dev/null)"; then
+    echo "  [FAIL] could not read the runtime program headers"
+    failed=1
+  elif printf '%s\n' "$program_headers" | grep -q 'INTERP'; then
+    echo "  [FAIL] runtime is dynamically linked (needs libfuse2 on the host); rebuild with scripts/build-appimage.sh"
+    failed=1
+  else
+    echo "  [ OK ] runtime is statically linked"
+  fi
+fi
+
+# --- 2. Host Wayland client stack ----------------------------------------
+# The Wayland client libraries must come from the host: Debian 12's 1.21 mixed
+# with a newer host Mesa makes WebKit abort with EGL_BAD_PARAMETER (ADR 0005).
+echo "==> Checking the AppDir does not bundle the Wayland client stack"
+bundled_wayland="$(find "$APPDIR" -name 'libwayland-*.so*' -print)"
+if [ -n "$bundled_wayland" ]; then
+  echo "  [FAIL] the AppDir bundles the Wayland client stack; it must come from the host (ADR 0005)"
+  printf '%s\n' "$bundled_wayland" | sed 's/^/         /'
+  failed=1
+else
+  echo "  [ OK ] Wayland client stack left to the host"
+fi
+
 # The runtime library path is the one AppRun will export. Resolve $APPDIR in
 # AppRun.env instead of guessing a fixed list, so the check matches runtime.
 if [ -f "$APPDIR/AppRun.env" ]; then
@@ -89,7 +125,7 @@ else
   fail "AppRun.env is missing from the AppDir"
 fi
 
-# --- 1. ldd: no unresolved shared library --------------------------------
+# --- 3. ldd: no unresolved shared library --------------------------------
 # usr/bin/chemistry-draw is the real Tauri ELF. The sidecars are ELF binaries
 # behind small shell wrappers (usr/bin/indigo-server -> indigo-server.bin), so
 # check the .bin files and the wrappers separately.
@@ -106,7 +142,6 @@ SIDECAR_WRAPPERS=(
   "usr/bin/imago-worker"
 )
 
-failed=0
 echo "==> Checking shared-library resolution"
 for relative in "${NATIVE_BINARIES[@]}"; do
   path="$APPDIR/$relative"
@@ -135,7 +170,7 @@ for relative in "${SIDECAR_WRAPPERS[@]}"; do
   }
 done
 
-# --- 2. WebKit helpers and WEBKIT_EXEC_PATH ------------------------------
+# --- 4. WebKit helpers and WEBKIT_EXEC_PATH ------------------------------
 echo "==> Checking WebKit helpers and AppRun.env"
 WEBKIT_DIR="$APPDIR/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1"
 for helper in WebKitWebProcess WebKitNetworkProcess WebKitGPUProcess; do
@@ -153,7 +188,7 @@ else
   failed=1
 fi
 
-# --- 3. GLIBC floor ------------------------------------------------------
+# --- 5. GLIBC floor ------------------------------------------------------
 # Scan every bundled ELF. readelf is parallelised over the AppDir; files that
 # are not ELF simply produce no versions and are ignored.
 echo "==> Scanning bundled ELF files for the highest GLIBC_ version"
@@ -172,7 +207,7 @@ if [ "$(printf '%s\n%s\n' "$GLIBC_FLOOR" "$max_glibc" | sort -V | tail -n1)" != 
   failed=1
 fi
 
-# --- 4. Size -------------------------------------------------------------
+# --- 6. Size -------------------------------------------------------------
 if [ -n "$ARTIFACT" ]; then
   bytes="$(stat -c %s "$ARTIFACT")"
   human="$(numfmt --to=iec --suffix=B "$bytes" 2>/dev/null || printf '%sB' "$bytes")"
