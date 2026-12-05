@@ -7,7 +7,9 @@
 # client with the host driver and made WebKit fail with EGL_BAD_PARAMETER on
 # other distros. appimage-builder assembles the AppDir from the Debian 12 base
 # itself, so the whole stack shares one glibc floor and WebKitGTK can be
-# bundled without mixing host libraries.
+# bundled without mixing host libraries. It embeds the statically linked
+# AppImage/type2-runtime (musl static, pinned in ADR 0004), so the produced
+# AppImage does not need the host libfuse2.
 #
 # Everything runs inside the chemistry-builder image; the host checkout stays
 # clean (the AppDir and build directory live in the container's /tmp).
@@ -76,7 +78,19 @@ docker run --rm \
   NO_STRIP=1 pnpm tauri build --no-bundle
 
   rm -rf /tmp/ChemistryDraw.AppDir /tmp/appimage-build
-  mkdir -p build/packages
+  mkdir -p /tmp/appimage-build build/packages
+
+  # Seed the pinned statically linked AppImage/type2-runtime. appimage-builder
+  # resolves its runtime to <build-dir>/runtime-x86_64 and only downloads the
+  # deprecated dynamic one, which dlopen()s libfuse.so.2, when the file is
+  # absent; pre-placing it keeps the AppImage free of a host libfuse2
+  # dependency. Pinned by release tag and SHA-256 (never "continuous").
+  RUNTIME_URL="https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64"
+  RUNTIME_SHA256="2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
+  curl -fsSL -o /tmp/appimage-build/runtime-x86_64 "$RUNTIME_URL"
+  echo "$RUNTIME_SHA256  /tmp/appimage-build/runtime-x86_64" | sha256sum -c -
+  chmod +x /tmp/appimage-build/runtime-x86_64
+
   appimage-builder \
     --recipe scripts/appimage/AppImageBuilder.yml \
     --appdir /tmp/ChemistryDraw.AppDir \

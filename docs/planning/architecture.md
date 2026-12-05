@@ -1255,8 +1255,12 @@ Linux: `task packages` runs everything inside `chemistry-builder` and writes to
   `scripts/appimage/AppImageBuilder.yml` by `scripts/build-appimage.sh`. It
   unpacks the WebKitGTK 4.1/GTK/GIO closure and the WebKit helper processes
   from apt on the Debian 12 base, so everything shares the glibc 2.36 floor and
-  the host does not need `libwebkit2gtk-4.1`. The old hand-rolled
-  `scripts/make-appimage.sh` AppDir path is removed.
+  the host does not need `libwebkit2gtk-4.1`. The AppImage embeds the pinned
+  statically linked AppImage `type2-runtime` (see ADR 0004) instead of
+  appimage-builder's deprecated dynamic runtime, so it does not need the host
+  `libfuse2`; the FUSE 3 kernel module and `/dev/fuse` are still required to
+  mount it. The old hand-rolled `scripts/make-appimage.sh` AppDir path is
+  removed.
 
 Windows: `pnpm tauri build --bundles nsis` produces an NSIS installer under
 `target/release/bundle/nsis/`. It bundles `indigo-server.exe` plus the five
