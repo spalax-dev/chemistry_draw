@@ -219,19 +219,29 @@ AppDir:
         }
       done
       python3 - "$TARGET_APPDIR" <<'PY'
-      import os, sys
+      import glob, os, sys
       root = sys.argv[1]
-      lib = os.path.join(root, "usr/lib/x86_64-linux-gnu/libwebkit2gtk-4.1.so.0")
       old = b"/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1"
       new = b"/tmp/chemistry-draw-webkit"
-      data = open(lib, "rb").read()
-      count = data.count(old)
-      if count == 0:
-          raise SystemExit("WebKit helper path not found in %s" % lib)
       if len(new) > len(old):
           raise SystemExit("relocation path is longer than the original")
-      open(lib, "wb").write(data.replace(old, new + b"\0" * (len(old) - len(new))))
-      print("relocated %d WebKit helper path(s)" % count)
+      libs = glob.glob(os.path.join(root, "usr/lib/x86_64-linux-gnu/libwebkit2gtk-4.1.so*"))
+      # Resolve symlinks: the versioned real file may be the one carrying the
+      # compiled path, while the .so.0 entry is a link.
+      candidates = sorted({os.path.realpath(path) for path in libs})
+      total = 0
+      for path in candidates:
+          data = open(path, "rb").read()
+          count = data.count(old)
+          if count == 0:
+              continue
+          open(path, "wb").write(data.replace(old, new + b"\0" * (len(old) - len(new))))
+          total += count
+      if total == 0:
+          raise SystemExit(
+              "WebKit helper path not found in %s" % ", ".join(candidates or libs)
+          )
+      print("relocated %d WebKit helper path(s) in %s" % (total, ", ".join(candidates)))
       PY
 
 AppImage:
