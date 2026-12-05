@@ -63,22 +63,36 @@
   - should the OCSR pair preload at startup or on model install instead of on the
     first Recognize?
 
-## US-03 — Refactor the frontend and ship the small UI fixes
+## US-103 — Impose order on the frontend tree
 
-- status: pending
-- line: develop
-- value: The 1.x codebase becomes easier to navigate and maintain, and the accumulated small UI fixes from `main` reach 1.x users.
+- status: done
+- line: main
+- value: `src/` is a flat pile of 60+ modules: model, services, controllers,
+  React hooks and UI all sit at the same level, and near-duplicate names
+  (`templates`/`templateLibrary`, `recent`/`recentDetails`/`recentStructures`,
+  `tabs`/`tabStore`/`tabCommands`, `autosave`/`autosaveStore`) hide the
+  boundaries. New code has no obvious home, so the tree drifts. This story
+  groups the frontend by responsibility and leaves a documented rule.
 - acceptance:
-  - the `main` folder/code restructure is ported without changing the ML sidecar contracts or the B3 model flow
-  - the ported performance work and small UI fixes are in place
-  - the Phase D parity evidence and the recognition behaviour are unchanged, or the difference is measured and documented
-  - commits use `refactor`/`perf`/`fix` as appropriate
-  - `docs/planning/structure.md` describes the resulting tree
-  - the full harness is green
+  - `src/` is grouped by responsibility (app shell, controllers, services,
+    core, ui); only `main.tsx` and `vite-env.d.ts` stay at the root
+  - modules with no references are deleted, not moved (`autosaveStore`,
+    the legacy `templates` facade); live contracts are kept when a mixed
+    test also covers them
+  - modules whose name misstates the responsibility are renamed, and a
+    mixed module is split by responsibility (`recent`: list vs storage)
+  - every import, the Vite entry and the source-contract suites point at the
+    new paths; no compatibility re-export shims are left behind
+  - `docs/planning/structure.md` describes the resulting tree and the rule
+  - behaviour is unchanged: all suites green and the full harness green
+  - no module moves change the `.ket`/Export contract or the React data flow
 - open questions:
-  - which UI fixes are in scope, and which belong to the rebranding story?
-  - does the restructure include moving `target/`/`dist/` under `build/` (the Phase 2 note in `docs/DEVELOPMENT.md`)?
-  - is this a straight port from `main`, or a rewrite against the 1.x tree?
+  - resolved: `ui/` is subdivided into `dialogs/`, `menu/` and `tabs/`;
+    `backstage/` keeps its components and gains `Backstage.tsx`
+  - resolved: tests stay colocated with their module; the two suites that
+    walk `src/` recursively anchor their root explicitly
+  - resolved: only the Vite entry (`main.tsx`) and ambient types
+    (`vite-env.d.ts`) stay at the `src/` root
 
 ## US-04 — Validate Windows and Linux packages and add Playwright coverage
 
@@ -194,7 +208,7 @@
 
 ## US-11 — Ship a self-contained, offline-first Linux AppImage
 
-- status: pending
+- status: done
 - line: main
 - target: **`main` (0.x).** Release packaging for the 0.x line; not a 1.x story.
   Only port it here if 1.x keeps the AppImage target.
@@ -218,13 +232,15 @@
   - the size increase and the update path from the previous release are recorded
   - the full harness is green
 - open questions:
-  - bundle the full WebKitGTK stack (large; drags in GLib/GIO network helpers) or
-    require a documented distro floor?
-  - can the local sidecar be reached when the sandbox has no network at all, or
-    must startup be independent of it?
-  - is a catalog listing actually wanted before 1.0, or is the AppImage only for
-    reviewers until then?
-  - is this worth doing on 0.x at all, or should it be solved once for 1.0?
+  - resolved: bundle the full WebKitGTK 4.1 stack from the same Debian 12
+    base as the build (appimage-builder), not a documented distro floor. The
+    size increase is accepted: an AppImage must run anywhere
+  - resolved: startup is independent of the sidecar; a missing or
+    unreachable sidecar shows a clear message and does not terminate the app
+  - resolved: no AppImage catalog listing before 1.0; for now the artifact is
+    for reviewers. Catalog submission is a 1.0 task
+  - resolved: done on 0.x `main` now; the 1.x line ports it if it keeps the
+    AppImage target
 
 ---
 
@@ -533,7 +549,7 @@
 
 ## US-101 — Burn down the documentation baseline
 
-- status: pending
+- status: done
 - line: main
 - value: the docblock gate is honest only if the debt it baselines has an owner
   and shrinks. The baseline records the legacy symbols that predate the rule, and
@@ -548,29 +564,37 @@
   - `docs/harness/docstring-debt.md` records the remaining count and the next
     module
 - open questions:
-  - order by symbol count or by user-facing risk?
-  - does the generated docs publish to the site, or stay local artifacts?
+  - resolved: risk first (document model and app shell, then UI, then the
+    sidecar contract, then the host), then sweep the remainder by count
+  - resolved: the generated docs stay local artifacts (`docs/generated/`,
+    `target/doc`, both gitignored), built on demand with
+    `bash scripts/docsgen.sh`; nothing is published
 
 ---
 
 ## US-102 — Split `App.tsx` back under the structure limit
 
-- status: pending
+- status: done
 - line: main
 - value: `src/App.tsx` is 1308 code lines against the 1200-line structure limit.
   The harness baselines it at 1350 on 2026-12-03 so the gate stays honest; this
   story pays the baseline down and removes the slack.
 - acceptance:
-  - extract the editor lifecycle, the file-menu wiring and the backstage wiring
-    into modules with their own tests, leaving `App.tsx` under 1200 code lines
+  - `App.tsx` is a composition root: it instantiates dependencies and renders
+    the shell; domain and integration logic live in modules with their own tests
+  - `App.tsx` stays under 200 code lines (a ceiling, not a target) and the
+    editor lifecycle, file-menu, backstage, save/close, tab and shortcut logic
+    are extracted
   - behaviour is unchanged: tabs, autosave, close guard, file menu and backstage
     contracts keep their existing suites green
   - the `maxLines` rule for `src` returns to 1200 and the comment is removed
   - `node scripts/harness.mjs --fast` and `--story` are green
 - open questions:
-  - which seams come out first: backstage handlers, file-menu commands, or the
-    Ketcher lifecycle hooks?
-  - do the new modules keep colocated tests, or one suite per extracted seam?
+  - resolved: backstage wiring first (self-contained handlers), then the
+    file-menu commands, then the Ketcher lifecycle hooks (most entangled)
+  - resolved: new modules are pure, dependency-injected controllers with
+    colocated Vitest suites; there is no React testing library, so React hooks
+    stay thin wrappers and the decisions live in the tested module
 
 ---
 
