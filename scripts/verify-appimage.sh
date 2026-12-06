@@ -143,6 +143,11 @@ SIDECAR_WRAPPERS=(
 )
 
 echo "==> Checking shared-library resolution"
+# The recipe deliberately leaves the GPU driver stack and the Wayland client
+# libraries to the host (ADR 0004/0005): bundling Debian 12's stack breaks EGL
+# on newer hosts. ldd on a clean CI runner therefore reports these as missing.
+# Allow exactly that documented set; anything else is a real unresolved library.
+HOST_PROVIDED_RE='^(libwayland-[^ ]*|libGL\.so[^ ]*|libEGL\.so[^ ]*|libGLESv2\.so[^ ]*|libGLX\.so[^ ]*|libGLdispatch\.so[^ ]*|libOpenGL\.so[^ ]*|libdrm\.so[^ ]*|libgbm\.so[^ ]*|libvulkan\.so[^ ]*)$'
 for relative in "${NATIVE_BINARIES[@]}"; do
   path="$APPDIR/$relative"
   if [ ! -f "$path" ]; then
@@ -152,9 +157,15 @@ for relative in "${NATIVE_BINARIES[@]}"; do
   fi
   output="$(LD_LIBRARY_PATH="$APP_LIB_PATH" LC_ALL=C ldd "$path" 2>&1 || true)"
   if printf '%s\n' "$output" | grep -q 'not found'; then
-    echo "  [FAIL] $relative"
-    printf '%s\n' "$output" | grep 'not found' | sed 's/^/         /'
-    failed=1
+    missing="$(printf '%s\n' "$output" | sed -n 's/^[[:space:]]*\([^ ]*\) => not found$/\1/p')"
+    unknown="$(printf '%s\n' "$missing" | grep -vE "$HOST_PROVIDED_RE" || true)"
+    if [ -z "$unknown" ]; then
+      echo "  [ OK ] $relative (host-provided: $(printf '%s\n' "$missing" | paste -sd, -))"
+    else
+      echo "  [FAIL] $relative"
+      printf '%s\n' "$unknown" | sed 's/^/         unresolved: /'
+      failed=1
+    fi
   elif printf '%s\n' "$output" | grep -qE 'not a dynamic executable|not a valid dynamic program'; then
     echo "  [FAIL] $relative (not an ELF binary)"
     failed=1
