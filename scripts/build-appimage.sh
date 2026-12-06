@@ -106,11 +106,9 @@ SH
     --appdir /tmp/ChemistryDraw.AppDir \
     --build-dir /tmp/appimage-build
 
-  # The libs above were copied into the bind-mounted source tree; keep only the
-  # tracked ones so the host checkout stays clean.
-  find src-tauri/lib/linux-x86_64 -maxdepth 1 \( -type f -o -type l \) \
-    ! -name "libimago.so" ! -name "libindigo.so" ! -name "libindigo-renderer.so" \
-    -delete
+  # appimage-builder writes the artifact as root with mode 744; the CI runner
+  # (and any non-root user) could then not execute it. Make it world-executable.
+  chmod 755 build/packages/*.AppImage
 '
 
 echo "==> Done."
