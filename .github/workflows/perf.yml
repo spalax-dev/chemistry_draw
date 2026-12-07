@@ -1,0 +1,179 @@
+name: perf
+
+# Manual authoritative performance capture for US-02 / ADR 0013.
+#
+# `workflow_dispatch` only. This job builds the release sidecar and the Linux
+# installers, downloads ONNX Runtime and the model weights and runs the full
+# benchmark. It is deliberately NOT a push/pull_request/schedule job: normal
+# iteration and PRs stay fast (docs/harness/perf.md, section 7).
+#
+# Flow: build -> download models -> measure every group -> record the baseline
+# with `check.mjs --record` -> check the recorded baseline -> upload artifacts.
+# The job has `contents: read` and never commits or pushes. A human downloads
+# the `perf-baseline-<run_id>` artifact, reviews it and commits
+# `perf/baseline.json` (docs/harness/perf.md, section 7.2).
+#
+# The runner class below is the canonical baseline machine (ADR 0013). Do not
+# change it without re-capturing the baseline on the new class.
+
+on:
+  workflow_dispatch:
+    inputs:
+      samples:
+        description: Timed samples per group (10 or more for a stable p95)
+        required: true
+        default: 20
+        type: number
+      startup_runs:
+        description: Fresh sidecar processes for startup.sidecar_health
+        required: true
+        default: 5
+        type: number
+
+permissions:
+  contents: read
+
+# One capture at a time: two runs would race for the runner image, the Docker
+# volumes and the same builder image tag. Queue instead of cancelling.
+concurrency:
+  group: perf-capture
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  PERF_RUN_DIR: build/benchmarks/perf/ci-${{ github.run_id }}-${{ github.run_attempt }}
+
+jobs:
+  capture:
+    name: Capture authoritative baseline
+    # ubuntu-24.04 IS the canonical baseline class (docs/harness/perf.md
+    # section 1, ADR 0013); figures are compared only within this class.
+    runs-on: ubuntu-24.04
+    # Builder image + three installer builds + the full benchmark: this is a
+    # manual pre-release capture, not a merge gate.
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Free disk space
+        # Same reason as release.yml: the builder image, the builds and the
+        # model payload do not fit on the default runner disk.
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          df -h /
+
+      - uses: ./.github/actions/setup
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build builder image (cached)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: scripts/Dockerfile
+          tags: chemistry-builder:latest
+          load: true
+          cache-from: type=gha,scope=builder
+          cache-to: type=gha,mode=max,scope=builder
+
+      - name: Build native libs
+        # They are not vendored; the sidecar and the installer builds need them.
+        run: |
+          mkdir -p src-tauri/lib/linux-x86_64
+          docker run --rm -v "$PWD:/app" chemistry-builder bash -c '
+            cp -a /opt/chemistry/libs/*.so* /app/src-tauri/lib/linux-x86_64/
+            rm -f /app/src-tauri/lib/linux-x86_64/libstdc++.so* /app/src-tauri/lib/linux-x86_64/libgcc_s.so*
+          '
+
+      - name: Install pnpm dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Fetch ONNX Runtime
+        # Downloaded and SHA-256 verified in the job; never committed.
+        run: scripts/fetch-onnxruntime.sh
+
+      - name: Build release sidecar
+        env:
+          LD_LIBRARY_PATH: src-tauri/lib/linux-x86_64
+        run: cargo build --release -p indigo-server --bin indigo-server
+
+      - name: Build Linux installers
+        # `sizes.install.packages` is a gated metric, so the capture measures
+        # the same deb/rpm/AppImage set release.yml publishes. Without these the
+        # final --check fails on a skipped gated metric.
+        run: |
+          bash scripts/build-deb.sh
+          bash scripts/build-rpm.sh
+          bash scripts/build-appimage.sh
+          ls -lh build/packages/
+
+      - name: Download models
+        # ~324 MB into the runner temp dir, outside the checkout. The sidecar's
+        # verified downloader creates the root and writes only inside it; the
+        # weights never enter the worktree or the commit.
+        env:
+          LD_LIBRARY_PATH: src-tauri/lib/linux-x86_64
+          ORT_DYLIB_PATH: .ort/linux-x86_64/libonnxruntime.so
+        run: node scripts/perf/fetch-models.mjs --models "$RUNNER_TEMP/models"
+
+      - name: Measure every group
+        env:
+          LD_LIBRARY_PATH: src-tauri/lib/linux-x86_64
+          ORT_DYLIB_PATH: .ort/linux-x86_64/libonnxruntime.so
+        run: >-
+          node scripts/perf/measure.mjs --groups all
+          --samples "${{ inputs.samples }}"
+          --startup-runs "${{ inputs.startup_runs }}"
+          --models "$RUNNER_TEMP/models"
+          --out "$PERF_RUN_DIR"
+
+      - name: Record the authoritative baseline
+        id: record
+        env:
+          LD_LIBRARY_PATH: src-tauri/lib/linux-x86_64
+          ORT_DYLIB_PATH: .ort/linux-x86_64/libonnxruntime.so
+        run: |
+          if [[ -z "${ImageVersion:-}" ]]; then
+            echo "ImageVersion is not set; refusing to record an authoritative baseline" >&2
+            exit 1
+          fi
+          node scripts/perf/check.mjs --record \
+            --run "$PERF_RUN_DIR/summary.json" \
+            --baseline perf/baseline.json \
+            --status authoritative \
+            --kind ci-runner \
+            --runner-class ubuntu-24.04 \
+            --image-version "$ImageVersion" \
+            --reason "authoritative capture on ubuntu-24.04 (run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT)"
+
+      - name: Check the recorded baseline
+        # The new baseline must pass its own run. A threshold breach, a missing
+        # gated metric or a skipped gated group fails here, so an incomplete
+        # capture cannot be mistaken for an authoritative one.
+        env:
+          LD_LIBRARY_PATH: src-tauri/lib/linux-x86_64
+          ORT_DYLIB_PATH: .ort/linux-x86_64/libonnxruntime.so
+        run: node scripts/perf/check.mjs --run "$PERF_RUN_DIR/summary.json"
+
+      - name: Upload run summary and raw samples
+        # Keep the evidence even when the capture failed or breached a gate.
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: perf-run-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.PERF_RUN_DIR }}/
+          if-no-files-found: error
+
+      - name: Upload recorded baseline
+        # Only the baseline written by --record, and even when the check then
+        # failed: the reviewer needs to see both. A failed measure/record must
+        # not upload the committed provisional file as if it were the capture.
+        if: always() && steps.record.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: perf-baseline-${{ github.run_id }}
+          path: perf/baseline.json
+          if-no-files-found: error
