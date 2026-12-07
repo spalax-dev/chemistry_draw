@@ -287,15 +287,124 @@ baseline must be re-captured first (§7); cross-class numbers are not a gate.
 
 ## 7. Replacing the provisional baseline with the authoritative capture
 
-`perf/baseline.json` ships with `"status": "provisional"` when no CI runner was
-reachable from the working checkout. It is a shape and threshold reference, not
-a release gate. Replace it once, on the pinned runner:
+`perf/baseline.json` currently ships with `"status": "provisional"`: it was
+captured on the working developer host (`machine.kind: local-provisional`) and
+is a **shape and threshold reference, not a release gate**. It becomes the gate
+only when a human replaces the file with the artifact of a capture on the pinned
+`ubuntu-24.04` runner class (§1) and commits it. Until then, a local run is
+context and cannot certify a release.
+
+### 7.1 The manual capture workflow
+
+`.github/workflows/perf.yml` (workflow name `perf`) is the job that produces
+that capture. It is **`workflow_dispatch` only**: it has no `push`,
+`pull_request` or `schedule` trigger, so normal iteration and PRs never pay for
+it (ADR 0013). It needs no secret and declares `permissions: contents: read`; it
+uploads artifacts and never commits or pushes.
+
+Inputs (both optional, defaults shown):
+
+| Input          | Default | Meaning                                                                  |
+| -------------- | ------- | ------------------------------------------------------------------------ |
+| `samples`      | `20`    | Timed samples per group (`--samples`); 10 or more for a stable p95.      |
+| `startup_runs` | `5`     | Fresh sidecar processes for `startup.sidecar_health` (`--startup-runs`). |
+
+The job runs on `ubuntu-24.04` because that runner class is the canonical
+baseline machine. It checks out the ref the dispatch names (run it against the
+release candidate), then:
+
+1. runs `./.github/actions/setup`, `docker/setup-buildx-action` and the cached
+   builder image, and copies the native Indigo libraries into
+   `src-tauri/lib/linux-x86_64` (they are not vendored);
+2. installs the pnpm dependencies, runs `scripts/fetch-onnxruntime.sh` (ONNX
+   Runtime 1.31.0 is downloaded and SHA-256 verified in the job, never
+   committed) and builds `target/release/indigo-server`;
+3. builds the Linux installers with `scripts/build-deb.sh`,
+   `scripts/build-rpm.sh` and `scripts/build-appimage.sh`: `sizes.install.packages`
+   is a gated metric, so the capture must measure the same deb/rpm/AppImage set
+   the release publishes, not an empty directory that would fail the gate as a
+   skipped metric;
+4. downloads the models into `$RUNNER_TEMP/models` with
+   `node scripts/perf/fetch-models.mjs --models "$RUNNER_TEMP/models"`. That
+   script spawns the release sidecar with `LD_LIBRARY_PATH`, `ORT_DYLIB_PATH`
+   and `CHEMISTRY_MODELS_DIR`, waits for `GET /v2/health`, starts
+   `POST /v2/models/download`, polls `GET /v2/models` until the installed set is
+   `ready` (or exits non-zero with the downloader's error) and stops the
+   sidecar. It writes nothing itself and never fetches a URL: the sidecar's
+   verified downloader creates the model root, downloads the pinned catalog
+   (~324 MB) and checks every artifact SHA-256. The root is a runner temp path,
+   so `sizes.download.models` measures the real payload without leaving it in
+   the worktree;
+5. runs the driver for every group with the dispatch inputs:
+
+   ```bash
+   node scripts/perf/measure.mjs --groups all \
+     --samples <samples> --startup-runs <startup_runs> \
+     --models "$RUNNER_TEMP/models" \
+     --out build/benchmarks/perf/ci-<run>
+   ```
+
+6. records the baseline with `scripts/perf/check.mjs --record`, passing
+   `--status authoritative`, `--kind ci-runner`,
+   `--runner-class ubuntu-24.04`, `--image-version "$ImageVersion"` and a reason
+   naming the run id and attempt;
+7. runs `scripts/perf/check.mjs --run <run>/summary.json` against the new
+   baseline and fails the job on a threshold breach, a missing gated metric or a
+   skipped gated group;
+8. uploads the two artifacts below.
+
+The Phase D pilot toolchain is not checked out in CI, so the filter and OCSR
+groups measure the packaged `caffeine.png` fixture. `pilot.source: fixtures` and
+`details.*.fallbackReason` record that; it is the documented `--source auto`
+fallback, not a silent substitution. A pilot run is still the more
+representative input and a local `--source pilot` run is context for it.
+
+Artifacts (download both):
+
+| Artifact                      | Contents                                                                                                                                                         |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `perf-run-<run_id>-<attempt>` | The run directory: `summary.json`, `runs.jsonl`, `logs/`. Raw run; never committed.                                                                              |
+| `perf-baseline-<run_id>`      | The recorded `baseline.json` (the job's `perf/baseline.json`). Uploaded only after `--record` succeeds, even if the check then fails, so the reviewer sees both. |
+
+`workflow_dispatch` visibility: GitHub only shows the "Run workflow" button once
+the workflow file exists on the repository's default branch (`main` here).
+Because this line is `develop`, the file has to be ported to `main` as tooling
+(it has no automatic trigger there) or the owner has to make `develop` the
+default branch; the dispatch `ref` can still be the release-candidate branch.
+The job checks out the dispatched ref.
+
+### 7.2 Committing the authoritative baseline
+
+The job cannot commit (`contents: read`, no push). A human does the last step:
+
+1. Open the run page and confirm it ran on `ubuntu-24.04`; note the
+   `ImageVersion` (also recorded in the baseline's `machine.runner`).
+2. Download `perf-baseline-<run_id>` and review `status: "authoritative"`,
+   `machine.kind: "ci-runner"`, `sources.groups` and `sources.skipped`. A
+   skipped gated metric means the capture is incomplete: do not commit it, fix
+   the prerequisite and rerun.
+3. Confirm the job's `--check` output is `PASS` for the recorded baseline. A
+   `FAIL` must be understood and recorded (§8) before anything is committed.
+4. Copy the downloaded `baseline.json` over `perf/baseline.json`, review
+   `git diff perf/baseline.json` (metrics moved, history appended), then commit
+   only that file (`docs`/`chore`). Never commit `build/benchmarks/`.
+5. From then on the committed baseline is the authoritative gate; §6 runs
+   `--check` against it before a release.
+
+Manual fallback (same steps without the workflow, on any `ubuntu-24.04` runner).
+Build the release installers first (`scripts/build-deb.sh`, `build-rpm.sh`,
+`build-appimage.sh`) or `sizes.install.packages` is skipped and `--check` fails
+on that gated metric:
 
 ```bash
-# 1. On ubuntu-24.04, capture every group.
-node scripts/perf/measure.mjs --groups all --samples 20 --startup-runs 5
+# 1. Install the models (skip when the runner already has them).
+node scripts/perf/fetch-models.mjs --models "$RUNNER_TEMP/models"
 
-# 2. Record the authoritative baseline (keeps thresholds, appends history).
+# 2. Capture every group.
+node scripts/perf/measure.mjs --groups all --samples 20 --startup-runs 5 \
+  --models "$RUNNER_TEMP/models"
+
+# 3. Record the authoritative baseline (keeps thresholds, appends history).
 node scripts/perf/check.mjs --record \
   --run build/benchmarks/perf/<runId>/summary.json \
   --baseline perf/baseline.json \
@@ -305,10 +414,10 @@ node scripts/perf/check.mjs --record \
   --image-version "<ImageVersion>" \
   --reason "authoritative capture on ubuntu-24.04"
 
-# 3. Confirm the recorded baseline passes its own run.
+# 4. Confirm the recorded baseline passes its own run.
 node scripts/perf/check.mjs --run build/benchmarks/perf/<runId>/summary.json
 
-# 4. Commit perf/baseline.json (docs/chore), not the raw run.
+# 5. Commit perf/baseline.json (docs/chore), not the raw run.
 git status --short
 ```
 
@@ -323,6 +432,9 @@ Rules for the replacement:
   resulting comparisons anyway.
 - The OCSR cold figures are recorded with the capture but never added to
   `thresholds.metrics`.
+- The install-size gate compares the artifact set in the workspace. Capture it
+  from a job that builds the same installers the release publishes (as `perf`
+  does); a baseline captured with a different set is a different measurement.
 
 ---
 
