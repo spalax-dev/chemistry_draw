@@ -8,7 +8,7 @@ import type { CSSProperties } from "react";
 
 import { tokens } from "../tokens";
 
-/** Section heading (`h2`): the pane title. */
+/** A section pane's `<h2>`: the 14 px medium title. */
 export const SECTION_TITLE: CSSProperties = {
   margin: 0,
   fontSize: tokens.fontSize.title,
@@ -16,7 +16,7 @@ export const SECTION_TITLE: CSSProperties = {
   color: tokens.color.text,
 };
 
-/** Muted one-line lead under a section heading. */
+/** The muted one-line description under a section title. */
 export const SECTION_LEAD: CSSProperties = {
   margin: "4px 0 16px",
   fontSize: tokens.fontSize.body,
@@ -24,7 +24,7 @@ export const SECTION_LEAD: CSSProperties = {
   color: tokens.color.muted,
 };
 
-/** A heading for a list or table inside a pane. */
+/** An `<h3>` divider heading inside a section pane. */
 export const SUBHEADING: CSSProperties = {
   margin: "20px 0 8px",
   fontSize: tokens.fontSize.title,
@@ -43,7 +43,7 @@ export const CARD: CSSProperties = {
   overflow: "hidden",
 };
 
-/** One row of a card: label/meta on the left, an optional action on the right. */
+/** One card row: label on the left, value or action on the right. */
 export const ROW: CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -59,7 +59,7 @@ export const ROW: CSSProperties = {
 /** The 1 px divider between the rows of a card. */
 export const ROW_DIVIDER = `${tokens.borderWidth} solid ${tokens.color.border}`;
 
-/** The two-line text block of a row. */
+/** The flexible column that stacks a row's name over its muted metadata. */
 export const ROW_TEXT: CSSProperties = {
   flex: "1 1 auto",
   minWidth: 0,
@@ -68,20 +68,20 @@ export const ROW_TEXT: CSSProperties = {
   gap: 2,
 };
 
-/** The row's primary text, ellipsized when it overflows. */
+/** A row's primary name, truncated with an ellipsis instead of wrapping. */
 export const ROW_NAME: CSSProperties = {
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
 };
 
-/** The row's secondary line, in the muted colour. */
+/** A row's secondary line: `ROW_NAME` truncation plus the muted colour. */
 export const ROW_META: CSSProperties = {
   ...ROW_NAME,
   color: tokens.color.muted,
 };
 
-/** A muted hint used for empty or unavailable panes. */
+/** A muted line for an empty or not-yet-available section. */
 export const EMPTY_HINT: CSSProperties = {
   margin: "0 0 16px",
   padding: "12px 0",

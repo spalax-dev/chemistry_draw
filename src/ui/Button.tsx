@@ -1,9 +1,24 @@
+/**
+ * The single in-app button primitive. It renders a real `<button>` styled from
+ * the Ketcher design tokens, so every dialog and menu uses the same palette,
+ * focus ring and pressed/hover states.
+ */
+
 import { useState, type ButtonHTMLAttributes, type CSSProperties } from "react";
 
 import { tokens } from "./tokens";
 
+/**
+ * Visual weight of a {@link Button}: `primary` for the main choice,
+ * `secondary` for neutral actions and `danger` for destructive ones.
+ */
 export type ButtonVariant = "primary" | "secondary" | "danger";
 
+/**
+ * Props for {@link Button}. `variant` selects the visual weight; everything
+ * else is a native `<button>` attribute (`onClick`, `disabled`, `title`, …)
+ * forwarded to the underlying element.
+ */
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** Visual weight; `danger` is reserved for destructive choices. */
   variant?: ButtonVariant;

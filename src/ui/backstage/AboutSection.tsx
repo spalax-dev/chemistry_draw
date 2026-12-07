@@ -13,11 +13,14 @@ import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 import packageJson from "../../../package.json";
-import { declaredVersion } from "../../backstage";
+import { declaredVersion } from "../../core/backstage";
 import { tokens } from "../tokens";
 import { CARD, ROW, ROW_DIVIDER, ROW_META, SECTION_LEAD, SECTION_TITLE } from "./sectionStyles";
 
-/** Props of the About pane; every value comes from the real app or sidecar. */
+/**
+ * Props for {@link AboutSection}: the app version plus the Indigo version and
+ * sidecar port, each `null` until the sidecar's `GET /v2/info` answers.
+ */
 export interface AboutSectionProps {
   /** `package.json.version`, read at build time; Tauri `getVersion()` is not used. */
   appVersion: string;
@@ -102,7 +105,10 @@ interface AboutRow {
   value: string;
 }
 
-/** The About pane: real versions, environment values and license links. */
+/**
+ * Renders the About pane: one card of real version and environment values
+ * (app, Ketcher, React, Indigo, port, platform, runtime) plus license links.
+ */
 export function AboutSection({ appVersion, indigoVersion, indigoPort }: AboutSectionProps) {
   const rows: AboutRow[] = [
     { label: "Chemistry Draw", value: appVersion },

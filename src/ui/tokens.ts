@@ -81,4 +81,8 @@ export const tokens = {
   },
 } as const;
 
+/**
+ * The read-only type of {@link tokens}: the closed palette and metrics every
+ * in-app surface reads, derived from the constant so it can never drift.
+ */
 export type Tokens = typeof tokens;

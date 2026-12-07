@@ -12,9 +12,13 @@
 
 import { useMemo, useState, type CSSProperties } from "react";
 
-import { activeTab, isUntouchedTab, tabTitle, type TabSet } from "../../tabs";
-import type { RecentRow } from "../../recentStructures";
-import { sampleTemplates, TEMPLATE_CARD_COUNT, type LibraryTemplate } from "../../templateLibrary";
+import { activeTab, isUntouchedTab, tabTitle, type TabSet } from "../../core/tabs";
+import type { RecentRow } from "../../services/recentLoader";
+import {
+  sampleTemplates,
+  TEMPLATE_CARD_COUNT,
+  type LibraryTemplate,
+} from "../../core/templateLibrary";
 import { Button } from "../Button";
 import { tokens } from "../tokens";
 import { RecentStructuresTable } from "./RecentStructuresTable";
@@ -105,7 +109,11 @@ const RECENT_HEADER: CSSProperties = {
   margin: "24px 0 8px",
 };
 
-/** Props of the Welcome pane; all actions and data are injected by `App`. */
+/**
+ * Props for {@link WelcomeSection}: the start-document callbacks, the open
+ * tabs, the real library entries with their loading flag, the preview renderer
+ * and the recent-rows data.
+ */
 export interface WelcomeSectionProps {
   onNew: () => void;
   onImport: () => void;
@@ -163,7 +171,11 @@ function WelcomeTemplateCard({
   );
 }
 
-/** The Welcome pane: start actions, four sampled library cards and recents. */
+/**
+ * Renders the Welcome pane: the start actions, a sampled template grid
+ * (skeletons while loading, empty hint when there is no library) and the Recent
+ * structures table.
+ */
 export function WelcomeSection({
   onNew,
   onImport,

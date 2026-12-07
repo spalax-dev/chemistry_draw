@@ -11,7 +11,10 @@
 
 import { useEffect, useState } from "react";
 
-/** The visible state of one template preview render. */
+/**
+ * State of one template preview render: `loading` while Ketcher works,
+ * `ready` with the object `url`, or `error` once the render has failed.
+ */
 export interface TemplatePreviewState {
   status: "loading" | "ready" | "error";
   /** The object URL when `status` is `ready`. */

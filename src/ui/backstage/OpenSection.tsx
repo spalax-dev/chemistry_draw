@@ -6,8 +6,8 @@
  * builds a second list and never renders artwork of its own.
  */
 
-import type { RecentRow } from "../../recentStructures";
-import { tabDisplayName, type TabSet } from "../../tabs";
+import type { RecentRow } from "../../services/recentLoader";
+import { tabDisplayName, type TabSet } from "../../core/tabs";
 import { Button } from "../Button";
 import { RecentStructuresTable } from "./RecentStructuresTable";
 import {
@@ -22,7 +22,10 @@ import {
   SUBHEADING,
 } from "./sectionStyles";
 
-/** Props of the Open pane: the shared recent rows plus the open tabs. */
+/**
+ * Props for {@link OpenSection}: the shared recent rows and loading flag, the
+ * open / remove callbacks and the current tabs for the Switch list.
+ */
 export interface OpenSectionProps {
   /** The same rows `App` loaded for Welcome (`loadRecentStructures`). */
   recentStructures: RecentRow[];
@@ -34,7 +37,11 @@ export interface OpenSectionProps {
   onSwitchTab: (id: string) => void;
 }
 
-/** The Open pane: recent structures with Remove, then the currently open tabs. */
+/**
+ * Renders the Open pane: the shared Recent structures table with a Remove
+ * action, then every open tab with a Switch button (disabled for the active
+ * tab).
+ */
 export function OpenSection({
   recentStructures,
   recentStructuresLoading,

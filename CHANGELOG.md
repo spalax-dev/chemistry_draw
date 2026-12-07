@@ -14,6 +14,87 @@
   Indigo API URL contains an explicit port. Works around an upstream `ketcher-core`
   bug in `parametrizeUrl`; see `docs/KETCHER-BUG-parametrizeUrl.md`.
 
+## [0.3.4](https://github.com/spalax-dev/chemistry_draw/compare/chemistry-draw-v0.3.3...chemistry-draw-v0.3.4) (2026-12-06)
+
+
+### Bug Fixes
+
+* **appimage:** make the artifact executable for non-root users ([29d21fe](https://github.com/spalax-dev/chemistry_draw/commit/29d21feddef62c0ddf4effd3bfdfa9fc8817fefc))
+
+## [0.3.3](https://github.com/spalax-dev/chemistry_draw/compare/chemistry-draw-v0.3.2...chemistry-draw-v0.3.3) (2026-12-06)
+
+
+### Bug Fixes
+
+* **ci:** let verify accept the documented host libs and fix the lock step ([ca35b6e](https://github.com/spalax-dev/chemistry_draw/commit/ca35b6ea3ff1cd0673132acef4dab2a9d930ce4e))
+
+## [0.3.2](https://github.com/spalax-dev/chemistry_draw/compare/chemistry-draw-v0.3.1...chemistry-draw-v0.3.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **appimage:** keep the container libs out of the host tree ([c01a8ad](https://github.com/spalax-dev/chemistry_draw/commit/c01a8adb28805ddcaf6221d0ebaff2eaf56be55c))
+* **ci:** sync Cargo.lock on the release PR ([d29c4bf](https://github.com/spalax-dev/chemistry_draw/commit/d29c4bf9f748537f76c3cb4e0fe2384545b00c1a))
+
+## [0.3.1](https://github.com/spalax-dev/chemistry_draw/compare/chemistry-draw-v0.3.0...chemistry-draw-v0.3.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **appimage:** embed the statically linked type2-runtime ([8daf916](https://github.com/spalax-dev/chemistry_draw/commit/8daf916af12055de51bffda6f993286e4eb9693c))
+* **appimage:** keep the Wayland client stack on the host ([52f2162](https://github.com/spalax-dev/chemistry_draw/commit/52f216209c84a10fe13beff6950c795cd9493948))
+* **appimage:** patch the real WebKit library when relocating helpers ([f4a59cb](https://github.com/spalax-dev/chemistry_draw/commit/f4a59cb2e65c6e537ad090126fa0fb9a07cdd5ca))
+* **appimage:** seed the primer runtime and zstd payload ([c1c097f](https://github.com/spalax-dev/chemistry_draw/commit/c1c097f151db157e10b284b1d6f3d7590f752482))
+
+## [0.3.0](https://github.com/spalax-dev/chemistry_draw/compare/chemistry-draw-v0.2.0...chemistry-draw-v0.3.0) (2026-12-05)
+
+
+### Features
+
+* **backlog:** sync the GitHub Project from BACKLOG.md ([4ef19a8](https://github.com/spalax-dev/chemistry_draw/commit/4ef19a8232e96d946c1feed0c15d72a8a280a695))
+
+
+### Bug Fixes
+
+* **app:** start without a sidecar and report it clearly ([c0b0746](https://github.com/spalax-dev/chemistry_draw/commit/c0b0746737f7abcd4ee6dc8f741e4603dd6f30b7))
+* **backlog:** close done stories when the issue is first created ([8f25ae7](https://github.com/spalax-dev/chemistry_draw/commit/8f25ae74447ea8d24f50ffc0411f9a8f345d7c12))
+* **backlog:** drop the duplicated how-to and add the GitHub mirror ([22fe177](https://github.com/spalax-dev/chemistry_draw/commit/22fe177cea0a4f61d89e312ef6707836c6fd2823))
+* **ci:** compare backlog blobs with cmp, not git diff paths ([b67916b](https://github.com/spalax-dev/chemistry_draw/commit/b67916b02ea4a5067c958bfc47a415a79f4ccb8f))
+* **ci:** let release PR checks run and gate the AppImage ([e021894](https://github.com/spalax-dev/chemistry_draw/commit/e0218940a72a408c1c5339b27f71eda323807b2c))
+* **ci:** use checkout@v7 and pin cross-spawn past the advisory ([0422ce1](https://github.com/spalax-dev/chemistry_draw/commit/0422ce1118c33648df6c852d50232220c90f47b5))
+* **deps:** patch cookie in the 0.x lock (RUSTSEC-2026-0594) ([fdf2f75](https://github.com/spalax-dev/chemistry_draw/commit/fdf2f757ec500e6e37cab1bb2771ad14b9b7a2dd))
+
+## [0.2.0](https://github.com/spalax-dev/chemistry_draw/compare/chemistry-draw-v0.1.8...chemistry-draw-v0.2.0) (2026-11-22)
+
+
+### Features
+
+* adopt Ketcher 3.21 with the multi-language build ([49e920a](https://github.com/spalax-dev/chemistry_draw/commit/49e920a0a01a346af34ad5fcb8c2eaf6f0ffeb74))
+* pin Indigo 1.49.0 on Linux and Windows ([4551e1f](https://github.com/spalax-dev/chemistry_draw/commit/4551e1f08f58807a3d18cf5fced5f41a7a1d38a7))
+
+
+### Bug Fixes
+
+* **ci:** do not require native libs in the policy test ([66e95ac](https://github.com/spalax-dev/chemistry_draw/commit/66e95acd9823792c4cddc43960db7aceee54196b))
+
+## [0.1.8](https://github.com/spalax-dev/chemistry_draw/compare/chemistry-draw-v0.1.7...chemistry-draw-v0.1.8) (2026-11-20)
+
+
+### Features
+
+* **app:** backstage view with real settings and About ([0e12b72](https://github.com/spalax-dev/chemistry_draw/commit/0e12b72ccf2f7ad5126e07c43c641be80e47fd6b))
+* **app:** backstage welcome, real templates and recent structures ([5570a20](https://github.com/spalax-dev/chemistry_draw/commit/5570a20d827fe2b49963de44735313ef080faebc))
+* **app:** document tabs with per-tab autosave ([b2ec8e1](https://github.com/spalax-dev/chemistry_draw/commit/b2ec8e19f18e09864a8fd959b19dc351db361685))
+* **app:** four-section backstage rail and structure-only template previews ([8e5099a](https://github.com/spalax-dev/chemistry_draw/commit/8e5099a8d4730757bc998fe54da1c6c7432e5bd4))
+* **app:** named project opens, File menu and one-tab-per-path ([1b117fe](https://github.com/spalax-dev/chemistry_draw/commit/1b117feb8db5a1f33c2006e3e6ca8a601d6b842e))
+* **app:** rich Open section and expanded template previews ([a482b3f](https://github.com/spalax-dev/chemistry_draw/commit/a482b3fc1dda713ca8b76d2058da05ffc5f06992))
+
+
+### Bug Fixes
+
+* **app:** simplify the close prompt into a discard confirmation ([11a0da0](https://github.com/spalax-dev/chemistry_draw/commit/11a0da0c915aa5f17652f8299945f1e350b9b4b5))
+* **app:** single 1px tab separator with a white active tab ([f25ac94](https://github.com/spalax-dev/chemistry_draw/commit/f25ac945f8d23fc5adb612006973203e09e20f5b))
+
 ## [0.1.7](https://github.com/spalax-dev/chemistry_draw/compare/chemistry-draw-v0.1.6...chemistry-draw-v0.1.7) (2026-11-13)
 
 

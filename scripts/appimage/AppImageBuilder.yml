@@ -1,0 +1,254 @@
+# AppImage recipe for Chemistry Draw (Linux, x86_64, Debian 12 base).
+#
+# appimage-builder replaces the hand-rolled minimal AppDir (make-appimage.sh).
+# That AppDir shipped only our binaries and leaned on the host for GTK/WebKit,
+# because linuxdeploy's arbitrary ELF closure mixed the build distro's
+# Wayland/EGL client with the host driver and made WebKit fail with
+# EGL_BAD_PARAMETER on other distros. appimage-builder instead assembles the
+# AppDir from the Debian 12 base itself: the entire stack shares one glibc
+# floor, so WebKitGTK and its helper processes can be bundled together with the
+# app without mixing host libraries.
+#
+# What is bundled:
+#   - libwebkit2gtk-4.1-0 and libjavascriptcoregtk-4.1-0, including the
+#     out-of-process helpers in usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/
+#     (WebKitWebProcess, WebKitNetworkProcess, WebKitGPUProcess).
+#   - libsoup-3.0-0, libgtk-3-0 and their runtime dependency closure from apt.
+#   - GIO modules (TLS/proxy), GDK-Pixbuf loaders, compiled GSettings schemas
+#     and shared MIME data. appimage-builder's runtime helpers discover these
+#     paths and write GDK_PIXBUF_MODULE_FILE, GSETTINGS_SCHEMA_DIR,
+#     GIO_MODULE_DIR and XDG_DATA_DIRS into AppRun.env.
+#   - X11/xcb client libraries, so GTK/WebKit link without a desktop base. The
+#     GPU driver stack (libEGL/libGL/libGLES/GBM/DRI) and the Wayland client
+#     stack stay on the host on purpose: a bundled distro EGL or libwayland mixed
+#     with the host driver is exactly the EGL_BAD_PARAMETER failure this recipe
+#     replaced. See ADR 0005.
+#
+# WebKit's helper processes need two extra measures:
+#   - Debian's libwebkit2gtk-4.1 is built without developer mode, so it ignores
+#     WEBKIT_EXEC_PATH and uses the compiled helper directory
+#     /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1. The after_runtime step rewrites
+#     that string in the bundled library to the fixed /tmp/chemistry-draw-webkit
+#     path, and the launcher points that path at the AppDir helpers. This is the
+#     same relocation approach used by other WebKitGTK AppImages.
+#   - appimage-builder normally patches every ELF to a relative loader so it can
+#     switch between the system and bundled glibc. WebKit spawns helpers from an
+#     arbitrary cwd, where a relative interpreter fails, so the helpers are
+#     preserved: they keep the absolute /lib64/ld-linux-x86-64.so.2 and run on
+#     the supported glibc 2.36+ floor.
+#
+# The AppRun runtime derives LD_LIBRARY_PATH from APPDIR_LIBRARY_PATH (which
+# includes usr/lib/x86_64-linux-gnu and our native Indigo/Imago directory).
+# Our launcher wraps the Tauri binary to set WEBKIT_INJECTED_BUNDLE_PATH and
+# leaves the GTK backend to the session (native Wayland or X11, both supported). The sidecars are
+# wrapped separately because Tauri replaces their LD_LIBRARY_PATH with the
+# native-lib directory, which would hide the bundled GTK/WebKit support
+# libraries. If the host EGL stack still fails, the escape hatch is
+# WEBKIT_DISABLE_COMPOSITING_MODE=1; it is left to the caller so the default
+# keeps hardware compositing when it works.
+version: 1
+
+script:
+  - |
+    set -e
+    ROOT="$(cd "$SOURCE_DIR/../.." && pwd)"
+    APPDIR="$TARGET_APPDIR"
+    mkdir -p "$APPDIR/usr/bin" \
+             "$APPDIR/usr/lib/chemistry-draw/lib/linux-x86_64" \
+             "$APPDIR/usr/share/applications" \
+             "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+    install -m755 "$ROOT/target/release/chemistry-draw" "$APPDIR/usr/bin/"
+    # Tauri launches the sidecars with LD_LIBRARY_PATH replaced by the
+    # native-lib directory, which hides the bundled GTK/WebKit libraries. Keep
+    # the real binaries under .bin and expose small wrappers that restore the
+    # AppRun library path before exec; the sidecar passes it to imago-worker.
+    install -m755 "$ROOT/target/release/indigo-server" "$APPDIR/usr/bin/indigo-server.bin"
+    install -m755 "$ROOT/target/release/imago-worker" "$APPDIR/usr/bin/imago-worker.bin"
+    for sidecar in indigo-server imago-worker; do
+      cat > "$APPDIR/usr/bin/$sidecar" <<SIDECAR
+    #!/bin/sh
+    APPDIR="\${APPDIR:-\$(CDPATH= cd -- "\$(dirname -- "\$0")/../.." && pwd)}"
+    export LD_LIBRARY_PATH="\$APPDIR/usr/lib/x86_64-linux-gnu:\$APPDIR/usr/lib/chemistry-draw/lib/linux-x86_64\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
+    unset LD_PRELOAD
+    exec "\$APPDIR/usr/bin/$sidecar.bin" "\$@"
+    SIDECAR
+      chmod 755 "$APPDIR/usr/bin/$sidecar"
+    done
+    cp -a "$ROOT/src-tauri/lib/linux-x86_64/." \
+          "$APPDIR/usr/lib/chemistry-draw/lib/linux-x86_64/"
+    cat > "$APPDIR/usr/bin/chemistry-draw-launcher" <<'LAUNCHER'
+    #!/bin/sh
+    # AppRun execs this launcher instead of the Tauri binary. WebKit helpers are
+    # separate processes and Debian's WebKit ignores WEBKIT_EXEC_PATH, so the
+    # library's compiled path is patched to this fixed symlink by the recipe.
+    WK_LINK="/tmp/chemistry-draw-webkit"
+    if [ -e "$WK_LINK" ] || [ -L "$WK_LINK" ]; then
+      if [ ! -L "$WK_LINK" ] || [ "$(stat -c %u "$WK_LINK" 2>/dev/null)" != "$(id -u)" ]; then
+        echo "chemistry-draw: $WK_LINK already exists and is not yours." >&2
+        echo "chemistry-draw: it is where WebKit finds its helper processes." >&2
+        echo "chemistry-draw: remove it or run as its owner." >&2
+        exit 1
+      fi
+    fi
+    ln -sfn "$APPDIR/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1" "$WK_LINK"
+    export WEBKIT_INJECTED_BUNDLE_PATH="$WK_LINK/injected-bundle"
+    # AppRun exports a bare name; make it absolute so the sidecar shell wrappers
+    # do not warn before they can set LD_LIBRARY_PATH.
+    if [ -f "$APPDIR/lib/x86_64/libapprun_hooks.so" ]; then
+      export LD_PRELOAD="$APPDIR/lib/x86_64/libapprun_hooks.so"
+    fi
+    # GTK picks the session backend: Wayland natively when the compositor offers
+    # it, X11 otherwise. Both are supported now that the Wayland client stack
+    # comes from the host (ADR 0005). Export GDK_BACKEND=x11 to force the X11
+    # path if a host's EGL stack misbehaves.
+    # If the host EGL stack fails, export WEBKIT_DISABLE_COMPOSITING_MODE=1.
+    exec "$APPDIR/usr/bin/chemistry-draw" "$@"
+    LAUNCHER
+    chmod 755 "$APPDIR/usr/bin/chemistry-draw-launcher"
+    install -m755 "$ROOT/src-tauri/icons/128x128@2x.png" \
+          "$APPDIR/usr/share/icons/hicolor/256x256/apps/chemistry-draw.png"
+    cat > "$APPDIR/usr/share/applications/dev.spalax.ChemistryDraw.desktop" <<'DESKTOP'
+    [Desktop Entry]
+    Type=Application
+    Name=Chemistry Draw
+    Comment=Desktop chemical structure editor
+    Exec=chemistry-draw
+    Icon=chemistry-draw
+    Categories=Education;Science;
+    Terminal=false
+    DESKTOP
+
+AppDir:
+  app_info:
+    id: dev.spalax.ChemistryDraw
+    name: chemistry-draw
+    icon: chemistry-draw
+    version: "{{ VERSION }}"
+    exec: usr/bin/chemistry-draw
+    exec_args: "$@"
+  apt:
+    arch: amd64
+    sources:
+      - sourceline: "deb [arch=amd64] http://deb.debian.org/debian bookworm main"
+        key_url: "https://ftp-master.debian.org/keys/archive-key-12.asc"
+      - sourceline: "deb [arch=amd64] http://deb.debian.org/debian bookworm-updates main"
+        key_url: "https://ftp-master.debian.org/keys/archive-key-12.asc"
+      - sourceline: "deb [arch=amd64] http://security.debian.org/debian-security bookworm-security main"
+        key_url: "https://ftp-master.debian.org/keys/archive-key-12-security.asc"
+    include:
+      # WebKitGTK 4.1 and its direct roots. apt resolves the runtime closure;
+      # the explicit entries are the packages appimage-builder would otherwise
+      # drop as Recommends, or that are excluded for graphics/system reasons but
+      # are link-time dependencies of the bundled GTK/WebKit stack.
+      - libwebkit2gtk-4.1-0
+      - libjavascriptcoregtk-4.1-0
+      - libsoup-3.0-0
+      - libgtk-3-0
+      - libayatana-appindicator3-1
+      # Data the GIO/GDK/GTK runtime reads at start: TLS and proxy modules,
+      # GDK-Pixbuf loaders (including SVG), compiled GSettings schemas, MIME
+      # data and the base icon theme.
+      - libglib2.0-0
+      - libgdk-pixbuf-2.0-0
+      - librsvg2-common
+      - glib-networking
+      - gsettings-desktop-schemas
+      - shared-mime-info
+      - hicolor-icon-theme
+      # X11/xcb client libraries. These are WebKit/GTK link-time dependencies
+      # and are excluded by appimage-builder's graphics deny-list; bundling the
+      # clients keeps the stack self-contained without bundling the GPU drivers
+      # themselves.
+      - libx11-6
+      - libx11-xcb1
+      - libxcb1
+      - libxcb-dri2-0
+      - libxcb-dri3-0
+      - libxcb-glx0
+      - libxcb-present0
+      - libxcb-render0
+      - libxcb-shape0
+      - libxcb-shm0
+      - libxcb-xfixes0
+    exclude:
+      # The Wayland client stack belongs to the host desktop, like the GPU
+      # driver. Debian 12's libwayland-client 1.21 loaded into a host with
+      # Wayland 1.26 / Mesa 26 (Fedora 45) makes WebKit abort with
+      # EGL_BAD_PARAMETER and leaves the webview blank. The host provides these
+      # libraries in every GTK/Wayland desktop.
+      - libwayland-client0
+      - libwayland-cursor0
+      - libwayland-egl1
+      - libwayland-server0
+  runtime:
+    preserve:
+      - usr/bin/chemistry-draw-launcher
+      - usr/bin/indigo-server
+      - usr/bin/imago-worker
+      - usr/bin/indigo-server.bin
+      - usr/bin/imago-worker.bin
+      # Keep the WebKit helper ELFs untouched: they are spawned from an
+      # arbitrary cwd, so appimage-builder's relative loader would fail. They
+      # keep the absolute /lib64 loader and run on the documented glibc 2.36+
+      # floor.
+      - usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/*
+    env:
+      # WEBKIT_EXEC_PATH is the documented override, but Debian builds WebKit
+      # without developer mode, so it is ignored; the after_runtime step patches
+      # the compiled path. Keep the export for builds that do honor it.
+      WEBKIT_EXEC_PATH: "$APPDIR/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1"
+      WEBKIT_INJECTED_BUNDLE_PATH: "$APPDIR/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/injected-bundle"
+      # Use the bundled fontconfig config instead of whatever /etc/fonts the
+      # host has (or lacks); the config still reads host fonts.
+      FONTCONFIG_PATH: "$APPDIR/etc/fonts"
+      FONTCONFIG_FILE: "$APPDIR/etc/fonts/fonts.conf"
+      APPDIR_EXEC_PATH: "$APPDIR/usr/bin/chemistry-draw-launcher"
+  after_runtime:
+    # Relocate WebKit's compiled-in helper directory and fail the build if the
+    # runtime files the AppImage needs are missing, instead of shipping an
+    # AppImage that aborts on the user's machine.
+    - |
+      set -e
+      ENV_FILE="$TARGET_APPDIR/AppRun.env"
+      for key in GDK_PIXBUF_MODULE_FILE GSETTINGS_SCHEMA_DIR XDG_DATA_DIRS \
+                 APPDIR_LIBRARY_PATH WEBKIT_EXEC_PATH; do
+        grep -q "^$key=" "$ENV_FILE" || {
+          echo "AppRun.env is missing $key" >&2
+          exit 1
+        }
+      done
+      for helper in WebKitWebProcess WebKitNetworkProcess WebKitGPUProcess; do
+        test -x "$TARGET_APPDIR/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/$helper" || {
+          echo "missing WebKit helper: $helper" >&2
+          exit 1
+        }
+      done
+      python3 - "$TARGET_APPDIR" <<'PY'
+      import glob, os, sys
+      root = sys.argv[1]
+      old = b"/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1"
+      new = b"/tmp/chemistry-draw-webkit"
+      if len(new) > len(old):
+          raise SystemExit("relocation path is longer than the original")
+      libs = glob.glob(os.path.join(root, "usr/lib/x86_64-linux-gnu/libwebkit2gtk-4.1.so*"))
+      # Resolve symlinks: the versioned real file may be the one carrying the
+      # compiled path, while the .so.0 entry is a link.
+      candidates = sorted({os.path.realpath(path) for path in libs})
+      total = 0
+      for path in candidates:
+          data = open(path, "rb").read()
+          count = data.count(old)
+          if count == 0:
+              continue
+          open(path, "wb").write(data.replace(old, new + b"\0" * (len(old) - len(new))))
+          total += count
+      if total == 0:
+          raise SystemExit(
+              "WebKit helper path not found in %s" % ", ".join(candidates or libs)
+          )
+      print("relocated %d WebKit helper path(s) in %s" % (total, ", ".join(candidates)))
+      PY
+
+AppImage:
+  arch: x86_64
+  file_name: "build/packages/chemistry-draw_{{ VERSION }}_amd64.AppImage"

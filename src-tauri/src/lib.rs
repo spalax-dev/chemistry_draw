@@ -1,3 +1,12 @@
+//! Tauri host for Chemistry Draw.
+//!
+//! Owns the desktop application lifecycle only; it does no chemistry. It
+//! registers the logging, opener, dialog, filesystem and shell plugins, picks a
+//! free port, spawns the `indigo-server` sidecar with the native library path,
+//! forwards the sidecar's stdout/stderr into the shared log, and kills the
+//! sidecar when the app exits so its port is released. A missing sidecar is
+//! reported, never fatal: setup logs the failure and the window still opens.
+
 #[allow(unused_imports)]
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
@@ -111,6 +120,35 @@ fn kill_sidecar(process: &SidecarProcess) {
     }
 }
 
+/// Starts the Tauri application and runs the desktop event loop.
+///
+/// Builds the app with:
+///
+/// - **Plugins**, in order: `tauri-plugin-log` (stdout plus rotated files in
+///   the app log dir, info level, last five files kept), then
+///   `tauri-plugin-opener`, `tauri-plugin-dialog`, `tauri-plugin-fs` and
+///   `tauri-plugin-shell`.
+/// - **Commands** exposed to the frontend: `indigo_port` (the port the sidecar
+///   bound to) and `log_dir` (the rotated-log directory for support workflows).
+/// - **Managed state**: [`IndigoPort`] holds the current sidecar port and
+///   [`SidecarProcess`] keeps the child handle for shutdown.
+///
+/// The setup hook resolves the native library directory (`lib/<platform>`,
+/// from `task libs` in development or the bundled resources in release),
+/// chooses a free port (honouring `INDIGO_PORT`, defaulting to 9321), spawns the
+/// `indigo-server` sidecar with that port and the platform library path, then
+/// forwards its output into the log while watching for the `INDIGO_PORT=<port>`
+/// line the sidecar prints. The final run loop kills the sidecar on
+/// [`tauri::RunEvent::Exit`] so the port is not left bound.
+///
+/// A missing sidecar is not fatal: if the command cannot be created or the
+/// spawn fails, the error is logged and setup returns `Ok(())`, so the window
+/// opens and the frontend reports the engine as unavailable.
+///
+/// # Panics
+///
+/// Panics only if the Tauri context cannot be built, which means the packaged
+/// app is broken and cannot start.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Log panics with their location instead of losing them on stderr.
@@ -185,164 +223,174 @@ pub fn run() {
             };
             log::info!("[chemistry-draw] native library path = {lib_path}");
 
-            let sidecar_cmd = app
-                .shell()
-                .sidecar("indigo-server")
-                .expect("Failed to create indigo-server sidecar command")
-                .env("INDIGO_PORT", port.to_string());
-
-            // Windows resolves dependent DLLs from PATH; Linux uses LD_LIBRARY_PATH.
-            #[cfg(windows)]
-            let sidecar_cmd = {
-                let mut paths = vec![std::path::PathBuf::from(&lib_path)];
-                if let Some(existing) = std::env::var_os("PATH") {
-                    paths.extend(std::env::split_paths(&existing));
-                }
-                match std::env::join_paths(paths) {
-                    Ok(path) => sidecar_cmd.env("PATH", path),
-                    Err(e) => {
-                        log::warn!(
-                            "[chemistry-draw] could not prepend the native library path to PATH: {e}"
-                        );
-                        sidecar_cmd
-                    }
-                }
-            };
-            #[cfg(not(windows))]
-            let sidecar_cmd = sidecar_cmd.env("LD_LIBRARY_PATH", &lib_path);
-
-            // The sidecar loads ONNX Runtime dynamically. Debug builds prefer
-            // the developer-fetched `.ort/<platform>/` override; both debug and
-            // release fall back to the shipped copy next to the Indigo libs
-            // (`lib/<platform>/` in the packaged resource directory). Leaving
-            // ORT_DYLIB_PATH unset keeps Indigo working and makes the
-            // classifier answer 503.
-            let sidecar_cmd = {
-                let bundled = std::path::PathBuf::from(&lib_path).join(ORT_DYLIB_NAME);
-                let ort_dylib = ort_dev_override()
-                    .filter(|path| path.is_file())
-                    .or_else(|| bundled.is_file().then_some(bundled));
-
-                match ort_dylib {
-                    Some(path) => {
-                        log::info!("[chemistry-draw] ONNX Runtime dylib = {}", path.display());
-                        sidecar_cmd.env("ORT_DYLIB_PATH", path.to_string_lossy().to_string())
-                    }
-                    None => {
-                        log::warn!(
-                            "[chemistry-draw] ONNX Runtime not found in {}; the classifier will answer 503",
-                            std::path::Path::new(&lib_path).display()
-                        );
-                        sidecar_cmd
-                    }
+            // A missing sidecar is reported, never fatal: log it and keep the
+            // window open so the frontend can show the engine-unavailable
+            // message instead of the app crashing during setup.
+            let sidecar_cmd = match app.shell().sidecar("indigo-server") {
+                Ok(cmd) => Some(cmd.env("INDIGO_PORT", port.to_string())),
+                Err(e) => {
+                    log::error!(
+                        "[chemistry-draw] could not create the indigo-server sidecar command; \
+                         starting without the engine: {e}"
+                    );
+                    None
                 }
             };
 
-            // Debug builds point the sidecar at the checkout's gitignored
-            // models/; release builds use <app_data>/models and create it.
-            // An explicit CHEMISTRY_MODELS_DIR from the host environment wins
-            // in both profiles and is never created here: the downloader owns
-            // that directory.
-            #[cfg(debug_assertions)]
-            let sidecar_cmd = {
-                let models_dir = std::env::var_os("CHEMISTRY_MODELS_DIR")
-                    .map(std::path::PathBuf::from)
-                    .or_else(|| {
-                        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                            .parent()
-                            .map(|repo| repo.join("models"))
-                    });
-
-                match models_dir {
-                    Some(path) => {
-                        log::info!("[chemistry-draw] model root = {}", path.display());
-                        sidecar_cmd.env("CHEMISTRY_MODELS_DIR", path.to_string_lossy().to_string())
+            if let Some(sidecar_cmd) = sidecar_cmd {
+                // Windows resolves dependent DLLs from PATH; Linux uses LD_LIBRARY_PATH.
+                #[cfg(windows)]
+                let sidecar_cmd = {
+                    let mut paths = vec![std::path::PathBuf::from(&lib_path)];
+                    if let Some(existing) = std::env::var_os("PATH") {
+                        paths.extend(std::env::split_paths(&existing));
                     }
-                    None => sidecar_cmd,
-                }
-            };
-
-            #[cfg(not(debug_assertions))]
-            let sidecar_cmd = {
-                let models_dir = match std::env::var_os("CHEMISTRY_MODELS_DIR") {
-                    Some(explicit) => Some(std::path::PathBuf::from(explicit)),
-                    None => match app.path().app_data_dir() {
-                        Ok(data) => {
-                            let path = data.join("models");
-                            if let Err(error) = std::fs::create_dir_all(&path) {
-                                log::warn!(
-                                    "[chemistry-draw] could not create the model root {}: {error}",
-                                    path.display()
-                                );
-                            }
-                            Some(path)
-                        }
-                        Err(error) => {
+                    match std::env::join_paths(paths) {
+                        Ok(path) => sidecar_cmd.env("PATH", path),
+                        Err(e) => {
                             log::warn!(
-                                "[chemistry-draw] could not resolve the app data directory for \
-                                 models: {error}; the sidecar will use its default model root"
+                                "[chemistry-draw] could not prepend the native library path to PATH: {e}"
                             );
-                            None
+                            sidecar_cmd
                         }
-                    },
+                    }
+                };
+                #[cfg(not(windows))]
+                let sidecar_cmd = sidecar_cmd.env("LD_LIBRARY_PATH", &lib_path);
+
+                // The sidecar loads ONNX Runtime dynamically. Debug builds prefer
+                // the developer-fetched `.ort/<platform>/` override; both debug and
+                // release fall back to the shipped copy next to the Indigo libs
+                // (`lib/<platform>/` in the packaged resource directory). Leaving
+                // ORT_DYLIB_PATH unset keeps Indigo working and makes the
+                // classifier answer 503.
+                let sidecar_cmd = {
+                    let bundled = std::path::PathBuf::from(&lib_path).join(ORT_DYLIB_NAME);
+                    let ort_dylib = ort_dev_override()
+                        .filter(|path| path.is_file())
+                        .or_else(|| bundled.is_file().then_some(bundled));
+
+                    match ort_dylib {
+                        Some(path) => {
+                            log::info!("[chemistry-draw] ONNX Runtime dylib = {}", path.display());
+                            sidecar_cmd.env("ORT_DYLIB_PATH", path.to_string_lossy().to_string())
+                        }
+                        None => {
+                            log::warn!(
+                                "[chemistry-draw] ONNX Runtime not found in {}; the classifier will answer 503",
+                                std::path::Path::new(&lib_path).display()
+                            );
+                            sidecar_cmd
+                        }
+                    }
                 };
 
-                match models_dir {
-                    Some(path) => {
-                        log::info!("[chemistry-draw] model root = {}", path.display());
-                        sidecar_cmd.env("CHEMISTRY_MODELS_DIR", path.to_string_lossy().to_string())
+                // Debug builds point the sidecar at the checkout's gitignored
+                // models/; release builds use <app_data>/models and create it.
+                // An explicit CHEMISTRY_MODELS_DIR from the host environment wins
+                // in both profiles and is never created here: the downloader owns
+                // that directory.
+                #[cfg(debug_assertions)]
+                let sidecar_cmd = {
+                    let models_dir = std::env::var_os("CHEMISTRY_MODELS_DIR")
+                        .map(std::path::PathBuf::from)
+                        .or_else(|| {
+                            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                                .parent()
+                                .map(|repo| repo.join("models"))
+                        });
+
+                    match models_dir {
+                        Some(path) => {
+                            log::info!("[chemistry-draw] model root = {}", path.display());
+                            sidecar_cmd.env("CHEMISTRY_MODELS_DIR", path.to_string_lossy().to_string())
+                        }
+                        None => sidecar_cmd,
                     }
-                    None => sidecar_cmd,
-                }
-            };
+                };
 
-            tauri::async_runtime::spawn(async move {
-                match sidecar_cmd.spawn() {
-                    Ok((mut rx, child)) => {
-                        // Keep the handle so we can kill it on exit.
-                        *sidecar_state.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(child);
-
-                        while let Some(event) = rx.recv().await {
-                            match event {
-                                CommandEvent::Stdout(line) => {
-                                    let text = strip_ansi(&String::from_utf8_lossy(&line));
-                                    // The sidecar reports the port it actually bound
-                                    // to, which may differ if the preferred one was busy.
-                                    if let Some(rest) = text.trim().strip_prefix("INDIGO_PORT=") {
-                                        if let Ok(actual) = rest.trim().parse::<u16>() {
-                                            if let Ok(mut current) = port_state.0.lock() {
-                                                *current = actual;
-                                            }
-                                            log::info!(
-                                                "[chemistry-draw] indigo-server port = {actual}"
-                                            );
-                                        }
-                                    }
-                                    log::info!(target: "indigo-server", "{}", text.trim_end());
-                                }
-                                CommandEvent::Stderr(line) => {
-                                    let text = strip_ansi(&String::from_utf8_lossy(&line));
-                                    log::warn!(target: "indigo-server", "{}", text.trim_end());
-                                }
-                                CommandEvent::Terminated(payload) => {
-                                    log::error!(
-                                        "[chemistry-draw] indigo-server exited with {:?}",
-                                        payload.code
+                #[cfg(not(debug_assertions))]
+                let sidecar_cmd = {
+                    let models_dir = match std::env::var_os("CHEMISTRY_MODELS_DIR") {
+                        Some(explicit) => Some(std::path::PathBuf::from(explicit)),
+                        None => match app.path().app_data_dir() {
+                            Ok(data) => {
+                                let path = data.join("models");
+                                if let Err(error) = std::fs::create_dir_all(&path) {
+                                    log::warn!(
+                                        "[chemistry-draw] could not create the model root {}: {error}",
+                                        path.display()
                                     );
-                                    // Drop the stale handle so we don't try to kill
-                                    // an already dead process.
-                                    *sidecar_state.0.lock().unwrap_or_else(|e| e.into_inner()) =
-                                        None;
                                 }
-                                _ => {}
+                                Some(path)
+                            }
+                            Err(error) => {
+                                log::warn!(
+                                    "[chemistry-draw] could not resolve the app data directory for \
+                                     models: {error}; the sidecar will use its default model root"
+                                );
+                                None
+                            }
+                        },
+                    };
+
+                    match models_dir {
+                        Some(path) => {
+                            log::info!("[chemistry-draw] model root = {}", path.display());
+                            sidecar_cmd.env("CHEMISTRY_MODELS_DIR", path.to_string_lossy().to_string())
+                        }
+                        None => sidecar_cmd,
+                    }
+                };
+
+                tauri::async_runtime::spawn(async move {
+                    match sidecar_cmd.spawn() {
+                        Ok((mut rx, child)) => {
+                            // Keep the handle so we can kill it on exit.
+                            *sidecar_state.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(child);
+
+                            while let Some(event) = rx.recv().await {
+                                match event {
+                                    CommandEvent::Stdout(line) => {
+                                        let text = strip_ansi(&String::from_utf8_lossy(&line));
+                                        // The sidecar reports the port it actually bound
+                                        // to, which may differ if the preferred one was busy.
+                                        if let Some(rest) = text.trim().strip_prefix("INDIGO_PORT=") {
+                                            if let Ok(actual) = rest.trim().parse::<u16>() {
+                                                if let Ok(mut current) = port_state.0.lock() {
+                                                    *current = actual;
+                                                }
+                                                log::info!(
+                                                    "[chemistry-draw] indigo-server port = {actual}"
+                                                );
+                                            }
+                                        }
+                                        log::info!(target: "indigo-server", "{}", text.trim_end());
+                                    }
+                                    CommandEvent::Stderr(line) => {
+                                        let text = strip_ansi(&String::from_utf8_lossy(&line));
+                                        log::warn!(target: "indigo-server", "{}", text.trim_end());
+                                    }
+                                    CommandEvent::Terminated(payload) => {
+                                        log::error!(
+                                            "[chemistry-draw] indigo-server exited with {:?}",
+                                            payload.code
+                                        );
+                                        // Drop the stale handle so we don't try to kill
+                                        // an already dead process.
+                                        *sidecar_state.0.lock().unwrap_or_else(|e| e.into_inner()) =
+                                            None;
+                                    }
+                                    _ => {}
+                                }
                             }
                         }
+                        Err(e) => {
+                            log::error!("[chemistry-draw] sidecar spawn failed: {e}");
+                        }
                     }
-                    Err(e) => {
-                        log::error!("[chemistry-draw] sidecar spawn failed: {e}");
-                    }
-                }
-            });
+                });
+            }
 
             Ok(())
         })

@@ -1,3 +1,9 @@
+/**
+ * The modal dialog primitive shared by the document workflow. It renders its
+ * content above the editor (Ketcher stays mounted), traps and restores focus,
+ * and treats Escape as the caller's least-destructive cancel.
+ */
+
 import {
   useEffect,
   useId,
@@ -19,6 +25,11 @@ const FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(",");
 
+/**
+ * Props for {@link Dialog}. The title and body render the content, `actions`
+ * becomes the bottom button row and `onCancel` runs on Escape or the backdrop
+ * cancel path.
+ */
 export interface DialogProps {
   /** Visible title; also labels the dialog for assistive technology. */
   title: string;
@@ -33,8 +44,8 @@ export interface DialogProps {
 const OVERLAY: CSSProperties = {
   position: "fixed",
   inset: 0,
-  // Dialogs stack above the backstage (and above the File popup); the token
-  // comment in `tokens.ts` is the contract.
+  // Above the editor and the backstage: Save As / Export opened from the
+  // backstage must render over it.
   zIndex: tokens.zIndex.dialog,
   display: "flex",
   alignItems: "center",
@@ -177,11 +188,11 @@ export function Dialog({ title, children, actions, onCancel, width = 420 }: Dial
           <div
             style={{
               display: "flex",
-              flexShrink: 0,
               justifyContent: "flex-end",
               gap: "8px",
               marginTop: "16px",
               padding: "12px 20px",
+              flexShrink: 0,
               backgroundColor: tokens.color.surfaceSubtle,
               borderTop: `${tokens.borderWidth} solid ${tokens.color.border}`,
               borderBottomLeftRadius: tokens.dialog.radius,
@@ -191,7 +202,7 @@ export function Dialog({ title, children, actions, onCancel, width = 420 }: Dial
             {actions}
           </div>
         ) : (
-          <div style={{ height: "20px", flexShrink: 0 }} />
+          <div style={{ height: "20px" }} />
         )}
       </div>
     </div>

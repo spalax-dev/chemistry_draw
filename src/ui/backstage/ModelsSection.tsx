@@ -3,9 +3,9 @@
  * (`docs/architecture.md` §5.1, ADR 0009).
  *
  * The 1.x line keeps the Models toolbar entry and `ModelSetupDialog` as the only
- * model surface. This pane renders one honest action when `App` wires
- * `onOpenModels` (ACT-05) and a muted hint otherwise: no model list, no fake
- * counters and no download controls of its own.
+ * model surface. This pane renders one honest action when the shell wires
+ * `onOpenModels` and a muted hint otherwise: no model list, no fake counters and
+ * no download controls of its own.
  */
 
 import { Button } from "../Button";

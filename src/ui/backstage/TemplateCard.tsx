@@ -12,7 +12,7 @@
 
 import { useState, type CSSProperties } from "react";
 
-import type { LibraryTemplate, TemplateGroup } from "../../templateLibrary";
+import type { LibraryTemplate, TemplateGroup } from "../../core/templateLibrary";
 import type { TemplatePreviewState } from "./useTemplatePreview";
 import { tokens } from "../tokens";
 
@@ -153,7 +153,11 @@ function TemplatePreviewArea({ preview }: { preview?: TemplatePreviewState }) {
   );
 }
 
-/** Props of one Welcome template card. */
+/**
+ * Props for {@link TemplateCard}: the library `template`, its optional
+ * `preview` state, the `onTemplate` insert callback and `disabled` (true until
+ * the editor can load a structure).
+ */
 export interface TemplateCardProps {
   /** The real library entry the card stands for. */
   template: LibraryTemplate;
@@ -164,7 +168,10 @@ export interface TemplateCardProps {
   disabled?: boolean;
 }
 
-/** One real library card: preview, name and group chip, as a single button. */
+/**
+ * Renders one template as a button card: the preview area (image, rendering
+ * hint or no-preview line), the template name and its group label.
+ */
 export function TemplateCard({
   template,
   preview,

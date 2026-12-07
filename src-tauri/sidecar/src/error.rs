@@ -59,8 +59,20 @@ pub enum AppError {
 }
 
 impl AppError {
+    /// Builds a [`AppError::BadRequest`], which responds with **HTTP 400**.
+    ///
+    /// Choose it when the client supplied unusable input — malformed SMILES,
+    /// an unknown output format, or a structure the native library refuses to
+    /// parse — where retrying the same request cannot succeed.
     pub fn bad_request(e: impl std::fmt::Display) -> Self {
         Self::BadRequest(e.to_string())
+    }
+    /// Builds a [`AppError::NotFound`], which responds with **HTTP 404**.
+    ///
+    /// Choose it when a path or body references a resource that does not
+    /// exist, such as an unknown upload/job id.
+    pub fn not_found(msg: impl Into<String>) -> Self {
+        Self::NotFound(msg.into())
     }
     pub fn unprocessable(e: impl std::fmt::Display) -> Self {
         Self::Unprocessable(e.to_string())
@@ -71,6 +83,11 @@ impl AppError {
     pub fn conflict(e: impl std::fmt::Display) -> Self {
         Self::Conflict(e.to_string())
     }
+    /// Builds a [`AppError::Internal`], which responds with **HTTP 500**.
+    ///
+    /// Choose it for backend failures that are not the client's fault — a
+    /// native Indigo error, a missing library or an I/O failure. The message is
+    /// logged at `error!` level by [`IntoResponse`]; never leak secrets in it.
     pub fn internal(e: impl std::fmt::Display) -> Self {
         Self::Internal(e.to_string())
     }
