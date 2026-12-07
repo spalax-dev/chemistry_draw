@@ -16,6 +16,12 @@
 //! Decoding is bounded ([`crate::service::ml::ocsr_preprocess`]): images over
 //! 12,000 px per side or over 128 MiB of decoder allocations get the same `400`
 //! as undecodable bytes.
+//!
+//! The model pair normally preloads on install/verify (ADR 0013, performance
+//! baseline and gate), so this route reuses an already-open pair. The lazy load
+//! below stays the fallback: a sidecar started against an existing install, or a
+//! preload that failed, still loads on the first Recognize instead of refusing
+//! to serve.
 
 use axum::{
     body::Bytes,

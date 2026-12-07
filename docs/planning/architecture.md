@@ -6,9 +6,10 @@
 > authoritative for shipped behaviour.
 >
 > **Reconstructed from the code on 2026-11-21.** Updated for the US-01 port of
-> the `main` 0.1.8 backstage/file workflow (ADR 0009) and for the Ketcher
-> 3.21.0/Indigo 1.49.0 policy in US-07 (ADR 0011); the 1.x ML surface is
-> unchanged. The port lands through ACT-02–ACT-05, and the detailed
+> the `main` 0.1.8 backstage/file workflow (ADR 0009), for the Ketcher
+> 3.21.0/Indigo 1.49.0 policy in US-07 (ADR 0011) and for the US-02 performance
+> policy (ADR 0013); the 1.x ML surface is unchanged. The US-01 port lands
+> through its ACT-02–ACT-05, and the detailed
 > [`docs/architecture.md`](../architecture.md) is reconciled as each surface
 > lands. Diagrams live in `docs/planning/c4/` and the flows in
 > `docs/planning/sequences/`.
@@ -274,17 +275,46 @@ without a clean shutdown.
 
 ## 6. Cross-cutting concerns
 
-| Concern        | Decision                                                                                                                                            |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Configuration  | Environment variables only: `INDIGO_PORT`, `CHEMISTRY_MODELS_DIR`, `CHEMISTRY_MODEL_CATALOG` (support override), `ORT_DYLIB_PATH`, `TAURI_DEV_HOST` |
-| Secrets        | None. The app has no credentials; model downloads are anonymous HTTPS                                                                               |
-| Logging        | `tauri-plugin-log` rotating file plus forwarded sidecar output; no file contents, images or documents in logs                                       |
-| Error taxonomy | `AppError` → `{ "error": "..." }`; 400/404/409/413/422/500/503. The 413 from `DefaultBodyLimit` is the documented plain-text exception              |
-| Security       | Loopback-only HTTP with CORS enabled for the webview; Tauri capabilities are the single source of filesystem scope; no cloud surface                |
-| Privacy        | No telemetry. Only the opt-in model download contacts the network, and only model artifacts are fetched                                             |
-| Performance    | CPU-only inference, lazy cached sessions, one intra-op thread. Classifier p50 49 ms/p95 206 ms; OCSR p50 1115 ms/p95 2156 ms (integration report)   |
-| Observability  | `GET /v2/health` (uptime, PID, port, Indigo, ONNX Runtime API generation, model ids present) and `GET /v2/models` for support and the UI            |
-| Compatibility  | glibc ≥ 2.36, webkit2gtk 4.1, Windows 10/11 with WebView2. Indigo is platform-pinned; ONNX Runtime is 1.31.0 on both platforms                      |
+| Concern        | Decision                                                                                                                                                                                  |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Configuration  | Environment variables only: `INDIGO_PORT`, `CHEMISTRY_MODELS_DIR`, `CHEMISTRY_MODEL_CATALOG` (support override), `ORT_DYLIB_PATH`, `TAURI_DEV_HOST`                                       |
+| Secrets        | None. The app has no credentials; model downloads are anonymous HTTPS                                                                                                                     |
+| Logging        | `tauri-plugin-log` rotating file plus forwarded sidecar output; no file contents, images or documents in logs                                                                             |
+| Error taxonomy | `AppError` → `{ "error": "..." }`; 400/404/409/413/422/500/503. The 413 from `DefaultBodyLimit` is the documented plain-text exception                                                    |
+| Security       | Loopback-only HTTP with CORS enabled for the webview; Tauri capabilities are the single source of filesystem scope; no cloud surface                                                      |
+| Privacy        | No telemetry. Only the opt-in model download contacts the network, and only model artifacts are fetched                                                                                   |
+| Performance    | CPU-only inference, lazy cached sessions, one intra-op thread. Classifier p50 49 ms/p95 206 ms; OCSR p50 1115 ms/p95 2156 ms (integration report). Measured and gated per §6.1 (ADR 0013) |
+| Observability  | `GET /v2/health` (uptime, PID, port, Indigo, ONNX Runtime API generation, model ids present) and `GET /v2/models` for support and the UI                                                  |
+| Compatibility  | glibc ≥ 2.36, webkit2gtk 4.1, Windows 10/11 with WebView2. Indigo is platform-pinned; ONNX Runtime is 1.31.0 on both platforms                                                            |
+
+### 6.1 Performance measurement and gate
+
+Performance is a recorded, comparable property, not a one-off anecdote
+(ADR 0013). The rules:
+
+- **One canonical machine.** The baseline machine is the CI runner class:
+  GitHub's `ubuntu-24.04` runner used by the Linux job in `ci.yml`. The image
+  and class are pinned and figures are compared only within that class. Hardware
+  variance is absorbed by the pin; a number from a developer machine or another
+  runner class is context, never a baseline.
+- **Recorded artifact.** Each measurement run produces machine metadata plus
+  **p50/p95** for startup, drawing/Indigo operations, the image filter and OCSR.
+  The recorded baseline and the regression thresholds live in
+  `perf/baseline.json`; raw runs stay under `build/benchmarks/` and are not
+  committed.
+- **Cold/warm split.** The OCSR model-pair cold first-load (the ~92 s observed
+  on 2026-11) and warm inference are measured and reported as separate figures.
+  Only the warm figure gates; the cold figure is reported so the first-use cost
+  stays visible. The pair preloads on model install/verify instead of on the
+  first Recognize, so a ready model store does not charge the cold load to the
+  first user action.
+- **Manual pre-release gate.** The gate is a recorded run on the pinned runner
+  class before a release, compared with `perf/baseline.json`. It is deliberately
+  not a per-PR CI job: normal iteration stays fast and the gate does not become
+  a flaky shared-runner test.
+
+`docs/harness/perf.md` is the run and gate guide: runner class, driver
+invocation, artifact shape, cold/warm split and the pre-release procedure.
 
 ## 7. Decisions
 
@@ -303,6 +333,7 @@ shape this architecture are:
 | [0009](adr/0009-update-1x-from-main-baseline.md)       | Update 1.x from the `main` 0.1.8 baseline, keeping the 1.x ML surface     |
 | [0010](adr/0010-app-integration-and-model-surface.md)  | One command path, two entry points: workflow from `main`, Models from 1.x |
 | [0011](adr/0011-adopt-ketcher-321-on-1x.md)            | Adopt Ketcher 3.21.0 and Indigo 1.49.0 on the 1.x line                    |
+| [0013](adr/0013-performance-baseline-and-gate.md)      | Measure performance on the CI runner class and gate it pre-release        |
 
 If a story changes the architecture, it must update this document and add an ADR
 in the same activity.
