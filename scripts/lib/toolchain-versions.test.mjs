@@ -1,9 +1,11 @@
-// Contract tests for the 0.x toolchain pins (docs/TOOLCHAIN.md §1 and §3.3).
+// Contract tests for the toolchain pins (docs/TOOLCHAIN.md §1 and §3.3).
 //
 // The pins live in package.json, .nvmrc, scripts/Dockerfile and the GitHub
 // workflows/composite actions. Nothing here runs a build: the tests read those
 // files and assert the declared contract, so a stale Node/pnpm/action major
-// fails the harness instead of only failing in CI.
+// fails the harness instead of only failing in CI. The 1.x line declares Node
+// through `node-version-file: .nvmrc` and pnpm through `packageManager`; the
+// 0.x literal pins are accepted too.
 
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -179,7 +181,7 @@ test("the Windows build loads the MSVC environment without a Node 20 action", ()
   assert.match(action, /where\.exe lib\.exe/, "the setup must verify lib.exe");
 });
 
-test("every CI Node and pnpm setup uses Node 24 and pnpm 12.21.0", () => {
+test("every CI Node and pnpm setup follows the single toolchain source of truth", () => {
   const files = githubYamlFiles();
   const problems = [];
   let setupNodeSteps = 0;
@@ -190,17 +192,27 @@ test("every CI Node and pnpm setup uses Node 24 and pnpm 12.21.0", () => {
       if (chunk.includes("actions/setup-node@")) {
         setupNodeSteps += 1;
         const version = /^\s*node-version:\s*(.+?)\s*$/m.exec(chunk)?.[1];
-        if (!/^(?:["']?24(?:\.x)?["']?)$/.test(version ?? "")) {
-          problems.push(`${file}: node-version is ${JSON.stringify(version)}, expected 24`);
+        const versionFile = /^\s*node-version-file:\s*(.+?)\s*$/m.exec(chunk)?.[1];
+        if (versionFile !== undefined) {
+          if (versionFile !== ".nvmrc") {
+            problems.push(
+              `${file}: node-version-file is ${JSON.stringify(versionFile)}, expected ".nvmrc"`,
+            );
+          }
+        } else if (!/^(?:["']?24(?:\.x)?["']?)$/.test(version ?? "")) {
+          problems.push(
+            `${file}: node-version is ${JSON.stringify(version)}, expected 24 or node-version-file: .nvmrc`,
+          );
         }
       }
 
       if (chunk.includes("pnpm/action-setup@")) {
         pnpmSetupSteps += 1;
         const version = /^\s*version:\s*(.+?)\s*$/m.exec(chunk)?.[1];
-        if (!/^["']?12\.21\.0["']?$/.test(version ?? "")) {
+        // No `version` input is the 1.x policy: pnpm comes from packageManager.
+        if (version !== undefined && !/^["']?12\.21\.0["']?$/.test(version)) {
           problems.push(
-            `${file}: pnpm version is ${JSON.stringify(version)}, expected ${PNPM_PIN}`,
+            `${file}: pnpm version is ${JSON.stringify(version)}, expected 12.21.0 or no version input (packageManager)`,
           );
         }
       }
