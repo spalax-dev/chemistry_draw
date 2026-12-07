@@ -44,7 +44,7 @@
 
 ## US-02 — Make performance measurable and gated
 
-- status: pending
+- status: active
 - line: develop
 - value: The team can tell whether a change makes startup, drawing or recognition slower, instead of relying on one-off measurements.
 - acceptance:
