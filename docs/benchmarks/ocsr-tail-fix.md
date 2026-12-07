@@ -8,6 +8,10 @@
 > **2.19 s** with **0** per-image differences over the 300 rows. §9 records the
 > measured values; `[task c]` placeholders have been replaced.
 
+> These are **historical 2026-11-18 measurements** from the parity follow-up, not
+> the performance baseline. Current p50/p95 metrics and thresholds live in
+> `perf/baseline.json`; the gate procedure is `docs/harness/perf.md`.
+
 ## 1. Purpose and scope
 
 The parity pilot is complete and its gates passed

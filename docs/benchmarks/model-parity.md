@@ -6,6 +6,11 @@
 > canonical rate is above its reference. See §4 for the run identity, measured
 > values, the release-build latency and the per-image differences.
 
+> These are **historical parity measurements** from one developer laptop
+> (2026-11-17/18), not the performance baseline. The current p50/p95 baseline and
+> regression thresholds live in `perf/baseline.json`; the gate procedure is
+> `docs/harness/perf.md`. Do not compare a current run with the figures below.
+
 ## 1. Purpose and scope
 
 Phase D starts with a **model-parity pilot**: run the frozen `pilot300` split
