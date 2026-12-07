@@ -1,0 +1,433 @@
+{
+  "schema": 1,
+  "kind": "perf-baseline",
+  "status": "provisional",
+  "label": "PROVISIONAL local capture: shape and thresholds only, not a release gate. Replace on the ubuntu-24.04 runner class (docs/harness/perf.md section 7).",
+  "captured_at": "2026-12-07T22:48:36.808Z",
+  "machine": {
+    "kind": "local-provisional",
+    "runnerClass": null,
+    "runner": {
+      "provider": null,
+      "imageOs": null,
+      "imageVersion": null,
+      "name": null
+    },
+    "platform": "linux 7.3.6-300.fc45.x86_64",
+    "arch": "x64",
+    "cpu": {
+      "model": "Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz",
+      "sockets": "1",
+      "coresPerSocket": "4",
+      "logicalCpus": 8
+    },
+    "logicalCpus": 8,
+    "memoryBytes": 16552775680,
+    "node": "v24.13.1"
+  },
+  "sources": {
+    "run": "2026-12-07T22-48-36-808Z",
+    "groups": ["startup", "draw", "filter", "ocsr-cold", "ocsr-warm", "resources", "sizes"],
+    "summary": "summary.json.metrics",
+    "commit": "a804ca431ca94fd119109fdb3f90d9c361b64200",
+    "dirty": true,
+    "skipped": []
+  },
+  "metrics": {
+    "startup.sidecar_health": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 5,
+      "p50": 10.366,
+      "p95": 44.81,
+      "min": 9.14,
+      "max": 44.81,
+      "mean": 17.057,
+      "source": "spawn -> GET /v2/health 200",
+      "note": "Sidecar readiness only; the Tauri window's first paint is not measured."
+    },
+    "indigo.convert": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 10,
+      "p50": 1.594,
+      "p95": 2.505,
+      "min": 1.154,
+      "max": 2.505,
+      "mean": 1.716,
+      "source": "POST /v2/indigo/convert",
+      "note": "Fixed input (convert); full HTTP round trip."
+    },
+    "indigo.layout": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 10,
+      "p50": 1.112,
+      "p95": 1.256,
+      "min": 1.018,
+      "max": 1.256,
+      "mean": 1.147,
+      "source": "POST /v2/indigo/layout",
+      "note": "Fixed input (layout); full HTTP round trip."
+    },
+    "indigo.clean": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 10,
+      "p50": 1.039,
+      "p95": 1.377,
+      "min": 0.924,
+      "max": 1.377,
+      "mean": 1.103,
+      "source": "POST /v2/indigo/clean",
+      "note": "Fixed input (clean); full HTTP round trip."
+    },
+    "indigo.aromatize": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 10,
+      "p50": 1.231,
+      "p95": 1.521,
+      "min": 1.078,
+      "max": 1.521,
+      "mean": 1.247,
+      "source": "POST /v2/indigo/aromatize",
+      "note": "Fixed input (aromatize); full HTTP round trip."
+    },
+    "indigo.dearomatize": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 10,
+      "p50": 1.108,
+      "p95": 1.263,
+      "min": 1.021,
+      "max": 1.263,
+      "mean": 1.123,
+      "source": "POST /v2/indigo/dearomatize",
+      "note": "Fixed input (dearomatize); full HTTP round trip."
+    },
+    "indigo.calculate": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 10,
+      "p50": 0.901,
+      "p95": 1.044,
+      "min": 0.856,
+      "max": 1.044,
+      "mean": 0.931,
+      "source": "POST /v2/indigo/calculate",
+      "note": "Fixed input (calculate); full HTTP round trip."
+    },
+    "indigo.check": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 10,
+      "p50": 1.167,
+      "p95": 1.913,
+      "min": 1.064,
+      "max": 1.913,
+      "mean": 1.265,
+      "source": "POST /v2/indigo/check",
+      "note": "Fixed input (check); full HTTP round trip."
+    },
+    "indigo.render_svg": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 10,
+      "p50": 1.943,
+      "p95": 2.234,
+      "min": 1.781,
+      "max": 2.234,
+      "mean": 1.972,
+      "source": "POST /v2/indigo/render",
+      "note": "Fixed input (render_svg); full HTTP round trip."
+    },
+    "indigo.render_png": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 10,
+      "p50": 11.093,
+      "p95": 11.458,
+      "min": 10.744,
+      "max": 11.458,
+      "mean": 11.102,
+      "source": "POST /v2/indigo/render",
+      "note": "Fixed input (render_png); full HTTP round trip."
+    },
+    "indigo.calculate_cip": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 10,
+      "p50": 1.102,
+      "p95": 1.543,
+      "min": 1.034,
+      "max": 1.543,
+      "mean": 1.177,
+      "source": "POST /v2/indigo/calculate_cip",
+      "note": "Fixed input (calculate_cip); full HTTP round trip."
+    },
+    "indigo.automap": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 10,
+      "p50": 1.502,
+      "p95": 3.008,
+      "min": 1.373,
+      "max": 3.008,
+      "mean": 1.78,
+      "source": "POST /v2/indigo/automap",
+      "note": "Fixed input (automap); full HTTP round trip."
+    },
+    "indigo.all": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 110,
+      "p50": 1.212,
+      "p95": 11.093,
+      "min": 0.856,
+      "max": 11.458,
+      "mean": 2.233,
+      "source": "pooled successful Indigo operations",
+      "note": "Coarse aggregate across different operations; use the per-operation keys for diagnosis."
+    },
+    "filter.classify": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 10,
+      "p50": 141.536,
+      "p95": 302.29,
+      "min": 61.798,
+      "max": 302.29,
+      "mean": 139.763,
+      "source": "POST /v2/filter/classify",
+      "note": "Images: pilot; one warm-up at 207.837 ms."
+    },
+    "ocsr.cold.first_request": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 1,
+      "p50": 3474.512,
+      "p95": 3474.512,
+      "min": 3474.512,
+      "max": 3474.512,
+      "mean": 3474.512,
+      "source": "first POST /v2/ocsr/recognize on a fresh sidecar",
+      "note": "Single cold event: the request pays the OCSR model-pair load. Not a p50/p95 distribution (n=1)."
+    },
+    "ocsr.cold.spawn_to_response": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 1,
+      "p50": 3483.764,
+      "p95": 3483.764,
+      "min": 3483.764,
+      "max": 3483.764,
+      "mean": 3483.764,
+      "source": "spawn + health + first OCSR response",
+      "note": "Single cold event including process start and health (n=1)."
+    },
+    "ocsr.warm.recognize": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 10,
+      "p50": 1381.805,
+      "p95": 2766.552,
+      "min": 1054.725,
+      "max": 2766.552,
+      "mean": 1570.454,
+      "source": "POST /v2/ocsr/recognize after a separate warm-up",
+      "note": "Images: pilot; warm-up at cold first request."
+    },
+    "resources.rss.idle": {
+      "status": "measured",
+      "unit": "bytes",
+      "n": 1,
+      "value": 18911232,
+      "source": "sidecar child RSS after health"
+    },
+    "resources.rss.after_model_load": {
+      "status": "measured",
+      "unit": "bytes",
+      "n": 1,
+      "value": 94855168,
+      "source": "sidecar child RSS after the classifier warm-up"
+    },
+    "resources.rss.peak": {
+      "status": "measured",
+      "unit": "bytes",
+      "n": 1,
+      "value": 132587520,
+      "source": "peak RSS sampled during the workload"
+    },
+    "resources.cpu.seconds": {
+      "status": "measured",
+      "unit": "seconds",
+      "n": 1,
+      "value": 0.63,
+      "source": "filter.classify workload CPU time"
+    },
+    "resources.cpu.percent": {
+      "status": "measured",
+      "unit": "percent",
+      "n": 1,
+      "value": 99.03,
+      "source": "100% = one fully used core; the process may exceed 100% on multicore"
+    },
+    "resources.workload.request_ms": {
+      "status": "measured",
+      "unit": "ms",
+      "n": 10,
+      "p50": 62.799,
+      "p95": 67.118,
+      "min": 62.196,
+      "max": 67.118,
+      "mean": 63.479,
+      "source": "sidecar workload: filter.classify",
+      "note": "Request latency while RSS/CPU were sampled; not a model-quality metric."
+    },
+    "sizes.install.packages": {
+      "status": "measured",
+      "unit": "bytes",
+      "n": 1,
+      "value": 187382264,
+      "source": "sum of installer artifacts on disk",
+      "note": "Compressed installers, not the installed footprint."
+    },
+    "sizes.install.sidecar": {
+      "status": "measured",
+      "unit": "bytes",
+      "n": 1,
+      "value": 7114472,
+      "source": "release sidecar target/release/indigo-server"
+    },
+    "sizes.download.models": {
+      "status": "measured",
+      "unit": "bytes",
+      "n": 1,
+      "value": 323990208,
+      "source": "regular files under models"
+    },
+    "sizes.download.onnxruntime": {
+      "status": "measured",
+      "unit": "bytes",
+      "n": 1,
+      "value": 29345384,
+      "source": "regular files under .ort/linux-x86_64"
+    },
+    "sizes.download.total": {
+      "status": "measured",
+      "unit": "bytes",
+      "n": 1,
+      "value": 353335592,
+      "source": "models + ONNX Runtime",
+      "note": "Runtime-downloaded payload; excludes the installer."
+    }
+  },
+  "thresholds": {
+    "metrics": {
+      "startup.sidecar_health": {
+        "p50Pct": 25,
+        "p95Pct": 35
+      },
+      "indigo.convert": {
+        "p50Pct": 25,
+        "p95Pct": 35
+      },
+      "indigo.layout": {
+        "p50Pct": 25,
+        "p95Pct": 35
+      },
+      "indigo.clean": {
+        "p50Pct": 25,
+        "p95Pct": 35
+      },
+      "indigo.aromatize": {
+        "p50Pct": 25,
+        "p95Pct": 35
+      },
+      "indigo.dearomatize": {
+        "p50Pct": 25,
+        "p95Pct": 35
+      },
+      "indigo.calculate": {
+        "p50Pct": 25,
+        "p95Pct": 35
+      },
+      "indigo.check": {
+        "p50Pct": 25,
+        "p95Pct": 35
+      },
+      "indigo.render_svg": {
+        "p50Pct": 25,
+        "p95Pct": 35
+      },
+      "indigo.render_png": {
+        "p50Pct": 25,
+        "p95Pct": 35
+      },
+      "indigo.calculate_cip": {
+        "p50Pct": 25,
+        "p95Pct": 35
+      },
+      "indigo.automap": {
+        "p50Pct": 25,
+        "p95Pct": 35
+      },
+      "indigo.all": {
+        "p50Pct": 25,
+        "p95Pct": 35
+      },
+      "filter.classify": {
+        "p50Pct": 25,
+        "p95Pct": 35
+      },
+      "ocsr.warm.recognize": {
+        "p50Pct": 20,
+        "p95Pct": 30
+      },
+      "resources.workload.request_ms": {
+        "p50Pct": 25,
+        "p95Pct": 35
+      },
+      "resources.rss.peak": {
+        "valuePct": 15
+      },
+      "resources.cpu.percent": {
+        "valuePct": 25
+      },
+      "sizes.install.packages": {
+        "valuePct": 5
+      },
+      "sizes.install.sidecar": {
+        "valuePct": 5
+      },
+      "sizes.download.models": {
+        "valuePct": 5
+      },
+      "sizes.download.onnxruntime": {
+        "valuePct": 5
+      },
+      "sizes.download.total": {
+        "valuePct": 5
+      }
+    }
+  },
+  "history": [
+    {
+      "recorded_at": "2026-12-07T22:49:28.552Z",
+      "action": "initial-capture",
+      "status": "provisional",
+      "machine": "local-provisional",
+      "runnerClass": null,
+      "run": "2026-12-07T22-48-36-808Z",
+      "previous_status": null,
+      "previous_captured_at": null,
+      "reason": "provisional capture on the working developer host; no ubuntu-24.04 CI runner reachable from this checkout"
+    }
+  ],
+  "notes": [
+    "Metrics are copied from summary.json.metrics (ACT-02 shape): p50/p95 for timed metrics, value for sizes and RSS.",
+    "Only metrics listed in thresholds.metrics gate; ocsr.cold.* is recorded and reported but never gated.",
+    "Comparisons are valid only within machine.kind and machine.runnerClass; see docs/harness/perf.md."
+  ]
+}
