@@ -548,8 +548,8 @@ Commit only:
 - the activity's documentation updates: `docs/ROADMAP.md` (Phase D status),
   `docs/testing.md` §6.4 (parity harness contract and test count),
   `docs/verification.md` §2 "Model parity pilot (Phase D)" (run checklist and
-  result), `docs/CHECKPOINTS.md` C15 and `docs/architecture.md` (the Phase D
-  benchmark pointer).
+  result), the 0.x checkpoint history in `docs/history/0x-checkpoints.md` and
+  `docs/architecture.md` (the Phase D benchmark pointer).
 
 Do **not** commit the 166 MB classifier dataset, the 25 MB hand-drawn dataset,
 the toolchain checkout, any `.onnx` weight, converted PNGs or raw per-image

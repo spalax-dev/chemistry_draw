@@ -18,12 +18,12 @@
 7. `cargo test -p indigo-server` — all sidecar tests green
    (`LD_LIBRARY_PATH` must point at `src-tauri/lib/linux-x86_64`; the harness
    sets it for you).
-8. Review `docs/CHECKPOINTS.md` — mark the applicable boxes.
-9. `node --test scripts/lib/activity-policy.test.mjs` — policy tests green.
-   The harness runs the same command in block 3 and then validates
-   `activities.json` with `scripts/lib/activity-policy.mjs`, including
-   sequential status (no `in_progress`/`done` task while an earlier task is not
-   `done`).
+8. Review the applicable checkpoints: the 0.x history in
+   `docs/history/0x-checkpoints.md` and the harness gates in
+   `docs/harness/CHECKPOINTS.md` — mark the applicable boxes.
+9. Confirm the activity plan is valid: `node scripts/harness.mjs` validates
+   `activities.json`, the claim order and the activity's `touches`, and prints
+   `[BLOCKED]` instead of silently skipping a check.
 
 The one-shot equivalent is `pnpm run check` (typecheck + ESLint + Prettier) plus
 the Rust commands above; `node scripts/harness.mjs` runs everything. Vitest is
@@ -818,9 +818,9 @@ libfuse2 on the host)` line means the runtime was not the pinned static one.
 
 ---
 
-## 3. Reviewer checklist
+## 3. Owner verification checklist
 
-The reviewer agent must verify:
+Verify before asking the user to approve the story:
 
 - [ ] Harness passes (`node scripts/harness.mjs` exits 0)
 - [ ] TypeScript clean (`pnpm exec tsc --noEmit`)
@@ -829,10 +829,10 @@ The reviewer agent must verify:
 - [ ] Rust formatting clean (`cargo fmt --all --check`)
 - [ ] Clippy clean (`cargo clippy --workspace --all-targets -- -D warnings`)
 - [ ] Sidecar tests green (`cargo test -p indigo-server`)
-- [ ] Activity tasks are phased docs → test → implement → review, in order, and
-      `node --test scripts/lib/activity-policy.test.mjs` passes
-- [ ] Sequential status: no task is `in_progress` or `done` while an earlier
-      task is not `done`
+- [ ] Every activity was claimed, its first task is its documentation task, and
+      the tests activity precedes the implementation activity
+- [ ] `node scripts/harness.mjs --activity ACT-xx` ran after the executor
+      returned and no file outside the activity's `touches` changed
 - [ ] New behaviour has a test that would fail without the change
 - [ ] Save/Save As write `.ket` only; Export never changes path or format
 - [ ] File commands live in the File menu at the left of the tab strip (no

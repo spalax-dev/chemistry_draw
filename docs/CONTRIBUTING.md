@@ -9,7 +9,7 @@ are all welcome.
 
 - **Report a bug** — open an issue with what you expected, what happened, your
   OS, and the app version. Logs help a lot (see
-  [docs/DEVELOPMENT.md#logs-and-diagnostics](docs/DEVELOPMENT.md#logs-and-diagnostics)).
+  [docs/DEVELOPMENT.md#logs-and-diagnostics](DEVELOPMENT.md#logs-and-diagnostics)).
 - **Suggest an improvement** — open an issue describing the problem you want to
   solve or the workflow you want to improve.
 - **Improve docs** — clarify setup steps, fix mistakes, or add examples.
@@ -19,7 +19,7 @@ For larger changes, please open an issue first so we can align on the approach.
 
 ## Development setup
 
-See **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** for prerequisites, platform
+See **[docs/DEVELOPMENT.md](DEVELOPMENT.md)** for prerequisites, platform
 notes (Linux and Windows), how to build native libraries, run the app, and read
 diagnostics.
 
@@ -33,15 +33,16 @@ task dev
 
 ## Project workflow
 
-This repository follows a **docs → test → implement → review** flow for changes:
+This repository follows a **docs → test → implement** flow for changes, with the
+maintainer approving the result:
 
 1. **Docs** — describe the intended behavior in `README.md` and/or `docs/`.
 2. **Test** — add or update tests that cover the change (confirm they fail for
    the right reason before implementing).
 3. **Implement** — make the smallest change that satisfies the tests and docs.
-4. **Review** — verify the change against
-   [docs/verification.md](docs/verification.md) and
-   [docs/CHECKPOINTS.md](docs/CHECKPOINTS.md).
+4. **Verify** — run the gate below and check the applicable boxes in
+   [docs/harness/CHECKPOINTS.md](harness/CHECKPOINTS.md); the manual
+   verification steps are in [docs/verification.md](verification.md).
 
 The verification gate is:
 
@@ -58,10 +59,10 @@ ShellCheck as configured by the project.
 
 ## Coding and commit conventions
 
-- Follow [docs/conventions.md](docs/conventions.md) for style, layout, and
+- Follow [docs/conventions.md](conventions.md) for style, layout, and
   project rules.
 - Use **[Conventional Commits](https://www.conventionalcommits.org/)** and the
-  project's **[commit policy](docs/commit-policy.md)**. `feat`/`fix` are for
+  project's **[commit policy](commit-policy.md)**. `feat`/`fix` are for
   **product changes** that affect Chemistry Draw users and appear in
   releases/changelog; CI, Actions, agent harness, and repo tooling use
   `chore(ci)`, `build`, `docs`, etc.
@@ -71,7 +72,8 @@ ShellCheck as configured by the project.
 
 ## Pull requests
 
-- Base your work on the current `main` branch.
+- Base your work on the line the change targets: `main` for 0.x maintenance and
+  `develop` for 1.x integration.
 - Keep PRs small and scoped to one change when possible.
 - Include tests or a clear verification note for behavior changes.
 - Update docs when behavior, setup, or user-facing output changes.
@@ -81,4 +83,4 @@ ShellCheck as configured by the project.
 ## Getting help
 
 If you're unsure where to start, open an issue describing what you'd like to do.
-For architecture context, see [docs/architecture.md](docs/architecture.md).
+For architecture context, see [docs/architecture.md](architecture.md).

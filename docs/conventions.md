@@ -340,8 +340,9 @@ disk glyph.
 
 - `main` is the 0.x maintenance/support line; `develop` is the 1.x
   integration line (Imago removal, ONNX/models/OCSR/NuGet).
-- Base each activity branch/worktree on its target line: `main` for 0.x,
-  `develop` for 1.x. Never base a main-targeted activity on develop.
+- Base each story branch in the main checkout on its target line: `main` for
+  0.x, `develop` for 1.x. Never use `git worktree` or base a main-targeted story
+  on develop.
 - Merge back to the same line; do not cross-merge unless explicitly asked.
   Port individual fixes with a cherry-pick and preserve each line.
 

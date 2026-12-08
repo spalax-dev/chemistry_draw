@@ -35,7 +35,7 @@ Rules:
 ## Branch model (mandatory)
 
 Chemistry Draw has two maintained lines; choose the target line before creating
-any branch or worktree:
+any branch. Work in the main checkout, without `git worktree`:
 
 - **`main` — 0.x maintenance/support.** The line users run today: bug fixes,
   maintenance upgrades (including the Ketcher/Indigo/language E1) and releases.
@@ -45,14 +45,14 @@ any branch or worktree:
 
 Rules:
 
-- Create the activity's branch/worktree from the **target line**: `main` for a
-  0.x maintenance activity, `develop` for 1.x. **Never** base a main-targeted
-  activity on `develop`.
+- Create the story branch in the main checkout from the **target line**: `main`
+  for a 0.x maintenance story, `develop` for 1.x. Do not use `git worktree`, and
+  **never** base a main-targeted story on `develop`.
 - Merge the activity back to the same line. Do not cross-merge
   `main`/`develop` unless the user explicitly asks; port an individual fix with
   a cherry-pick and preserve each line's content.
-- Record the base branch in `progress/current.md` and the activity before
-  starting.
+- Record the base branch in `progress/current.md` before starting; the
+  orchestrator writes state, never the executor.
 - Reference: the build-layout activity was based on `main`, merged to `main`,
   then ported to `develop`. E1 is main-only; it is not merged into `develop`.
 

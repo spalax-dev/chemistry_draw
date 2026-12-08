@@ -322,9 +322,9 @@ environment cannot drive the WebView. The user's pass uses §10.
 - **ACT-02 closed on recorded RED evidence.** The harness has no tests-first
   mode; this is a known harness gap, not a skipped gate.
 - **Packaged Indigo reports `1.51.0-dev.1`.** The builder image's Indigo differs
-  from the `1.49.0` pinned in `docs/CHECKPOINTS.md` C6 and the Windows fetch
-  script. US-01 did not change the native library pin; packaging/tooling drift
-  belongs to US-10.
+  from the `1.49.0` pinned in the 0.x checkpoint history
+  (`docs/history/0x-checkpoints.md`, C6) and the Windows fetch script. US-01 did
+  not change the native library pin; packaging/tooling drift belongs to US-10.
 
 ### 9.6 Close-gate hygiene (ACT-08)
 

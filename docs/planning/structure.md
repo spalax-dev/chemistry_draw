@@ -102,7 +102,8 @@
 │   ├── RELEASING.md              SemVer and line rules
 │   ├── commit-policy.md
 │   ├── CONTRIBUTING.md
-│   ├── CHECKPOINTS.md
+│   ├── history/
+│   │   └── 0x-checkpoints.md     0.x checkpoint history
 │   ├── KETCHER-BUG-parametrizeUrl.md
 │   ├── assets/                   backstage.png and editor-tabs.png (0.1.8 baseline)
 │   ├── benchmarks/               model parity and OCSR tail reports
@@ -115,7 +116,7 @@
 │       ├── contracts.md
 │       ├── c4/                   context, container, component
 │       ├── sequences/            recognition, model setup, backstage/file workflow
-│       └── adr/                  decisions 0001-0009
+│       └── adr/                  decisions 0001-0014
 ├── scripts/                      harness, packaging, native-lib tooling
 │   ├── harness.mjs / harness-lib.mjs / build_harness.mjs
 │   ├── docsgen.sh                TypeDoc + rustdoc

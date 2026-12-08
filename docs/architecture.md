@@ -4,11 +4,11 @@
 
 ## Delivery order
 
-Changes land as **docs → test → implement → review**: documentation defines the
-contract, a failing test proves the gap, the minimal implementation closes it,
-and the reviewer verifies the result. `node scripts/harness.mjs` enforces the
-task phases declared in `activities.json` (docs-only activities run
-docs → review).
+Changes land as **docs → test → implement** inside the selected story:
+documentation defines the contract, a failing test proves the gap, and the
+minimal implementation closes it. The user approves the story; there is no agent
+reviewer. `node scripts/harness.mjs` enforces the activity order, claims and
+`touches` described in `docs/harness/development.md`.
 
 ---
 
