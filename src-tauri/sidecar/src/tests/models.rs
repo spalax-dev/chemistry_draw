@@ -795,7 +795,9 @@ fn bundled_catalog_pins_the_classifier_artifact() {
         "the provenance source is the pinned Hugging Face repository"
     );
     assert_eq!(model.preprocessing, "runtime_default");
-    assert_eq!(model.threshold, Some(0.000089));
+    // Calibrated 2026-12-08 on the curated classifier split (ADR 0014);
+    // structure iff score <= threshold.
+    assert_eq!(model.threshold, Some(0.9999986834981792));
     assert_eq!(model.artifacts.len(), 1);
 
     let artifact = &model.artifacts[0];

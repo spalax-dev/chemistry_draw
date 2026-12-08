@@ -7,7 +7,7 @@
       "license": "MIT",
       "source": "https://huggingface.co/spalax-dev/chemistry-draw-ocsr",
       "preprocessing": "runtime_default",
-      "threshold": 0.000089,
+      "threshold": 0.9999986834981792,
       "artifacts": [
         {
           "role": "classifier",
