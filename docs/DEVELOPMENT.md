@@ -4,17 +4,10 @@ This project uses [Tauri](https://v2.tauri.app/), a Rust + Web frontend. For loc
 
 ## Workflow
 
-Every change follows **docs → test → implement → review**:
-
-1. Update the docs (`README.md`, `docs/`) describing the behaviour.
-2. Add the failing test and confirm RED (`docs/testing.md`).
-3. Write the minimal implementation; confirm GREEN, then refactor.
-4. Review against `docs/verification.md` and `docs/CHECKPOINTS.md`.
-
-`node scripts/harness.mjs` is the gate: its block 3 runs
-`node --test scripts/lib/activity-policy.test.mjs` and validates the task
-`phase` order in `activities.json` with `scripts/lib/activity-policy.mjs`.
-Docs-only activities (`type: "docs"`) run docs → review and skip test/implement.
+This page covers the product dependencies and the local development
+environment. The stage model, story planning, activity claims, batch scheduling
+and the documentation/test order live in `docs/harness/development.md`; the
+gates and commands live in `docs/harness/verification.md`.
 
 ## Toolchain versions (single source of truth)
 

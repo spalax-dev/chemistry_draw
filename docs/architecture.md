@@ -530,6 +530,8 @@ implemented filter gate, the Ketcher-compatible job adapter and the re-enabled
 Recognize UI on top of it. Model download (B3) is delivered by activity 11, its
 first-run setup UI by activity 12 and its packaged clean-install validation by
 activity 13; all three are documented in the Model delivery subsection below.
+**B1, B2 and B3 are delivered on the 1.x line** (B1/B2 complete 2026-11-11/13,
+B3 complete 2026-11-15).
 
 ### Runtime
 
@@ -630,11 +632,14 @@ does not change the classifier entry or the schema version.
 
 ### Model delivery (B3)
 
-> **Status:** activity 11 (`phase-b3-model-download`) delivers the backend
-> contract below; activity 12 (`phase-b3-setup-ui`) delivers the first-run
-> setup UI at the end of this section; activity 13 (`phase-b3-clean-install`)
-> validates the packaged clean install. B3 is complete only when that
-> validation passes.
+> **Status: complete (2026-11-15).** Activity 11
+> (`phase-b3-model-download`) delivered the backend contract below; activity 12
+> (`phase-b3-setup-ui`) delivered the first-run setup UI at the end of this
+> section; activity 13 (`phase-b3-clean-install`) validated the packaged clean
+> install (rebuilt `.deb`/`.rpm`/AppImage and NSIS payloads with no model
+> weights, the packaged sidecar downloading/verifying from Hugging Face on an
+> empty model root, and the Windows CI `/v2/models` + `/v2/info` smoke). B3 is
+> delivered on the 1.x line, not in the released `0.1.8` 0.x baseline.
 
 A clean install ships **no model weights**. The sidecar owns the catalog and the
 downloader; the Tauri host only supplies the model root. Downloading is
@@ -970,9 +975,10 @@ Both families are downloaded from
 
 #### Model setup UI (B3)
 
-> **Status:** activity 12 (`phase-b3-setup-ui`) delivers this contract. It is
-> the user-facing half of B3; the routes and state machine above are its
-> backend.
+> **Status: complete (2026-11-15).** Activity 12 (`phase-b3-setup-ui`)
+> delivered this contract — the user-facing half of B3, on top of the routes and
+> state machine above. The post-B3 polish (`fb16451`) added the attention
+> override and hid the entry on a healthy install.
 
 **Why a dialog.** A clean install has no recognition models, so the first run
 must explain the download before anything happens. The app does not render its
@@ -1275,7 +1281,11 @@ the contract, not an afterthought of the dev checkout:
   path creates a manifest or contacts Hugging Face.
 - **First status is not ready.** `GET /v2/models` answers `200` with
   `catalog_version: 1`, `ready: false`, `manifest_present: false`,
-  `installed_bytes: 0`, `total_bytes: 323987190`, both models
+  `installed_bytes: 0`, `total_bytes: 323987190` (the catalog sum; the
+  authoritative `perf/baseline.json` records `sizes.download.models` as
+  323,990,208 B because it also counts the 3,018 B generated manifest — those
+  size figures are measured but provisional until re-captured for a release),
+  both models
   `installed: false` with their `missing` lists and `download.state: "idle"`.
   `/v2/info` advertises `imago_versions: []`, so Ketcher disables Recognize,
   while Indigo keeps serving. The setup UI sees `ready: false` and auto-opens
@@ -1306,10 +1316,13 @@ the contract, not an afterthought of the dev checkout:
   `GET /v2/models` status and `/v2/info` `imago_versions: []`; the previous
   expectation of `local-ocsr` on a model-less runner is obsolete. It never
   downloads the ~324 MB payload.
-- **Sizes are recorded.** The measured artifact sizes, the absence/presence
-  inspection and the packaged clean-root download/verify/recognize evidence
+- **Sizes are recorded.** The measured artifact sizes and the
+  absence/presence inspection and the packaged clean-root
+  download/verify/recognize evidence
   live in `docs/verification.md` §2 "Clean install (B3)" and in the B3 package
-  size table in `docs/ROADMAP.md`.
+  size table in `docs/ROADMAP.md`. Those package sizes are **measured but
+  provisional** for the 2026-11 builds; the canonical performance baseline is
+  `perf/baseline.json`, gated per `docs/harness/perf.md`.
 
 ### Classifier tensor contract
 
@@ -1990,8 +2003,8 @@ classifier answer `503`.
 ONNX Runtime 1.31 needs **glibc 2.28** and **GLIBCXX 3.4.22**, below the Debian
 12 builder (glibc 2.36, GLIBCXX 3.4.30), so the application floor stays
 **glibc 2.36**. Model weights remain **not bundled**: no `.onnx` file or
-`manifest.json` is shipped in any artifact; model download is delivered by B3
-(section 7).
+`manifest.json` is shipped in any artifact; B3 delivers model download on demand
+(§7).
 
 ---
 

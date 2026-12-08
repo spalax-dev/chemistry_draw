@@ -1,15 +1,15 @@
 # Chemistry Draw — Roadmap
 
-> Living on the `develop` branch. Grounded in the current state of the repo (Nov 2026): Tauri v2 shell + `ketcher-react/core` 3.21.0 (patched for `parametrizeUrl` only; upstream fix ships in `3.22.0-rc.1`, tracked in [epam/ketcher#12552](https://github.com/epam/ketcher/pull/12552)), and a local Rust sidecar exposing **Indigo, the B1 ONNX classifier gate and B2 OCSR recognition**. Phase A shipped Imago-free builds on Windows and Linux; B2 re-enables _Recognize Molecule_ through the local filter → OCSR → Indigo pipeline and its Ketcher-compatible job shim.
+> Living on the `develop` branch. Grounded in the current state of the repo (Nov 2026): Tauri v2 shell + `ketcher-react/core` 3.21.0 (patched for `parametrizeUrl` only; upstream fix ships in `3.22.0-rc.1`, tracked in [epam/ketcher#12552](https://github.com/epam/ketcher/pull/12552)), and a local Rust sidecar exposing **Indigo, the B1 ONNX classifier gate and B2 OCSR recognition**. Phase A shipped Imago-free builds on Windows and Linux; **B1, B2 and B3 are delivered on the 1.x line** (they are not part of the released `0.1.8` 0.x baseline): B2 re-enables _Recognize Molecule_ through the local filter → OCSR → Indigo pipeline and its Ketcher-compatible job shim, and B3 delivers the opt-in model download and first-run setup.
 
 ## Overview
 
 | Phase  | Goal                                                                          | Depends on               | Outcome                                                                                             |
 | ------ | ----------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------- |
 | **A**  | Remove Imago dependency entirely                                              | —                        | Smaller, simpler packages; Imago-free release on all platforms                                      |
-| **B1** | Filter model: molecule present vs. not                                        | A (recommended)          | ONNX foundation + classifier endpoint (in progress)                                                 |
-| **B2** | OCSR model: image → structure                                                 | B1                       | Local end-to-end image→molfile (replaces Imago recognition)                                         |
-| **B3** | Remote model delivery from Hugging Face + first-run UX                        | B2                       | Lightweight installers; on-demand download + progress/setup UI                                      |
+| **B1** | Filter model: molecule present vs. not                                        | A (recommended)          | ONNX foundation + classifier endpoint (delivered on 1.x)                                            |
+| **B2** | OCSR model: image → structure                                                 | B1                       | Local end-to-end image→molfile (delivered on 1.x; replaces Imago recognition)                       |
+| **B3** | Remote model delivery from Hugging Face + first-run UX                        | B2                       | Lightweight installers; on-demand download + progress/setup UI (delivered on 1.x)                   |
 | **C**  | Update Ketcher + enable language selector                                     | Upstream Ketcher release | Drop local patch; ship Ketcher with i18n/language picker config                                     |
 | **D**  | Live local functional review                                                  | B2/B3 + C as available   | Real-use validation and a prioritized backlog for what’s next (in progress: live functional review) |
 | **E**  | Complete release integration (Ketcher/Indigo, main sync, validation, rebrand) | C + main sync            | One validated, rebranded release; gates the next release                                            |
@@ -29,7 +29,9 @@ the payloads are inspected for Imago/OpenCV leftovers. The measured before/after
 package sizes are recorded below.
 
 > Package sizes (before → after), measured on 2026-11-10 with `task packages`
-> inside the rebuilt `chemistry-builder` image:
+> inside the rebuilt `chemistry-builder` image. These are **historical,
+> measured** package comparisons (not a performance gate; the canonical
+> baseline is `perf/baseline.json`):
 >
 > | Artifact | 0.1.0 (Imago era) | 0.1.6 (Imago-free) | Δ bytes     | Δ MB   | Δ %     |
 > | -------- | ----------------- | ------------------ | ----------- | ------ | ------- |
@@ -72,10 +74,10 @@ package sizes are recorded below.
 
 **Goal:** given an input image, decide whether it contains a **chemical structure**; reject non-molecule images locally with a user-meaningful result before any OCSR work happens.
 
-**Status: in progress (started 2026-11-11).** Activity 3 (`phase-b1-onnx-filter`) is complete: the ONNX Runtime foundation (`ort` 2.0.0-rc.15, CPU, one intra-op thread, lazy cached sessions, **dynamic runtime loading**), the gitignored `models/` layout with a checksummed manifest, the DECIMER image classifier with `runtime_default` preprocessing, and `POST /v2/filter/classify` (raw image, 10 MiB cap, 400/413/503) are in place. Activity 7 (`ship-onnx-runtime`) delivers the runtime shipment: pinned, SHA-256-verified ONNX Runtime **1.31.0** on Linux (builder image → `task libs`/packages) and Windows (`fetch-windows-libs.ps1`), symlink-preserving `cp -a` copies, host `ORT_DYLIB_PATH` resolution (debug `.ort/<platform>` override → bundled `lib/<platform>`; release bundled), and no link-time dependency. The payloads carry one real `libonnxruntime.so.1.31.0` plus its `.so.1`/`.so` symlinks and the measured size delta is recorded below. The Phase D model-parity pilot completed on 2026-11-17 with both gates passing and the classifier threshold retained (`docs/benchmarks/model-parity.md` §4). Still open: asserting the fixed classifier input names at load time (B3 hardening) and B2 (OCSR + UI wiring).
+**Status: complete — delivered on the 1.x line** (activity 3 `phase-b1-onnx-filter`, 2026-11-11; runtime shipment by activity 7 `ship-onnx-runtime`; classifier threshold calibrated by US-08 on 2026-12-08). Activity 3 delivered: the ONNX Runtime foundation (`ort` 2.0.0-rc.15, CPU, one intra-op thread, lazy cached sessions, **dynamic runtime loading**), the gitignored `models/` layout with a checksummed manifest, the DECIMER image classifier with `runtime_default` preprocessing, and `POST /v2/filter/classify` (raw image, 10 MiB cap, 400/413/503). Activity 7 delivered the runtime shipment: pinned, SHA-256-verified ONNX Runtime **1.31.0** on Linux (builder image → `task libs`/packages) and Windows (`fetch-windows-libs.ps1`), symlink-preserving `cp -a` copies, host `ORT_DYLIB_PATH` resolution (debug `.ort/<platform>` override → bundled `lib/<platform>`; release bundled), and no link-time dependency. The payloads carry one real `libonnxruntime.so.1.31.0` plus its `.so.1`/`.so` symlinks and the measured size delta is recorded below. The Phase D model-parity pilot completed on 2026-11-17 with both gates passing (§Phase D; those parity figures are historical). The fixed classifier input/output names, shapes and dtypes are asserted at load time against the graph, so a contract mismatch is an actionable `503` rather than a silent fallback.
 
 - Runtime decided: **ONNX Runtime** via `ort` 2.0.0-rc.15, CPU only, loaded dynamically (`load-dynamic` + `ORT_DYLIB_PATH`); no Python and no TensorFlow at runtime. B1 ships the pinned 1.31.0 native library; model weights stay download-only (B3).
-- Package-size delta, measured with `task packages` inside the rebuilt `chemistry-builder` image (baseline: runtime-free 0.1.6). The delta is measured after restoring the symlink chain in the deb/rpm payloads; Tauri's resource copier dereferences symlinks, so `scripts/repack-native-payload.sh` repacks them with gzip payloads.
+- Package-size delta, measured with `task packages` inside the rebuilt `chemistry-builder` image (baseline: runtime-free 0.1.6). These are **measured but provisional** package figures for that build, not a performance gate; the canonical baseline is `perf/baseline.json` (`docs/harness/perf.md`). The delta is measured after restoring the symlink chain in the deb/rpm payloads; Tauri's resource copier dereferences symlinks, so `scripts/repack-native-payload.sh` repacks them with gzip payloads.
 
 > | Artifact | 0.1.6 (no runtime) | Activity 7 (runtime shipped) | Δ bytes    | Δ MB   |
 > | -------- | ------------------ | ---------------------------- | ---------- | ------ |
@@ -89,7 +91,7 @@ package sizes are recorded below.
 > ~11 MB). No model weights are bundled.
 
 - I/O contract: raw image → `contains_molecule`, `category`, `score`, `threshold`, `logit` and a `model` id. Low score means structure (`score <= 0.9999986834981792`, the calibrated threshold).
-- Local evaluation: the frozen upstream evaluation (binary accuracy 0.7679, AUC 0.603, p50 49 ms / p95 206 ms on CPU) is recorded. The Phase D model-parity pilot (2026-11-17) reproduced the FP16 same-pilot reference exactly (166/228, 300/300 same-ID agreement) and retained the then-current `0.000089`; US-08 later replaced it with the calibrated `0.9999986834981792` (recall 0.9632, precision 0.7491, F1 0.8428 — `docs/benchmarks/threshold-calibration.md`).
+- Local evaluation (historical, 2026-11): the frozen upstream evaluation (binary accuracy 0.7679, AUC 0.603, p50 49 ms / p95 206 ms on CPU) is recorded. The Phase D model-parity pilot (2026-11-17, historical: one developer laptop) reproduced the FP16 same-pilot reference exactly (166/228, 300/300 same-ID agreement) and retained the then-current `0.000089`; US-08 later replaced it with the calibrated `0.9999986834981792` (live value in the manifest; recall 0.9632, precision 0.7491, F1 0.8428 — `docs/benchmarks/threshold-calibration.md`).
 - **Known limitation:** binary only — 146 of 250 multi-molecule images (~58%) are classified `no-structure`, and no confidence gate applies.
 - **DoD:** deterministic local inference, documented model/version/source, tests/eval passing on positives and negatives, no network dependency.
 
@@ -97,17 +99,16 @@ package sizes are recorded below.
 
 **Goal:** full local conversion pipeline: filter-approved image → **SMILES**.
 
-**Status: in progress (started 2026-11-12).** Activity 8
+**Status: complete — delivered on the 1.x line** (2026-11-13). Activity 8
 (`phase-b2-ocsr-inference`) delivered the inference foundation: the single-model
 decision, the manifest extension, the DECIMER preprocessing, the
 encoder/decoder contract, greedy decoding and `POST /v2/ocsr/recognize`,
 including the `422` incomplete case. Activity 9 (`phase-b2-recognize-e2e`)
-implements the rest: the filter gate, OCSR incomplete gating (confidence became
-informational in ADR 0014), SMILES → V2000 molfile through Indigo, Ketcher's
-compatible
+delivered the rest, final review included: the filter gate, OCSR incomplete
+gating (confidence became informational in ADR 0014), SMILES → V2000 molfile
+through Indigo, Ketcher's compatible
 `POST /v2/imago/uploads` + `GET /v2/imago/uploads/{id}` job protocol, and the
-_Recognize Molecule_ UI with friendly failure dialogs. All activity 9 tasks are
-done except the final review, which is pending.
+_Recognize Molecule_ UI with friendly failure dialogs.
 
 - **Model selection (decided 2026-11-12):** one model, the DECIMER v2
   **hand-drawn FP32** export (`ocsr-handdrawn-fp32`, provenance
@@ -157,8 +158,7 @@ done except the final review, which is pending.
   `Contrast(1.8)`, resize rules, border crop, central square, brightness 1.6,
   512×512 LANCZOS, ImageNet normalization). Tokenizer: skip pad/start/end and
   remap `!$^<>?£¢€§` → `1234567890`.
-- **Known limits:** canonical accuracy 0.7300 on the hand-drawn evaluation;
-  CPU latency p50 1115 ms / p95 2156 ms; a truncated decode is an error, never
+- **Known limits:** canonical accuracy 0.7300 on the historical hand-drawn evaluation; historical single-machine CPU latency p50 1115 ms / p95 2156 ms (the canonical baseline is now `perf/baseline.json`, `docs/harness/perf.md`); a truncated decode is an error, never
   a partial SMILES. The filter's multi-molecule false negatives (146 of 250,
   ~58%) still apply, so "no molecule" is not proof that no structure exists.
   Session loading is lazy, so startup and health stay fast.
@@ -173,7 +173,7 @@ done except the final review, which is pending.
 
 **Goal:** keep distributables small by fetching the two model weight sets (filter + OCSR) on demand.
 
-**Status: complete (2026-11-15).** Activity 11
+**Status: complete — delivered on the 1.x line (2026-11-15).** Activity 11
 (`phase-b3-model-download`) delivered the backend: the bundled catalog with the
 pinned Hugging Face URLs, sizes, SHA-256 values and licenses; the streaming
 downloader (`.part`, HTTP Range resume, SHA-256, atomic install, disk-space and
@@ -198,6 +198,9 @@ GUI check passed on the user's machine.
 
 > Package sizes (0.1.7, clean-install validation, measured on 2026-11-14 with
 > `task packages`). Baseline: 0.1.6, which already shipped the ONNX Runtime.
+> These are **measured but provisional** figures for that build, not a
+> performance gate; the canonical baseline is `perf/baseline.json`
+> (`docs/harness/perf.md`).
 >
 > | Artifact | 0.1.6 baseline | 0.1.7      | Δ bytes    |
 > | -------- | -------------- | ---------- | ---------- |
@@ -242,7 +245,9 @@ complete (`docs/benchmarks/model-parity.md` §4): the frozen `pilot300` splits
 for the two shipped models through the sidecar, compared with the
 decimer-onnx-toolchain's frozen predictions (toolchain commit `c2265a6d`).
 Both gates passed — classifier 0.7281 (166/228, 300/300 same-ID agreement) and
-OCSR canonical 0.7276 (211/290) — so the then-current `0.000089` and `0.901`
+OCSR canonical 0.7276 (211/290); these are **historical pilot results** from one
+developer laptop, not the performance baseline (`perf/baseline.json`,
+`docs/harness/perf.md`). The then-current `0.000089` and `0.901`
 were retained for that pilot (historical); US-08 later calibrated the classifier
 to `0.9999986834981792` and kept `0.901` as an informational warning cut
 (`docs/benchmarks/threshold-calibration.md`). The
@@ -307,13 +312,18 @@ Models dialog. Resolve conflicts with the custom Save/New/Export/Models
 entries. **Breaking if the current workflow is removed:** evaluate at merge and
 mark the commit accordingly.
 
-### E3 — Performance tests
+### E3 — Performance gate on the reference VM
 
-Add repeatable measurements for startup, drawing/Indigo operations, filter and
-OCSR latency (p50/p95), memory/CPU, and install/download size. Reuse the
-`scripts/model-parity.mjs` harness and the Phase D pilot where possible; record
-a baseline and regression thresholds. This turns the ad-hoc latency findings
-(classifier 124.4/425.9 ms, OCSR 1681.7/3557.0 ms) into a gate.
+The measurement harness and the gate are already delivered by US-02/ADR 0013
+(`scripts/perf/measure.mjs`, `scripts/perf/check.mjs`, `perf/baseline.json`,
+`docs/harness/perf.md`): startup, drawing/Indigo operations, filter and warm OCSR
+p50/p95, cold OCSR, memory/CPU and install/download sizes are measured, and only
+the reference-VM baseline gates. What remains for E is procedural: run the gate
+on the reference VM before the release, and re-capture the baseline when an E
+change (Ketcher/Indigo, packaging or models) moves the numbers, recording any
+accepted regression in its history. The older ad-hoc pilot figures (classifier
+124.4/425.9 ms, OCSR 1681.7/3557.0 ms) are historical context from
+`docs/benchmarks/model-parity.md`, not the gate.
 
 ### E4 — `main`: folder/code refactor, performance and small UI fixes
 
@@ -365,18 +375,19 @@ errors consistent with the new copy.
 
 ## Suggested immediate next step
 
-Phase A is complete (Imago removed, lighter artifacts published), **B1** is
-delivered (ONNX Runtime foundation and the classifier endpoint), and **B2** is
-delivered (hand-drawn OCSR, the filter and `imago/uploads` compatibility job and
-the _Recognize Molecule_ UI, with `0.901` as an informational confidence
-warning).
-**B3 is complete** (2026-11-15): the model catalog/downloader, the first-run
-setup UI and the clean-install validation are in place. **Phase D is in
-progress**: the model-parity pilot and the OCSR incomplete-tail fix are complete
-and committed (`docs/benchmarks/model-parity.md`,
-`docs/benchmarks/ocsr-tail-fix.md`); the live functional review remains.
-**Phase E is the complete-release backlog** (Ketcher/Indigo stable, `main`
-backstage/refactor sync, performance tests, Windows/Linux VM validation,
-Playwright integration tests, rebranding, logs/feedback), with Phase C folded
-into E1. **No release until D and E1-E7 are complete**; the rebuilt 0.1.7
-packages are internal verification builds only.
+Phase A is complete (Imago removed, lighter artifacts published), and **B1,
+B2 and B3 are delivered on the 1.x line** (not yet released; `0.1.8` remains the
+released 0.x baseline): B1 ships the ONNX Runtime foundation and the classifier
+endpoint (calibrated threshold `0.9999986834981792`), B2 ships the hand-drawn
+OCSR, the filter, the `imago/uploads` compatibility job and the _Recognize
+Molecule_ UI (with `0.901` as an informational confidence warning), and **B3**
+(2026-11-15) adds the model catalog/downloader, the first-run setup UI and the
+clean-install validation. **Phase D is in progress**: the model-parity pilot and
+the OCSR incomplete-tail fix are complete and committed
+(`docs/benchmarks/model-parity.md`, `docs/benchmarks/ocsr-tail-fix.md`); the live
+functional review remains. **Phase E is the complete-release backlog**
+(Ketcher/Indigo stable, `main` backstage/refactor sync, the reference-VM
+performance gate, Windows/Linux VM validation, Playwright integration tests,
+rebranding, logs/feedback), with Phase C folded into E1. **No release until D and
+E1-E7 are complete**; the rebuilt 0.1.7 packages are internal verification builds
+only.

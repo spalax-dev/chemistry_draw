@@ -26,10 +26,11 @@
    vocabulary) and self-skip when those files are absent. The Recognize
    Molecule success/rejection tests use the same gate; the job store, upload
    protocol, 404 and missing-model tests always run.
-9. Review `docs/CHECKPOINTS.md` — mark the applicable boxes.
-10. Activity lifecycle, claims and `touches`: see
-    `docs/harness/verification.md`. The v1 `activity-policy` scripts and the
-    `phase`/`reviewer` task model no longer exist.
+9. Review the applicable checkpoints: the 0.x history in
+   `docs/history/0x-checkpoints.md` and the harness gates in
+   `docs/harness/CHECKPOINTS.md`.
+10. Activity lifecycle, claims, `touches` and the story approval: see
+    `docs/harness/verification.md`.
 
 The one-shot equivalent is `pnpm run check` (typecheck + ESLint + Prettier) plus
 the Rust commands above; `node scripts/harness.mjs` runs everything. `pnpm test`
@@ -1201,7 +1202,8 @@ present.
 
 ### Ketcher 3.21 / Indigo 1.49 adoption (US-07)
 
-The story checkpoint is C17 in `docs/CHECKPOINTS.md`. Its automated half was run
+The story checkpoint is C18 (E1 Ketcher 3.21 / Indigo 1.49) in
+`docs/history/0x-checkpoints.md`. Its automated half was run
 on the `us-07-ketcher-321` branch; its manual half is **pending** until a
 packaged build is exercised. A command not listed as run here is not green.
 
@@ -1261,7 +1263,8 @@ gate, not a CI step:
 
 ### Toolchain drift (US-10)
 
-The story checkpoint is C18 in `docs/CHECKPOINTS.md`. It keeps one toolchain
+The story checkpoint is C17 (Toolchain and security baseline, 0.x) in
+`docs/history/0x-checkpoints.md`. It keeps one toolchain
 source of truth (`.nvmrc` for Node, `packageManager` for pnpm) across the
 workflows, the composite actions and the builder image (ADR 0012), covers
 `develop` in `ci.yml`, and trims the capability set to the file-picker dialogs.
@@ -1301,10 +1304,10 @@ or network, and runs as part of the suite above.
 
 ---
 
-## 3. Reviewer checklist
+## 3. Verification checklist
 
-Verify before closing (there is no reviewer agent in the two-stage harness; the
-gates and the story approval are described in `docs/harness/verification.md`):
+Verify before closing (the gates and the user approval are described in
+`docs/harness/verification.md`):
 
 - [ ] Harness passes (`node scripts/harness.mjs` exits 0)
 - [ ] TypeScript clean (`pnpm exec tsc --noEmit`)
@@ -1314,8 +1317,7 @@ gates and the story approval are described in `docs/harness/verification.md`):
 - [ ] Clippy clean (`cargo clippy --workspace --all-targets -- -D warnings`)
 - [ ] Sidecar tests green (`cargo test -p indigo-server`)
 - [ ] Activity order, claims, `touches` and story approval follow
-      `docs/harness/verification.md`; the v1 phases, reviewer agent and
-      `activity-policy` scripts are retired
+      `docs/harness/verification.md`
 - [ ] New behaviour has a test that would fail without the change
 - [ ] Model delivery is verified: empty-root status, opt-in
       download/resume/cancel/verify, generated schema-1 manifest, app-data root,
@@ -1347,7 +1349,8 @@ gates and the story approval are described in `docs/harness/verification.md`):
       from `.nvmrc` and pnpm from `packageManager`, `ci.yml` covers `main` and
       `develop`, the builder pins Node 24 and `pnpm@12.21.0`, and the capability
       set keeps only `dialog:allow-open`/`dialog:allow-save` (no
-      `dialog:allow-message`); see `docs/CHECKPOINTS.md` C18
+      `dialog:allow-message`); see the toolchain/security baseline checkpoint
+      in `docs/history/0x-checkpoints.md`
 - [ ] When `models/` exists, model-gated tests pass with `--include-ignored`
 - [ ] No ONNX model file is committed or bundled; the shipped
       `libonnxruntime` 1.31.0 comes only from the builder image / Windows fetch

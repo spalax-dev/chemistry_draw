@@ -5,34 +5,23 @@
 
 ---
 
-## 0. Delivery order: docs → test → implement → review
+## 0. Delivery order: docs → test → implement
 
-Every change follows this order; a test is never written before the docs that
-define the contract, and implementation never starts before a failing test
-exists.
+Story planning, activity claims, batch scheduling and the documentation step
+belong to the harness: see `docs/harness/development.md` and
+`docs/harness/testing.md`. This page keeps the product rule that survives them:
+a test is never written after the implementation it is meant to protect.
 
 1. **Docs** — real work, not an afterthought: update `README.md`,
    `docs/architecture.md`, `docs/conventions.md`, `docs/verification.md` or
-   `docs/CHECKPOINTS.md` as the change requires, and describe the expected
-   behaviour and how it will be verified.
+   `docs/history/0x-checkpoints.md` as the change requires, and describe the
+   expected behaviour and how it will be verified.
 2. **Test** — add the failing test and confirm RED (section 2).
 3. **Implement** — write the minimal code to make it pass, confirm GREEN, then
    refactor.
-4. **Review** — the reviewer checks the docs, the RED→GREEN evidence, the phase
-   order and the harness (`docs/verification.md`).
 
-Enforcement:
-
-- Every task in `activities.json` declares `phase`:
-  `docs | test | implement | review`.
-- `scripts/lib/activity-policy.mjs` validates the phase order
-  (non-decreasing) and the agent mapping. `node scripts/harness.mjs` runs it
-  and `scripts/lib/activity-policy.test.mjs` before allowing work to proceed.
-- **Docs-only exception**: an activity with `type: "docs"` runs `docs` →
-  `review` and must not contain `test` or `implement` tasks.
-
-The reviewer rejects work with no docs task, no failing test before the
-implementation, or phases out of order.
+The activity documentation step, the tests activity before the implementation
+activity and the user approval are enforced by the harness.
 
 ---
 
@@ -58,12 +47,8 @@ the contract; the code is what makes it pass.
 4. **Run → confirm GREEN**.
 5. **Refactor** (tests stay green).
 
-Enforcement:
-
-- A task may be `in_progress` or `done` only when every earlier task in the
-  activity is `done` (docs → test → implement → review).
-- The reviewer asks: _"would this test have failed before the implementation?"_
-  If not, the test was not written first (or is too weak) — reject.
+Check: _"would this test have failed before the implementation?"_ If not, it
+was not written first (or is too weak) — rewrite it.
 
 ---
 

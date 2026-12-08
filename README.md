@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/spalax-dev/chemistry_draw/releases">Download</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a> ·
+  <a href="docs/CONTRIBUTING.md">Contributing</a> ·
   <a href="LICENSE">License</a>
 </p>
 
@@ -91,7 +91,7 @@ is normally included with Windows 10/11.
 
 Contributions are welcome — bug reports, ideas, docs, and code.
 
-- Read [docs/CONTRIBUTING.md](CONTRIBUTING.md) for how to get involved.
+- Read [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for how to get involved.
 - Building from source or working on the codebase? See
   [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
