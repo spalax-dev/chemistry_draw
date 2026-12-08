@@ -239,14 +239,20 @@ control hardcodes `POST /v2/imago/uploads` and polls
 `GET /v2/imago/uploads/{id}`. The sidecar accepts the image, stores it in the job
 store, and a blocking worker runs:
 
-1. the ONNX binary filter (`contains_molecule`);
-2. the hand-drawn OCSR encoder/decoder, with a repetition guard and a confidence
-   gate;
+1. the ONNX binary filter (`contains_molecule`), using the calibrated threshold
+   from the catalog;
+2. the hand-drawn OCSR encoder/decoder, with a repetition guard; confidence is
+   reported with the result and never rejects a decode (ADR 0014);
 3. SMILES → V2000 molfile through the same Indigo conversion the editor uses.
 
 The result is `{ state: "SUCCESS", metadata: { mol_str } }`. Every failure is a
 `FAILURE` job (HTTP 200) that the webview maps to in-app copy; only an unknown,
-expired or restarted job id is `404`.
+expired or restarted job id is `404`. The classifier threshold maximises F1 with a
+recall floor on the curated toolchain sets, and the frozen `pilot300` IDs are
+excluded from calibration and stay the benchmark; OCSR confidence is informational
+and only an incomplete decode fails. The before/after evidence and the selected
+values live in `docs/benchmarks/threshold-calibration.md` and the model catalog
+(ADR 0014).
 
 ### 5.3 Model setup and download
 
@@ -341,6 +347,7 @@ shape this architecture are:
 | [0010](adr/0010-app-integration-and-model-surface.md)  | One command path, two entry points: workflow from `main`, Models from 1.x |
 | [0011](adr/0011-adopt-ketcher-321-on-1x.md)            | Adopt Ketcher 3.21.0 and Indigo 1.49.0 on the 1.x line                    |
 | [0013](adr/0013-performance-baseline-and-gate.md)      | Measure performance on the reference VM and gate it pre-release           |
+| [0014](adr/0014-threshold-calibration.md)              | Calibrate thresholds; OCSR confidence is informational                    |
 
 If a story changes the architecture, it must update this document and add an ADR
 in the same activity.

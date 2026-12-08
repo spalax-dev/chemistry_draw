@@ -32,7 +32,7 @@ use crate::service::ml::ocsr_vocab::{load as load_vocab, Vocab};
 use crate::service::ml::preprocess::MAX_IMAGE_SIDE;
 use crate::service::ml::registry::{validate_ocsr_shape, ModelRegistry};
 use crate::tests::*;
-use crate::transport::ocsr::{ensure_complete, MAX_BODY_BYTES};
+use crate::transport::ocsr::{ensure_complete, recognize_response, MAX_BODY_BYTES};
 
 // ── Constants ─────────────────────────────────────────────────
 
@@ -1668,15 +1668,106 @@ async fn ocsr_unprocessable_errors_map_to_422() {
     );
 }
 
+/// Confidence threshold declared by the fixture manifest (`0.901`).
+fn fixture_confidence_threshold() -> f64 {
+    ocsr_manifest_entry()["confidence_threshold"]
+        .as_f64()
+        .expect("the fixture manifest must declare confidence_threshold")
+}
+
+#[tokio::test]
+async fn ocsr_low_confidence_returns_200_with_below_threshold() {
+    // A complete decode below the manifest threshold is still a result: the
+    // confidence is informational, and the caller gets the flag to warn.
+    let prediction = OcsrPrediction {
+        smiles: "C".to_string(),
+        confidence: 0.4,
+        incomplete: false,
+    };
+
+    let response = axum::Json(
+        recognize_response(
+            OCSR_MODEL_ID.to_string(),
+            prediction,
+            fixture_confidence_threshold(),
+        )
+        .expect("a low-confidence complete decode must not be rejected"),
+    )
+    .into_response();
+
+    assert_eq!(
+        response.status(),
+        StatusCode::OK,
+        "low confidence must answer 200, not 422"
+    );
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .expect("the 200 body must be readable");
+    let body: Value = serde_json::from_slice(&body).expect("the 200 body must be JSON");
+
+    assert_eq!(body["smiles"], "C");
+    assert_eq!(body["confidence"], 0.4);
+    assert_eq!(
+        body["confidence_threshold"],
+        fixture_confidence_threshold(),
+        "the 200 must echo the manifest threshold, got body: {body}"
+    );
+    assert_eq!(
+        body["below_threshold"], true,
+        "a confidence under the threshold must set below_threshold, got body: {body}"
+    );
+    assert_eq!(
+        body["incomplete"], false,
+        "a 200 is always a complete decode, got body: {body}"
+    );
+    assert_eq!(body["model"], OCSR_MODEL_ID);
+}
+
+#[test]
+fn ocsr_response_echoes_the_manifest_confidence_threshold() {
+    // A threshold different from the historical 0.901 proves the value comes
+    // from the manifest instead of a hardcoded constant.
+    let mut entry = ocsr_manifest_entry();
+    entry["confidence_threshold"] = json!(0.75);
+    let threshold = entry["confidence_threshold"]
+        .as_f64()
+        .expect("the edited manifest entry must keep a numeric threshold");
+    let prediction = OcsrPrediction {
+        smiles: "C".to_string(),
+        confidence: 0.8,
+        incomplete: false,
+    };
+
+    let response = recognize_response(OCSR_MODEL_ID.to_string(), prediction, threshold)
+        .expect("a confidence above the echoed threshold must be a 200");
+
+    assert!(
+        (response.confidence_threshold - 0.75).abs() < 1e-9,
+        "the response must echo the manifest threshold, got {}",
+        response.confidence_threshold
+    );
+    assert!(
+        !response.below_threshold,
+        "0.8 is above the echoed 0.75 threshold, so below_threshold must be false"
+    );
+}
+
 #[tokio::test]
 async fn ocsr_incomplete_prediction_maps_to_422_without_a_smiles() {
+    // Incomplete still fails regardless of confidence: the builder rejects it
+    // before serializing and never returns a partial structure.
     let prediction = OcsrPrediction {
         smiles: "C".to_string(),
         confidence: 0.4,
         incomplete: true,
     };
 
-    let error = ensure_complete(&prediction).expect_err("an incomplete decode is not a result");
+    let error = recognize_response(
+        OCSR_MODEL_ID.to_string(),
+        prediction,
+        fixture_confidence_threshold(),
+    )
+    .expect_err("an incomplete decode is not a result");
     assert!(
         matches!(&error, AppError::Unprocessable(_)),
         "an incomplete decode must map to AppError::Unprocessable, got: {error:?}"
@@ -1694,8 +1785,8 @@ async fn ocsr_incomplete_prediction_maps_to_422_without_a_smiles() {
         "the 422 must carry the actionable incomplete-decode message, got: {message}"
     );
     assert!(
-        body.get("smiles").is_none(),
-        "a truncated decode must never return a smiles field, got body: {body}"
+        body.get("smiles").is_none() && body.get("confidence_threshold").is_none(),
+        "a truncated decode must never return a success body, got body: {body}"
     );
 }
 
@@ -2100,6 +2191,17 @@ async fn ocsr_recognizes_caffeine_fixture() {
     assert_eq!(
         body["incomplete"], false,
         "a 200 response must be a complete decode, got body: {body}"
+    );
+    let threshold = body["confidence_threshold"]
+        .as_f64()
+        .unwrap_or_else(|| panic!("confidence_threshold must be a number, got body: {body}"));
+    assert!(
+        (threshold - 0.901).abs() < 1e-6,
+        "the 200 must echo the manifest's 0.901 threshold, got {threshold}"
+    );
+    assert_eq!(
+        body["below_threshold"], false,
+        "the caffeine decode is above the threshold, got body: {body}"
     );
     assert_eq!(body["model"], OCSR_MODEL_ID);
 }

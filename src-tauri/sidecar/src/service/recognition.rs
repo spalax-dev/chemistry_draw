@@ -6,9 +6,13 @@
 //!
 //! 1. the classifier's binary verdict is a hard gate — `no-structure` fails
 //!    with [`RecognitionFailure::NoMolecule`] before OCSR runs;
-//! 2. an incomplete decode or a confidence below the manifest threshold fails
-//!    with [`RecognitionFailure::LowConfidence`]; a truncated SMILES is never
-//!    converted;
+//! 2. an incomplete decode fails with [`RecognitionFailure::LowConfidence`]; a
+//!    truncated SMILES is never converted. The OCSR confidence is
+//!    **informational**: a score below the manifest's `confidence_threshold`
+//!    never rejects a complete decode. The single-image `/v2/ocsr/recognize`
+//!    route returns that confidence together with the echoed
+//!    `confidence_threshold` and a `below_threshold` flag so the caller can
+//!    warn without losing the structure;
 //! 3. Indigo converts the SMILES to a V2000 molfile; a conversion error fails
 //!    with [`RecognitionFailure::Conversion`].
 //!
@@ -39,7 +43,10 @@ const MOLFILE_FORMAT: &str = "chemical/x-mdl-molfile";
 pub enum RecognitionFailure {
     /// The classifier decided the image contains no chemical structure.
     NoMolecule,
-    /// The OCSR decode was truncated or its confidence is below the threshold.
+    /// The OCSR decode was incomplete (the decoder reached `max_len`).
+    ///
+    /// The OCSR confidence is informational and does not use this variant; the
+    /// documented message still covers incomplete decodes.
     LowConfidence,
     /// The classifier or OCSR model is missing, corrupt or unusable.
     ModelUnavailable,
@@ -86,19 +93,19 @@ pub fn model_unavailable_message(models_dir: &Path) -> String {
     )
 }
 
-/// Applies the filter gate and the OCSR confidence gate to one prediction.
+/// Applies the filter gate and the incomplete-decode gate to one prediction.
 ///
-/// The filter is checked first: a confident OCSR result must never rescue a
-/// `no-structure` verdict. The threshold is inclusive.
+/// The filter is checked first: a complete OCSR result must never rescue a
+/// `no-structure` verdict. The OCSR confidence is informational, so it does not
+/// gate here; only an incomplete (truncated) decode fails.
 pub fn accept_prediction(
     contains_molecule: bool,
     prediction: &OcsrPrediction,
-    threshold: f64,
 ) -> Result<String, RecognitionFailure> {
     if !contains_molecule {
         return Err(RecognitionFailure::NoMolecule);
     }
-    if prediction.incomplete || prediction.confidence < threshold {
+    if prediction.incomplete {
         return Err(RecognitionFailure::LowConfidence);
     }
     Ok(prediction.smiles.clone())
@@ -164,11 +171,7 @@ where
         RecognitionFailure::ModelUnavailable
     })?;
 
-    let smiles = accept_prediction(
-        classification.contains_molecule,
-        &prediction,
-        ocsr.contract().confidence_threshold,
-    )?;
+    let smiles = accept_prediction(classification.contains_molecule, &prediction)?;
 
     accept_conversion(indigo_ops::convert(&smiles, MOLFILE_FORMAT))
 }
