@@ -163,7 +163,7 @@
 
 ## US-08 — Calibrate the filter/OCSR thresholds with real inputs
 
-- status: awaiting-approval
+- status: done
 - line: develop
 - value: The classifier threshold (`0.000089`) and the OCSR confidence gate (`0.901`) are provisional; a measured calibration on real inputs replaces guesswork with evidence.
 - acceptance:
