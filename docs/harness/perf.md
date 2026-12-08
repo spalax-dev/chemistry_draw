@@ -136,17 +136,17 @@ Tracked; committed. Shape:
 {
   "schema": 1,
   "kind": "perf-baseline",
-  "status": "provisional",
-  "label": "PROVISIONAL local capture: shape and thresholds only, not a release gate. ...",
-  "captured_at": "2026-12-07T18:00:00.000Z",
+  "status": "authoritative",
+  "label": "Authoritative baseline captured on ubuntu-24.04.",
+  "captured_at": "2026-12-08T00:23:55.343Z",
   "machine": {
-    "kind": "local-provisional",
-    "runnerClass": null,
+    "kind": "ci-runner",
+    "runnerClass": "ubuntu-24.04",
     "runner": {
-      "provider": null,
-      "imageOs": null,
-      "imageVersion": null,
-      "name": null
+      "provider": "github-actions",
+      "imageOs": "ubuntu24",
+      "imageVersion": "20261129.29.1",
+      "name": "GitHub Actions 1000001025"
     },
     "platform": "linux 6.x",
     "arch": "x64",
@@ -192,9 +192,10 @@ Tracked; committed. Shape:
 }
 ```
 
-- `status` is `provisional` (captured on a developer machine, not a gate) or
-  `authoritative` (captured on the `ubuntu-24.04` runner class). `label` spells
-  that out in one sentence so a copied file cannot be mistaken for a gate.
+- `status` is `authoritative` (captured on the `ubuntu-24.04` runner class; the
+  committed file) or `provisional` (a developer-machine shape reference that is
+  not a gate). `label` spells that out in one sentence so a copied file cannot be
+  mistaken for a gate.
 - `machine.kind` is `local-provisional` or `ci-runner`.
 - `sources.groups` records which groups were actually measured; `sources.skipped`
   keeps the driver's skip reasons so a partial capture cannot be mistaken for a
@@ -240,10 +241,10 @@ A gate failure is any of:
 Example:
 
 ```text
-perf check: baseline provisional (local-provisional)
-  captured 2026-12-07T18:00:00.000Z from run 2026-12-07T18-00-00-000Z
-run: 2026-12-07T21-10-00-000Z (startup, draw, sizes)
-machine: same class (local-provisional, Test CPU)
+perf check: baseline authoritative (ci-runner)
+  captured 2026-12-08T00:23:55.343Z from run ci-47950633778-1
+run: 2026-12-08T01-10-00-000Z (startup, draw, sizes)
+machine: same class (ci-runner, AMD EPYC 7763 64-Core Processor)
 gated: 23 metrics; checked: 21
   pass  startup.sidecar_health p50 861 <= 1062.6 (baseline 850.1, +1.3%)
   fail  indigo.convert p95 41.2 > 38.4 (baseline 30.0, +37.3%)
@@ -285,14 +286,14 @@ baseline must be re-captured first (§7); cross-class numbers are not a gate.
 
 ---
 
-## 7. Replacing the provisional baseline with the authoritative capture
+## 7. Re-capturing the authoritative baseline
 
-`perf/baseline.json` currently ships with `"status": "provisional"`: it was
-captured on the working developer host (`machine.kind: local-provisional`) and
-is a **shape and threshold reference, not a release gate**. It becomes the gate
-only when a human replaces the file with the artifact of a capture on the pinned
-`ubuntu-24.04` runner class (§1) and commits it. Until then, a local run is
-context and cannot certify a release.
+`perf/baseline.json` ships with `"status": "authoritative"`: the committed file is
+the capture from run `47950633778` on the pinned `ubuntu-24.04` runner class
+(`ImageVersion 20261129.29.1`, AMD EPYC 7763, no skipped groups). It is the
+release gate. A new capture is needed when the runner class/image changes, a
+dependency or model changes the numbers, or an accepted regression is recorded
+(§8). A developer-machine run is context and never replaces it.
 
 ### 7.1 The manual capture workflow
 
@@ -424,7 +425,7 @@ git status --short
 Rules for the replacement:
 
 - All gated groups must be measured; a group that is still skipped means the
-  baseline is incomplete and the gate stays provisional.
+  capture is incomplete and cannot be recorded as authoritative.
 - Record the exact `ImageVersion` and commit hash used.
 - Do not record an authoritative baseline from a developer machine;
   `--record` refuses to overwrite an authoritative baseline with a provisional

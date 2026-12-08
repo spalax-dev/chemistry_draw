@@ -29,7 +29,7 @@
 - **Recognize Molecule** — convert a PNG, JPEG or WebP image into an editable
   structure with the local ONNX classifier and OCSR model. No cloud service.
 - **First-run model setup** — the recognition models (~309 MiB, `sizes.download.models`
-  in the provisional local baseline `perf/baseline.json`) are not bundled; while
+  in the authoritative baseline `perf/baseline.json`) are not bundled; while
   setup needs attention (models missing, an update, a repair, an
   active/cancelled/failed run, or a recognition failure that reports the models
   unavailable) a **Models** toolbar entry opens a dialog that downloads,

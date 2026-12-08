@@ -125,7 +125,7 @@ produces artifacts; a release publishes the same installers CI validated.
 - **Python, TensorFlow and a GPU provider** — the toolchain used them offline to
   produce the models; the app does not ship them.
 - **Bundled model weights** — the installers would grow by ~324 MB
-  (323,990,208 B, `sizes.download.models` in the provisional local baseline
+  (323,990,208 B, `sizes.download.models` in the authoritative baseline
   `perf/baseline.json`) and every user would pay for a feature they may not use
   (ADR 0004).
 - **A database** — there is no multi-user data; files and a manifest are enough.
@@ -140,10 +140,6 @@ produces artifacts; a release publishes the same installers CI validated.
 - **Documentation generator pinning** — the generator is wired through
   `scripts/docsgen.sh`, which prefers a local TypeDoc and falls back to a pinned
   `npx` version. Whether TypeDoc becomes a `devDependency` is a harness decision.
-- **Authoritative performance baseline** — the policy and thresholds are
-  decided (US-02, ADR 0013) and recorded in `perf/baseline.json`, but the
-  artifact is a **provisional local capture**; the remaining step is the
-  `ubuntu-24.04` capture in `docs/harness/perf.md` §7.
 - **Final identity** — name, icon, bundle identifier and app-data path are
   provisional. Rebranding is **US-05, part of 1.x**, sequenced after the
   functional product and before launch. It is independent of model delivery, and
