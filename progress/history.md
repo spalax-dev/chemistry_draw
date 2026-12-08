@@ -966,3 +966,34 @@ Consolidate the project's generated artifacts under one ignored root.
 ## US-08 — Calibrate the filter/OCSR thresholds with real inputs
 
 - approved by: Jorge at 2026-12-08T03:19:37.731Z
+
+### US-08 close evidence
+
+- branch: `us-08-calibrate-thresholds`, based on `develop` (`cfa2973` after the
+  backlog port); merged with `merge: US-08 threshold calibration`.
+- activities: ACT-01 policy (ADR 0014 + threshold contract), ACT-02 calibration
+  driver + pure selection, ACT-03 OCSR confidence informational, ACT-04 apply
+  thresholds + report, ACT-05 docs refresh.
+- datasets: classifier `classifier-curated` 4000 rows (Zenodo 13378718, MIT with
+  mixed image origins, evaluation-only); hand-drawn 1400 (Zenodo 7617107,
+  CC-BY-4.0); printed 1400 (Keylab/OCSR-Benchmarks, CLEF 2012 + JPO, licence
+  unverified, evaluation-only). The toolchain is Apache-2.0.
+- separation: 418 classifier pilot IDs excluded from 4000 (300 frozen + 118
+  historical), 300 per OCSR set; no excluded row carries a score/confidence.
+- classifier: threshold `0.9999986834981792` (`structure` iff `score <=
+  threshold`) selected by max F1 with recall >= 0.95 on 2689 binary rows.
+  Before (0.000089): recall 0.6680, precision 0.9934, F1 0.7988. After: recall
+  0.9632, precision 0.7491, F1 0.8428. Unconstrained F1 max 0.8957 at 0.4221
+  (recall 0.8613) is below the floor.
+- OCSR: confidence is informational; `confidence_threshold` stays 0.901 as a
+  warning, never rejects. Sample 300/set: hand-drawn p50 0.9635, 12.7% below
+  0.901; printed p50 0.9872, 10.2% below. Complete low-confidence decodes
+  return 200 with `below_threshold`; incomplete decodes still 422.
+- catalog: `src-tauri/sidecar/src/service/ml/model-catalog.json` classifier
+  threshold updated; the bundled-catalog test follows it.
+- gates: `--story US-08` green (format, lint, type, structure, docs, test,
+  build, docsgen, docblocks); calibration tests 21/21; `cargo test -p
+  indigo-server` 240 passed, 12 ignored.
+- branches: `main`, `us-08-calibrate-thresholds` and `develop` all carry
+  `US-08: done`; the story was merged into `develop` only.
+- approval: Jorge, 2026-12-08T03:19:37.730Z.
