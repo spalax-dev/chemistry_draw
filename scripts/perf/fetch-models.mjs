@@ -2,9 +2,9 @@
 /**
  * US-02 model capture: download the pinned model catalog into a model root.
  *
- * The authoritative performance capture runs on the `ubuntu-24.04` CI runner
+ * The authoritative performance capture runs on the reference workstation
  * (ADR 0013, `docs/harness/perf.md` section 7). Model weights are not vendored
- * and must not be committed, so the capture job has to install them first.
+ * and must not be committed, so the capture installs them first.
  * This script does the only supported thing: it spawns the release sidecar and
  * drives the sidecar's verified downloader over loopback. It never downloads a
  * file itself and never fetches a URL.

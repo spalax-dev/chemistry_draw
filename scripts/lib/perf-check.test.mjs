@@ -138,15 +138,28 @@ test("buildBaseline keeps the existing history when the baseline is re-recorded"
   assert.deepEqual(baseline.history, history);
 });
 
-test("buildBaseline rejects an authoritative status outside the runner class", () => {
+test("buildBaseline rejects an authoritative status outside the canonical classes", () => {
   assert.throws(
     () =>
       buildBaseline(summaryWith({}), {
         status: "authoritative",
         kind: "local-provisional",
       }),
-    /authoritative baseline must be captured on the ci-runner class/,
+    /authoritative baseline must be captured on the ci-runner or local-canonical class/,
   );
+});
+
+test("buildBaseline records an authoritative local-canonical baseline", () => {
+  const baseline = buildBaseline(summaryWith({}), {
+    kind: "local-canonical",
+    status: "authoritative",
+  });
+
+  assert.equal(baseline.status, "authoritative");
+  assert.match(baseline.label, /reference workstation/);
+  assert.equal(baseline.machine.kind, "local-canonical");
+  assert.equal(baseline.machine.runnerClass, "reference-workstation");
+  assert.equal(baseline.machine.runner.provider, null);
 });
 
 // --- Comparison ------------------------------------------------------------
@@ -255,6 +268,28 @@ test("checkRun fails a cross-class comparison against the CI baseline", () => {
   assert.equal(result.pass, false);
   assert.match(result.failures.at(-1).reason, /not a GitHub Actions job/);
   assert.equal(checkRun(actual, baseline, { allowCrossClass: true }).pass, true);
+});
+
+test("checkRun accepts the reference workstation and rejects a CI run for it", () => {
+  const thresholds = { metrics: { "startup.sidecar_health": { p50Pct: 50 } } };
+  const baseline = baselineWith({ "startup.sidecar_health": timed(1000, 1200) }, thresholds, {
+    kind: "local-canonical",
+    status: "authoritative",
+  });
+
+  const local = summaryWith({ "startup.sidecar_health": timed(1000, 1200) });
+  assert.equal(checkRun(local, baseline).pass, true);
+
+  const ci = summaryWith(
+    { "startup.sidecar_health": timed(1000, 1200) },
+    { machine: { ...measure().machine, runner: CI_RUNNER } },
+  );
+  const cross = checkRun(ci, baseline);
+  assert.equal(cross.machine.sameClass, false);
+  assert.match(
+    cross.failures.at(-1).reason,
+    /baseline is local-canonical but this run is a GitHub Actions job/,
+  );
 });
 
 test("compareMachineClass warns but stays in class when only ImageVersion changes", () => {

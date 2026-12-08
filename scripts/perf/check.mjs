@@ -51,7 +51,7 @@ export const SUMMARY_KIND = "perf-measure";
 export const BASELINE_KIND = "perf-baseline";
 
 /** `machine.kind` values. */
-export const MACHINE_KINDS = new Set(["local-provisional", "ci-runner"]);
+export const MACHINE_KINDS = new Set(["local-provisional", "local-canonical", "ci-runner"]);
 
 /** Baseline `status` values. */
 export const BASELINE_STATUSES = new Set(["provisional", "authoritative"]);
@@ -274,14 +274,14 @@ export function compareMachineClass(summary, baseline) {
     return { sameClass: true, expected, actual, warning, reason: null };
   }
 
-  if (baseKind === "local-provisional") {
+  if (baseKind === "local-provisional" || baseKind === "local-canonical") {
     if (actual.provider !== null) {
       return {
         sameClass: false,
         expected,
         actual,
         warning: null,
-        reason: "baseline is local-provisional but this run is a GitHub Actions job",
+        reason: `baseline is ${baseKind} but this run is a GitHub Actions job`,
       };
     }
     for (const [label, expectedValue, actualValue] of [
@@ -439,15 +439,25 @@ export function buildBaseline(summary, options = {}) {
     throw new Error(`machine kind must be one of ${[...MACHINE_KINDS].join(", ")}, got ${kind}`);
   }
 
-  const status = options.status ?? (kind === "ci-runner" ? "authoritative" : "provisional");
+  const status =
+    options.status ??
+    (kind === "ci-runner" || kind === "local-canonical" ? "authoritative" : "provisional");
   if (!BASELINE_STATUSES.has(status)) {
     throw new Error(`status must be one of ${[...BASELINE_STATUSES].join(", ")}, got ${status}`);
   }
-  if (status === "authoritative" && kind !== "ci-runner") {
-    throw new Error("an authoritative baseline must be captured on the ci-runner class");
+  if (status === "authoritative" && kind !== "ci-runner" && kind !== "local-canonical") {
+    throw new Error(
+      "an authoritative baseline must be captured on the ci-runner or local-canonical class",
+    );
   }
 
-  const runnerClass = options.runnerClass ?? (kind === "ci-runner" ? "ubuntu-24.04" : null);
+  const runnerClass =
+    options.runnerClass ??
+    (kind === "ci-runner"
+      ? "ubuntu-24.04"
+      : kind === "local-canonical"
+        ? "reference-workstation"
+        : null);
   if (kind === "ci-runner" && !runnerClass) {
     throw new Error("a ci-runner baseline needs --runner-class");
   }
@@ -466,8 +476,10 @@ export function buildBaseline(summary, options = {}) {
     status,
     label:
       status === "authoritative"
-        ? `Authoritative baseline captured on ${runnerClass ?? "the CI runner class"}.`
-        : "PROVISIONAL local capture: shape and thresholds only, not a release gate. Replace on the ubuntu-24.04 runner class (docs/harness/perf.md section 7).",
+        ? kind === "local-canonical"
+          ? "Authoritative baseline captured on the reference workstation."
+          : `Authoritative baseline captured on ${runnerClass ?? "the CI runner class"}.`
+        : "PROVISIONAL local capture: shape and thresholds only, not a release gate. Replace with a canonical capture (docs/harness/perf.md section 7).",
     captured_at: options.capturedAt ?? summary.date ?? new Date().toISOString(),
     machine: {
       kind,
@@ -581,8 +593,8 @@ Options:
 
 Record options (--record):
   --status <s>            provisional | authoritative
-  --kind <k>              local-provisional | ci-runner
-  --runner-class <c>      runner class, e.g. ubuntu-24.04 (ci-runner)
+  --kind <k>              local-provisional | local-canonical | ci-runner
+  --runner-class <c>      reference-workstation (local-canonical) or ubuntu-24.04 (ci-runner)
   --image-version <v>     runner ImageVersion to record
   --reason <text>         why the baseline changed (kept in history)
   --force                 allow overwriting an authoritative baseline
@@ -626,7 +638,9 @@ function runRecord(options) {
   const runner = summary.machine?.runner ?? {};
   const kind =
     options.kind ?? (runner.provider === "github-actions" ? "ci-runner" : "local-provisional");
-  const status = options.status ?? (kind === "ci-runner" ? "authoritative" : "provisional");
+  const status =
+    options.status ??
+    (kind === "ci-runner" || kind === "local-canonical" ? "authoritative" : "provisional");
 
   if (existing?.status === "authoritative" && status === "provisional" && options.force !== true) {
     throw new Error(
@@ -645,7 +659,13 @@ function runRecord(options) {
     action: existing === null ? "initial-capture" : "recapture",
     status,
     machine: kind,
-    runnerClass: options["runner-class"] ?? (kind === "ci-runner" ? "ubuntu-24.04" : null),
+    runnerClass:
+      options["runner-class"] ??
+      (kind === "ci-runner"
+        ? "ubuntu-24.04"
+        : kind === "local-canonical"
+          ? "reference-workstation"
+          : null),
     run: summary.runId ?? null,
     previous_status: existing?.status ?? null,
     previous_captured_at: existing?.captured_at ?? null,

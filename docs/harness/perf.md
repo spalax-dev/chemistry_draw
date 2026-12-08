@@ -1,7 +1,7 @@
 # Performance run and gate
 
 > US-02 / ADR 0013. How performance is measured, recorded and gated. The gate is
-> a **recorded manual run on the Ubuntu CI runner class before a release**, not a
+> a **recorded manual run on the reference workstation before a release**, not a
 > per-PR CI job. Raw runs stay under `build/`, the baseline is tracked in
 > `perf/baseline.json`.
 
@@ -9,25 +9,25 @@
 
 ## 1. Canonical machine
 
-| Field        | Value                                                                        |
-| ------------ | ---------------------------------------------------------------------------- |
-| Runner class | GitHub-hosted `ubuntu-24.04` (the Linux job in `.github/workflows/ci.yml`)   |
-| Runner image | `ubuntu-24.04`; `ImageOS=ubuntu24`, `ImageVersion=<yyyy.mm.dd>` recorded     |
-| Platform     | Linux x86_64, CPU-only ONNX Runtime, one intra-op thread                     |
-| CPU / memory | Whatever the standard 4-core runner has; the class, not the model, is pinned |
+| Field    | Value                                                                                                       |
+| -------- | ----------------------------------------------------------------------------------------------------------- |
+| Role     | Canonical baseline machine (ADR 0013)                                                                       |
+| Machine  | Project reference workstation: Intel Core i5-8365U, **4 cores / 8 threads**, **16 GB**                      |
+| Platform | Linux x86_64 (Fedora), CPU-only ONNX Runtime, one intra-op thread                                           |
+| Pinning  | `machine.cpu.model`, `machine.platform`, `machine.arch` and `machine.memoryBytes` are recorded and compared |
 
-Hardware variance is absorbed by pinning the class, not by normalising numbers.
-A figure from a developer machine, another runner class or another OS is
-**context, never a baseline**. `scripts/perf/check.mjs` refuses to compare
-across classes unless `--allow-cross-class` is passed explicitly.
+The baseline is a **modest machine**, not a server-class CI host. Hardware
+variance is absorbed by pinning the machine and comparing only on it; a figure
+from another machine is **context, never a baseline**. `scripts/perf/check.mjs`
+refuses to compare across machines unless `--allow-cross-class` is passed
+explicitly (diagnosis only).
 
-The driver records the runner identity it can see in the environment
-(`GITHUB_ACTIONS`, `ImageOS`, `ImageVersion`, `RUNNER_NAME`). On a developer
-machine `machine.runner.provider` is `null`.
+The driver records the platform, CPU model, memory, Node version and, for a CI
+run, the runner identity. A CI run is never the canonical baseline.
 
-The baseline is invalid on a different runner image/class; changing class means
-a new baseline capture. A rotated `ImageVersion` is recorded and reported, and
-should trigger a re-capture when the numbers look moved.
+The baseline is invalid on a different machine; changing the reference
+workstation means a new baseline capture. A CPU or platform change is reported as
+a class mismatch and blocks the gate until it is re-captured.
 
 ---
 
@@ -137,23 +137,23 @@ Tracked; committed. Shape:
   "schema": 1,
   "kind": "perf-baseline",
   "status": "authoritative",
-  "label": "Authoritative baseline captured on ubuntu-24.04.",
-  "captured_at": "2026-12-08T00:23:55.343Z",
+  "label": "Authoritative baseline captured on the reference workstation.",
+  "captured_at": "2026-12-08T09:00:00.000Z",
   "machine": {
-    "kind": "ci-runner",
-    "runnerClass": "ubuntu-24.04",
+    "kind": "local-canonical",
+    "runnerClass": "reference-workstation",
     "runner": {
-      "provider": "github-actions",
-      "imageOs": "ubuntu24",
-      "imageVersion": "20261129.29.1",
-      "name": "GitHub Actions 1000001025"
+      "provider": null,
+      "imageOs": null,
+      "imageVersion": null,
+      "name": null
     },
     "platform": "linux 6.x",
     "arch": "x64",
-    "cpu": { "model": "...", "logicalCpus": 12 },
-    "logicalCpus": 12,
+    "cpu": { "model": "Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz", "logicalCpus": 8 },
+    "logicalCpus": 8,
     "memoryBytes": 0,
-    "node": "v22.x"
+    "node": "v24.x"
   },
   "sources": {
     "run": "2026-12-07T18-00-00-000Z",
@@ -192,11 +192,10 @@ Tracked; committed. Shape:
 }
 ```
 
-- `status` is `authoritative` (captured on the `ubuntu-24.04` runner class; the
-  committed file) or `provisional` (a developer-machine shape reference that is
-  not a gate). `label` spells that out in one sentence so a copied file cannot be
-  mistaken for a gate.
-- `machine.kind` is `local-provisional` or `ci-runner`.
+- `status` is `authoritative` (captured on the reference workstation and
+  committed) or `provisional` (a shape reference that is not a gate). `label`
+  spells that out in one sentence so a copied file cannot be mistaken for a gate.
+- `machine.kind` is `local-provisional`, `local-canonical` or `ci-runner`.
 - `sources.groups` records which groups were actually measured; `sources.skipped`
   keeps the driver's skip reasons so a partial capture cannot be mistaken for a
   full one.
@@ -241,10 +240,10 @@ A gate failure is any of:
 Example:
 
 ```text
-perf check: baseline authoritative (ci-runner)
-  captured 2026-12-08T00:23:55.343Z from run ci-47950633778-1
-run: 2026-12-08T01-10-00-000Z (startup, draw, sizes)
-machine: same class (ci-runner, AMD EPYC 7763 64-Core Processor)
+perf check: baseline authoritative (local-canonical)
+  captured 2026-12-08T09:00:00.000Z from run 2026-12-08T08-59-00-000Z
+run: 2026-12-08T10-10-00-000Z (startup, draw, sizes)
+machine: same class (local-canonical, Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz)
 gated: 23 metrics; checked: 21
   pass  startup.sidecar_health p50 861 <= 1062.6 (baseline 850.1, +1.3%)
   fail  indigo.convert p95 41.2 > 38.4 (baseline 30.0, +37.3%)
@@ -259,12 +258,12 @@ Tests for the comparison surface live in `scripts/lib/perf-check.test.mjs`
 
 ## 6. Manual pre-release procedure
 
-Run this on the pinned runner class before every release. It is deliberately
-not a per-PR CI job: the benchmark takes minutes, and shared-runner noise makes
-it a bad merge gate.
+Run this on the reference workstation before every release. It is deliberately
+not a per-PR CI job: the benchmark takes minutes, and a shared runner measures
+the runner, not the change.
 
-1. Check out the release candidate on the `ubuntu-24.04` runner (CI job, or a
-   GitHub runner with the same class). Do not use a developer laptop.
+1. Check out the release candidate on the reference workstation. Do not use CI
+   runner numbers as a substitute.
 2. Build the sidecar and place the models/ONNX Runtime the release ships, then
    verify the model health list contains `image-classifier` and
    `ocsr-handdrawn`.
@@ -276,166 +275,75 @@ it a bad merge gate.
    node scripts/perf/check.mjs --run build/benchmarks/perf/<runId>/summary.json
    ```
 
-5. Attach the run id, `ImageVersion`, the `--check` output and any expected
+5. Attach the run id, the machine metadata, the `--check` output and any expected
    changes to the release evidence. A non-zero exit blocks the release until
    the regression is fixed or accepted (§8).
 6. Never commit `build/benchmarks/`; commit only the baseline change, if any.
 
-If the release is cut from a runner image/class other than the baseline one, the
-baseline must be re-captured first (§7); cross-class numbers are not a gate.
+If the release is measured on a machine other than the baseline one, the
+baseline must be re-captured first (§7); cross-machine numbers are not a gate.
 
 ---
 
-## 7. Re-capturing the authoritative baseline
+## 7. Capturing the authoritative baseline
 
-`perf/baseline.json` ships with `"status": "authoritative"`: the committed file is
-the capture from run `47950633778` on the pinned `ubuntu-24.04` runner class
-(`ImageVersion 20261129.29.1`, AMD EPYC 7763, no skipped groups). It is the
-release gate. A new capture is needed when the runner class/image changes, a
-dependency or model changes the numbers, or an accepted regression is recorded
-(§8). A developer-machine run is context and never replaces it.
+`perf/baseline.json` ships with `"status": "authoritative"` and
+`"machine.kind": "local-canonical"`: the committed file is the capture from the
+project reference workstation (Intel Core i5-8365U, 4 cores / 8 threads, 16 GB,
+Fedora Linux). It is the release gate. A new capture is needed when the
+reference machine changes, a dependency or model moves the numbers, or an
+accepted regression is recorded (§8). A run on any other machine is context and
+never replaces it.
 
-### 7.1 The manual capture workflow
+### 7.1 Local capture procedure
 
-`.github/workflows/perf.yml` (workflow name `perf`) is the job that produces
-that capture. It is **`workflow_dispatch` only**: it has no `push`,
-`pull_request` or `schedule` trigger, so normal iteration and PRs never pay for
-it (ADR 0013). It needs no secret and declares `permissions: contents: read`; it
-uploads artifacts and never commits or pushes.
+Run this on the reference workstation before a release. It is deliberately not a
+per-PR CI job: the benchmark takes minutes and a shared runner measures the
+runner, not the change.
 
-Inputs (both optional, defaults shown):
-
-| Input          | Default | Meaning                                                                  |
-| -------------- | ------- | ------------------------------------------------------------------------ |
-| `samples`      | `20`    | Timed samples per group (`--samples`); 10 or more for a stable p95.      |
-| `startup_runs` | `5`     | Fresh sidecar processes for `startup.sidecar_health` (`--startup-runs`). |
-
-The job runs on `ubuntu-24.04` because that runner class is the canonical
-baseline machine. It checks out the ref the dispatch names (run it against the
-release candidate), then:
-
-1. runs `./.github/actions/setup`, `docker/setup-buildx-action` and the cached
-   builder image, and copies the native Indigo libraries into
-   `src-tauri/lib/linux-x86_64` (they are not vendored);
-2. installs the pnpm dependencies, runs `scripts/fetch-onnxruntime.sh` (ONNX
-   Runtime 1.31.0 is downloaded and SHA-256 verified in the job, never
-   committed) and builds `target/release/indigo-server`;
-3. builds the Linux installers with `scripts/build-deb.sh`,
-   `scripts/build-rpm.sh` and `scripts/build-appimage.sh`: `sizes.install.packages`
-   is a gated metric, so the capture must measure the same deb/rpm/AppImage set
-   the release publishes, not an empty directory that would fail the gate as a
-   skipped metric;
-4. downloads the models into `$RUNNER_TEMP/models` with
-   `node scripts/perf/fetch-models.mjs --models "$RUNNER_TEMP/models"`. That
-   script spawns the release sidecar with `LD_LIBRARY_PATH`, `ORT_DYLIB_PATH`
-   and `CHEMISTRY_MODELS_DIR`, waits for `GET /v2/health`, starts
-   `POST /v2/models/download`, polls `GET /v2/models` until the installed set is
-   `ready` (or exits non-zero with the downloader's error) and stops the
-   sidecar. It writes nothing itself and never fetches a URL: the sidecar's
-   verified downloader creates the model root, downloads the pinned catalog
-   (~324 MB) and checks every artifact SHA-256. The root is a runner temp path,
-   so `sizes.download.models` measures the real payload without leaving it in
-   the worktree;
-5. runs the driver for every group with the dispatch inputs:
+1. Build the release sidecar and place the models/ONNX Runtime the release ships,
+   then verify `GET /v2/health` lists `image-classifier` and `ocsr-handdrawn`.
+2. If the model root is empty, install the models with
+   `node scripts/perf/fetch-models.mjs --models models`. The sidecar's verified
+   downloader creates the root and checks every artifact SHA-256; the script
+   itself never fetches a URL.
+3. Build the Linux installers (`scripts/build-deb.sh`, `build-rpm.sh`,
+   `build-appimage.sh`) or `sizes.install.packages` is skipped and `--check`
+   fails on that gated metric.
+4. Run every group and record the baseline:
 
    ```bash
-   node scripts/perf/measure.mjs --groups all \
-     --samples <samples> --startup-runs <startup_runs> \
-     --models "$RUNNER_TEMP/models" \
-     --out build/benchmarks/perf/ci-<run>
+   node scripts/perf/measure.mjs --groups all --samples 20 --startup-runs 5
+
+   node scripts/perf/check.mjs --record \
+     --run build/benchmarks/perf/<runId>/summary.json \
+     --baseline perf/baseline.json \
+     --status authoritative \
+     --kind local-canonical \
+     --reason "authoritative capture on the reference workstation"
    ```
 
-6. records the baseline with `scripts/perf/check.mjs --record`, passing
-   `--status authoritative`, `--kind ci-runner`,
-   `--runner-class ubuntu-24.04`, `--image-version "$ImageVersion"` and a reason
-   naming the run id and attempt;
-7. runs `scripts/perf/check.mjs --run <run>/summary.json` against the new
-   baseline and fails the job on a threshold breach, a missing gated metric or a
-   skipped gated group;
-8. uploads the two artifacts below.
+5. Confirm the recorded baseline passes its own run and commit only the baseline:
 
-The Phase D pilot toolchain is not checked out in CI, so the filter and OCSR
-groups measure the packaged `caffeine.png` fixture. `pilot.source: fixtures` and
-`details.*.fallbackReason` record that; it is the documented `--source auto`
-fallback, not a silent substitution. A pilot run is still the more
-representative input and a local `--source pilot` run is context for it.
+   ```bash
+   node scripts/perf/check.mjs --run build/benchmarks/perf/<runId>/summary.json
+   git diff perf/baseline.json
+   ```
 
-Artifacts (download both):
-
-| Artifact                      | Contents                                                                                                                                                         |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `perf-run-<run_id>-<attempt>` | The run directory: `summary.json`, `runs.jsonl`, `logs/`. Raw run; never committed.                                                                              |
-| `perf-baseline-<run_id>`      | The recorded `baseline.json` (the job's `perf/baseline.json`). Uploaded only after `--record` succeeds, even if the check then fails, so the reviewer sees both. |
-
-`workflow_dispatch` visibility: GitHub only shows the "Run workflow" button once
-the workflow file exists on the repository's default branch (`main` here).
-Because this line is `develop`, the file has to be ported to `main` as tooling
-(it has no automatic trigger there) or the owner has to make `develop` the
-default branch; the dispatch `ref` can still be the release-candidate branch.
-The job checks out the dispatched ref.
-
-### 7.2 Committing the authoritative baseline
-
-The job cannot commit (`contents: read`, no push). A human does the last step:
-
-1. Open the run page and confirm it ran on `ubuntu-24.04`; note the
-   `ImageVersion` (also recorded in the baseline's `machine.runner`).
-2. Download `perf-baseline-<run_id>` and review `status: "authoritative"`,
-   `machine.kind: "ci-runner"`, `sources.groups` and `sources.skipped`. A
-   skipped gated metric means the capture is incomplete: do not commit it, fix
-   the prerequisite and rerun.
-3. Confirm the job's `--check` output is `PASS` for the recorded baseline. A
-   `FAIL` must be understood and recorded (§8) before anything is committed.
-4. Copy the downloaded `baseline.json` over `perf/baseline.json`, review
-   `git diff perf/baseline.json` (metrics moved, history appended), then commit
-   only that file (`docs`/`chore`). Never commit `build/benchmarks/`.
-5. From then on the committed baseline is the authoritative gate; §6 runs
-   `--check` against it before a release.
-
-Manual fallback (same steps without the workflow, on any `ubuntu-24.04` runner).
-Build the release installers first (`scripts/build-deb.sh`, `build-rpm.sh`,
-`build-appimage.sh`) or `sizes.install.packages` is skipped and `--check` fails
-on that gated metric:
-
-```bash
-# 1. Install the models (skip when the runner already has them).
-node scripts/perf/fetch-models.mjs --models "$RUNNER_TEMP/models"
-
-# 2. Capture every group.
-node scripts/perf/measure.mjs --groups all --samples 20 --startup-runs 5 \
-  --models "$RUNNER_TEMP/models"
-
-# 3. Record the authoritative baseline (keeps thresholds, appends history).
-node scripts/perf/check.mjs --record \
-  --run build/benchmarks/perf/<runId>/summary.json \
-  --baseline perf/baseline.json \
-  --status authoritative \
-  --kind ci-runner \
-  --runner-class ubuntu-24.04 \
-  --image-version "<ImageVersion>" \
-  --reason "authoritative capture on ubuntu-24.04"
-
-# 4. Confirm the recorded baseline passes its own run.
-node scripts/perf/check.mjs --run build/benchmarks/perf/<runId>/summary.json
-
-# 5. Commit perf/baseline.json (docs/chore), not the raw run.
-git status --short
-```
+6. Never commit `build/benchmarks/`; raw runs stay local.
 
 Rules for the replacement:
 
 - All gated groups must be measured; a group that is still skipped means the
   capture is incomplete and cannot be recorded as authoritative.
-- Record the exact `ImageVersion` and commit hash used.
-- Do not record an authoritative baseline from a developer machine;
-  `--record` refuses to overwrite an authoritative baseline with a provisional
-  one unless `--force` is passed, and the machine-class check rejects the
-  resulting comparisons anyway.
+- Record the reference machine's CPU model, platform and memory (the driver does
+  it); a different machine is a class mismatch and blocks the gate.
+- `--record` refuses to replace an authoritative baseline with a provisional one
+  unless `--force` is passed.
 - The OCSR cold figures are recorded with the capture but never added to
   `thresholds.metrics`.
 - The install-size gate compares the artifact set in the workspace. Capture it
-  from a job that builds the same installers the release publishes (as `perf`
-  does); a baseline captured with a different set is a different measurement.
+  after building the same installers the release publishes.
 
 ---
 
@@ -454,9 +362,7 @@ upgrade, a model change) needs a visible decision, not a threshold edit:
    node scripts/perf/check.mjs --record \
      --run build/benchmarks/perf/<runId>/summary.json \
      --status authoritative \
-     --kind ci-runner \
-     --runner-class ubuntu-24.04 \
-     --image-version "<ImageVersion>" \
+     --kind local-canonical \
      --reason "accepted: <what got slower and why>"
    ```
 
