@@ -927,3 +927,7 @@ Consolidate the project's generated artifacts under one ignored root.
 - branch model: merged into `develop` only. `main` was not touched, pushed or
   merged with this line.
 - approval: Jorge, 2026-11-28T15:58:07.544Z.
+
+## US-02 — Make performance measurable and gated
+
+- approved by: Jorge at 2026-12-08T01:48:26.175Z
