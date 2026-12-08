@@ -997,3 +997,7 @@ indigo-server` 240 passed, 12 ignored.
 - branches: `main`, `us-08-calibrate-thresholds` and `develop` all carry
   `US-08: done`; the story was merged into `develop` only.
 - approval: Jorge, 2026-12-08T03:19:37.730Z.
+
+## US-09 — Align the product docs and harness references
+
+- approved by: Jorge at 2026-12-08T21:44:02.545Z
