@@ -1001,3 +1001,34 @@ indigo-server` 240 passed, 12 ignored.
 ## US-09 — Align the product docs and harness references
 
 - approved by: Jorge at 2026-12-08T21:44:02.545Z
+
+### US-09 close evidence
+
+- branch: `us-09-docs-alignment`, based on `develop` (`cfa2973`); merged with
+  `merge: US-09 docs alignment`.
+- activities: ACT-01 workflow cleanup, ACT-02 status blocks, ACT-03 reference
+  audit, ACT-04 stale Imago/OpenCV cleanup.
+- removed the retired v1 workflow (`activity-policy`, reviewer agent, `phase`
+  table) from the product docs and pointed workflow/gates at `docs/harness/`;
+  `docs/DEVELOPMENT.md` keeps the product content and points its `Workflow`
+  section at `docs/harness/development.md` (the `Logs and diagnostics` anchor is
+  preserved).
+- deleted `docs/CHECKPOINTS.md`; the 0.x history (C1-C18) lives in
+  `docs/history/0x-checkpoints.md` and the harness gates in
+  `docs/harness/CHECKPOINTS.md`. All references were redirected.
+- ROADMAP/architecture: B1, B2 and B3 marked delivered on the 1.x line; the
+  calibrated classifier threshold `0.9999986834981792` is live, parity and old
+  package/latency figures are labelled historical/provisional, and E3 is now the
+  reference-VM performance gate (US-02/ADR 0013).
+- README `Contributing` href and markdown link point at `docs/CONTRIBUTING.md`.
+- Imago/OpenCV stale state removed from the manual checklist, testing notes and
+  verification/testing docs (payload, health, Linux-only recognition, builder,
+  tests); the `/v2/imago/uploads` shim and the synthetic `imago_versions` list
+  are kept.
+- link audit: 75 relative links in 54 markdown files resolve; no v1 workflow
+  command remains outside the historical ADRs and `docs/history/`.
+- gates: `--story US-09` green (format, lint, type, structure, docs, test,
+  build, docsgen, docblocks).
+- branches: `main`, `us-09-docs-alignment` and `develop` all carry
+  `US-09: done`; the story was merged into `develop` only.
+- approval: Jorge, 2026-12-08T21:44:02.545Z.
