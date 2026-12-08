@@ -156,9 +156,9 @@ test("buildBaseline records an authoritative local-canonical baseline", () => {
   });
 
   assert.equal(baseline.status, "authoritative");
-  assert.match(baseline.label, /reference workstation/);
+  assert.match(baseline.label, /reference VM/);
   assert.equal(baseline.machine.kind, "local-canonical");
-  assert.equal(baseline.machine.runnerClass, "reference-workstation");
+  assert.equal(baseline.machine.runnerClass, "reference-vm");
   assert.equal(baseline.machine.runner.provider, null);
 });
 
@@ -270,7 +270,7 @@ test("checkRun fails a cross-class comparison against the CI baseline", () => {
   assert.equal(checkRun(actual, baseline, { allowCrossClass: true }).pass, true);
 });
 
-test("checkRun accepts the reference workstation and rejects a CI run for it", () => {
+test("checkRun accepts the reference VM and rejects a CI run for it", () => {
   const thresholds = { metrics: { "startup.sidecar_health": { p50Pct: 50 } } };
   const baseline = baselineWith({ "startup.sidecar_health": timed(1000, 1200) }, thresholds, {
     kind: "local-canonical",
@@ -290,6 +290,23 @@ test("checkRun accepts the reference workstation and rejects a CI run for it", (
     cross.failures.at(-1).reason,
     /baseline is local-canonical but this run is a GitHub Actions job/,
   );
+});
+
+test("checkRun rejects a different CPU count or memory on the reference VM", () => {
+  const thresholds = { metrics: { "startup.sidecar_health": { p50Pct: 50 } } };
+  const baseline = baselineWith({ "startup.sidecar_health": timed(1000, 1200) }, thresholds, {
+    kind: "local-canonical",
+    status: "authoritative",
+  });
+  const smaller = summaryWith(
+    { "startup.sidecar_health": timed(1000, 1200) },
+    { machine: { ...measure().machine, logicalCpus: 4, memoryBytes: 2_000_000_000 } },
+  );
+
+  const result = checkRun(smaller, baseline);
+
+  assert.equal(result.machine.sameClass, false);
+  assert.match(result.failures.at(-1).reason, /logical CPUs mismatch/);
 });
 
 test("compareMachineClass warns but stays in class when only ImageVersion changes", () => {

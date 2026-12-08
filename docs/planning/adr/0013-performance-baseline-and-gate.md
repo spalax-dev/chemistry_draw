@@ -1,4 +1,4 @@
-# 0013 — Measure performance on the reference workstation and gate it before a release
+# 0013 — Measure performance on the reference VM and gate it before a release
 
 - **Status:** accepted
 - **Date:** 2026-12-07 (revised 2026-12-08)
@@ -31,16 +31,17 @@ a benchmark suite for every push or pull request.
 ## Decision
 
 Performance is measured against **one canonical baseline machine: the project
-reference workstation**, and gated by a **recorded manual pre-release run on that
+reference VM**, and gated by a **recorded manual pre-release run on that
 machine**.
 
-1. **Canonical machine = the reference workstation.** The baseline is captured on
-   the documented development workstation: Intel Core i5-8365U (4 cores / 8
-   threads), 16 GB RAM, Fedora Linux, x86_64. The machine is pinned by its
-   recorded CPU model, platform and memory, and runs are only compared **on that
-   machine**. A figure from another machine is context, never a baseline.
+1. **Canonical machine = the reference VM.** The baseline is captured on the
+   Quickemu Debian 13 guest: **2 cores / 4 threads**, **2 GB RAM**, x86_64, with
+   the host's Intel Core i5-8365U passed through. The machine is pinned by its
+   recorded CPU model, platform, logical CPU count and memory, and runs are only
+   compared **on that machine**. A figure from another machine is context, never
+   a baseline.
 2. **The gate is manual and pre-release.** Before a release, the measurement
-   driver runs on the reference workstation and the result is recorded and
+   driver runs on the reference VM and the result is recorded and
    compared with `perf/baseline.json`. It is **not** a per-PR CI job, so normal
    iteration stays fast.
 3. **Everything is measured as p50/p95.** Startup, drawing/Indigo operations,
@@ -65,15 +66,16 @@ committed.
 
 ## Alternatives considered
 
-| Alternative                                                    | Why not                                                                                                                                                                                    |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Standard GitHub CI runner (4 vCPU / 16 GB EPYC)                | Faster than the hardware users actually run and not representative of a modest machine; it adds no signal over the reference workstation for the target audience                           |
-| Self-hosted 2 vCPU / 4 GB runner                               | The most faithful "modest machine", but it requires provisioning and registering a runner; the reference workstation is already available and stable. Can be adopted later with a new ADR. |
-| Per-PR CI performance gate                                     | Every push pays a multi-minute benchmark on a shared runner; noisy neighbours and hardware drift produce false failures, so the gate gets ignored or disabled and iteration slows down     |
-| Measure only warm OCSR inference                               | Hides the ~92 s first-Recognize cliff; the warm number looks healthy while the first user action stalls for over a minute                                                                  |
-| Preload the OCSR pair at startup                               | Delays every launch, including sessions that never recognize, and competes with the backstage first paint; install/verify is the natural boundary where the user already waits for models  |
-| Baseline on several developer machines and compare across them | Measures the machine instead of the change; there is no stable reference to regress against                                                                                                |
-| Record a single run instead of p50/p95                         | One sample cannot distinguish a regression from run-to-run noise                                                                                                                           |
+| Alternative                                                    | Why not                                                                                                                                                                                   |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Standard GitHub CI runner (4 vCPU / 16 GB EPYC)                | Faster than the hardware users actually run and not representative of a modest machine; it adds no signal over the reference VM for the target audience                                   |
+| Bare-metal workstation (4 cores / 8 threads, 16 GB)            | The host machine is not the modest target; a VM with 2 cores / 4 threads and 2 GB can be shaped and reproduced independently of the host                                                  |
+| Self-hosted CI runner on the VM                                | Adds runner registration and maintenance for no benefit: the gate is a manual pre-release run, so a local capture on the same VM is simpler and just as reproducible                      |
+| Per-PR CI performance gate                                     | Every push pays a multi-minute benchmark on a shared runner; noisy neighbours and hardware drift produce false failures, so the gate gets ignored or disabled and iteration slows down    |
+| Measure only warm OCSR inference                               | Hides the ~92 s first-Recognize cliff; the warm number looks healthy while the first user action stalls for over a minute                                                                 |
+| Preload the OCSR pair at startup                               | Delays every launch, including sessions that never recognize, and competes with the backstage first paint; install/verify is the natural boundary where the user already waits for models |
+| Baseline on several developer machines and compare across them | Measures the machine instead of the change; there is no stable reference to regress against                                                                                               |
+| Record a single run instead of p50/p95                         | One sample cannot distinguish a regression from run-to-run noise                                                                                                                          |
 
 ## Consequences
 

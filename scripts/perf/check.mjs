@@ -218,6 +218,8 @@ function actualMachine(summary) {
     platform: machine.platform ?? null,
     arch: machine.arch ?? null,
     cpuModel: machine.cpu?.model ?? null,
+    logicalCpus: machine.logicalCpus ?? machine.cpu?.logicalCpus ?? null,
+    memoryBytes: machine.memoryBytes ?? null,
   };
 }
 
@@ -239,6 +241,8 @@ export function compareMachineClass(summary, baseline) {
     platform: baseMachine.platform ?? null,
     arch: baseMachine.arch ?? null,
     cpuModel: baseMachine.cpu?.model ?? null,
+    logicalCpus: baseMachine.logicalCpus ?? baseMachine.cpu?.logicalCpus ?? null,
+    memoryBytes: baseMachine.memoryBytes ?? null,
   };
   const actual = actualMachine(summary);
 
@@ -288,6 +292,8 @@ export function compareMachineClass(summary, baseline) {
       ["platform", expected.platform, actual.platform],
       ["arch", expected.arch, actual.arch],
       ["CPU model", expected.cpuModel, actual.cpuModel],
+      ["logical CPUs", expected.logicalCpus, actual.logicalCpus],
+      ["memory bytes", expected.memoryBytes, actual.memoryBytes],
     ]) {
       if (expectedValue !== null && actualValue !== null && expectedValue !== actualValue) {
         return {
@@ -453,11 +459,7 @@ export function buildBaseline(summary, options = {}) {
 
   const runnerClass =
     options.runnerClass ??
-    (kind === "ci-runner"
-      ? "ubuntu-24.04"
-      : kind === "local-canonical"
-        ? "reference-workstation"
-        : null);
+    (kind === "ci-runner" ? "ubuntu-24.04" : kind === "local-canonical" ? "reference-vm" : null);
   if (kind === "ci-runner" && !runnerClass) {
     throw new Error("a ci-runner baseline needs --runner-class");
   }
@@ -477,7 +479,7 @@ export function buildBaseline(summary, options = {}) {
     label:
       status === "authoritative"
         ? kind === "local-canonical"
-          ? "Authoritative baseline captured on the reference workstation."
+          ? "Authoritative baseline captured on the reference VM."
           : `Authoritative baseline captured on ${runnerClass ?? "the CI runner class"}.`
         : "PROVISIONAL local capture: shape and thresholds only, not a release gate. Replace with a canonical capture (docs/harness/perf.md section 7).",
     captured_at: options.capturedAt ?? summary.date ?? new Date().toISOString(),
@@ -594,7 +596,7 @@ Options:
 Record options (--record):
   --status <s>            provisional | authoritative
   --kind <k>              local-provisional | local-canonical | ci-runner
-  --runner-class <c>      reference-workstation (local-canonical) or ubuntu-24.04 (ci-runner)
+  --runner-class <c>      reference-vm (local-canonical) or ubuntu-24.04 (ci-runner)
   --image-version <v>     runner ImageVersion to record
   --reason <text>         why the baseline changed (kept in history)
   --force                 allow overwriting an authoritative baseline
@@ -661,11 +663,7 @@ function runRecord(options) {
     machine: kind,
     runnerClass:
       options["runner-class"] ??
-      (kind === "ci-runner"
-        ? "ubuntu-24.04"
-        : kind === "local-canonical"
-          ? "reference-workstation"
-          : null),
+      (kind === "ci-runner" ? "ubuntu-24.04" : kind === "local-canonical" ? "reference-vm" : null),
     run: summary.runId ?? null,
     previous_status: existing?.status ?? null,
     previous_captured_at: existing?.captured_at ?? null,

@@ -275,28 +275,28 @@ without a clean shutdown.
 
 ## 6. Cross-cutting concerns
 
-| Concern        | Decision                                                                                                                                                                                                                                                                                  |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Configuration  | Environment variables only: `INDIGO_PORT`, `CHEMISTRY_MODELS_DIR`, `CHEMISTRY_MODEL_CATALOG` (support override), `ORT_DYLIB_PATH`, `TAURI_DEV_HOST`                                                                                                                                       |
-| Secrets        | None. The app has no credentials; model downloads are anonymous HTTPS                                                                                                                                                                                                                     |
-| Logging        | `tauri-plugin-log` rotating file plus forwarded sidecar output; no file contents, images or documents in logs                                                                                                                                                                             |
-| Error taxonomy | `AppError` → `{ "error": "..." }`; 400/404/409/413/422/500/503. The 413 from `DefaultBodyLimit` is the documented plain-text exception                                                                                                                                                    |
-| Security       | Loopback-only HTTP with CORS enabled for the webview; Tauri capabilities are the single source of filesystem scope; no cloud surface                                                                                                                                                      |
-| Privacy        | No telemetry. Only the opt-in model download contacts the network, and only model artifacts are fetched                                                                                                                                                                                   |
-| Performance    | CPU-only inference, lazy cached sessions, one intra-op thread. Authoritative reference-workstation capture (`perf/baseline.json`): `filter.classify` p50 169.881 ms/p95 276.68 ms; `ocsr.warm.recognize` p50 1733.663 ms/p95 3549.476 ms. Gate in `docs/harness/perf.md` (§6.1, ADR 0013) |
-| Observability  | `GET /v2/health` (uptime, PID, port, Indigo, ONNX Runtime API generation, model ids present) and `GET /v2/models` for support and the UI                                                                                                                                                  |
-| Compatibility  | glibc ≥ 2.36, webkit2gtk 4.1, Windows 10/11 with WebView2. Indigo is platform-pinned; ONNX Runtime is 1.31.0 on both platforms                                                                                                                                                            |
+| Concern        | Decision                                                                                                                                                                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Configuration  | Environment variables only: `INDIGO_PORT`, `CHEMISTRY_MODELS_DIR`, `CHEMISTRY_MODEL_CATALOG` (support override), `ORT_DYLIB_PATH`, `TAURI_DEV_HOST`                                                                                                                             |
+| Secrets        | None. The app has no credentials; model downloads are anonymous HTTPS                                                                                                                                                                                                           |
+| Logging        | `tauri-plugin-log` rotating file plus forwarded sidecar output; no file contents, images or documents in logs                                                                                                                                                                   |
+| Error taxonomy | `AppError` → `{ "error": "..." }`; 400/404/409/413/422/500/503. The 413 from `DefaultBodyLimit` is the documented plain-text exception                                                                                                                                          |
+| Security       | Loopback-only HTTP with CORS enabled for the webview; Tauri capabilities are the single source of filesystem scope; no cloud surface                                                                                                                                            |
+| Privacy        | No telemetry. Only the opt-in model download contacts the network, and only model artifacts are fetched                                                                                                                                                                         |
+| Performance    | CPU-only inference, lazy cached sessions, one intra-op thread. Authoritative reference-VM capture (`perf/baseline.json`): `filter.classify` p50 61.176 ms/p95 71.104 ms; `ocsr.warm.recognize` p50 1791.688 ms/p95 2026.948 ms. Gate in `docs/harness/perf.md` (§6.1, ADR 0013) |
+| Observability  | `GET /v2/health` (uptime, PID, port, Indigo, ONNX Runtime API generation, model ids present) and `GET /v2/models` for support and the UI                                                                                                                                        |
+| Compatibility  | glibc ≥ 2.36, webkit2gtk 4.1, Windows 10/11 with WebView2. Indigo is platform-pinned; ONNX Runtime is 1.31.0 on both platforms                                                                                                                                                  |
 
 ### 6.1 Performance measurement and gate
 
 Performance is a recorded, comparable property, not a one-off anecdote
 (ADR 0013). The rules:
 
-- **One canonical machine.** The baseline machine is the project reference
-  workstation: an Intel Core i5-8365U (4 cores / 8 threads) with 16 GB RAM on
-  Fedora Linux. The CPU model, platform and memory are pinned and figures are
-  compared only on that machine. A figure from another machine is context, never
-  a baseline.
+- **One canonical machine.** The baseline machine is the project reference VM:
+  a Quickemu Debian 13 guest with **2 cores / 4 threads** and **2 GB RAM**, where
+  the host's Intel Core i5-8365U is passed through. The CPU model, platform,
+  logical CPU count and memory are pinned and figures are compared only on that
+  machine. A figure from another machine is context, never a baseline.
 - **Recorded artifact.** Each measurement run produces machine metadata plus
   **p50/p95** for startup, drawing/Indigo operations, the image filter and OCSR.
   The recorded baseline and the regression thresholds live in
@@ -304,24 +304,24 @@ Performance is a recorded, comparable property, not a one-off anecdote
   committed.
 - **Cold/warm split.** The OCSR model-pair cold first-load and warm inference are
   measured and reported as separate figures. The historical 2026-11
-  close-machine observation was ~92 s; the authoritative reference-workstation
-  capture records `ocsr.cold.first_request` 4362.527 ms (n=1) and
-  `ocsr.warm.recognize` p50 1733.663 ms/p95 3549.476 ms
+  close-machine observation was ~92 s; the authoritative reference-VM
+  capture records `ocsr.cold.first_request` 4289.338 ms (n=1) and
+  `ocsr.warm.recognize` p50 1791.688 ms/p95 2026.948 ms
   (`perf/baseline.json`). Only the warm figure
   gates; the cold figure is reported so the first-use cost stays visible. The
   pair preloads on model install/verify instead of on the first Recognize, so a
   ready model store does not charge the cold load to the first user action.
-- **Manual pre-release gate.** The gate is a recorded run on the reference
-  workstation class before a release, compared with `perf/baseline.json`. It is
-  deliberately not a per-PR CI job: normal iteration stays fast and the gate
-  does not become a flaky shared-runner test.
+- **Manual pre-release gate.** The gate is a recorded run on the reference VM
+  before a release, compared with `perf/baseline.json`. It is deliberately not a
+  per-PR CI job: normal iteration stays fast and the gate does not become a
+  flaky shared-runner test.
 
-`perf/baseline.json` records the **authoritative** capture on the reference
-workstation (`machine.kind: local-canonical`: Intel Core i5-8365U, 16 GB, Fedora
-Linux, no skipped groups) and is the release gate: a recorded pre-release run is
-compared against it. `docs/harness/perf.md` is the run and gate guide: machine
-class, driver invocation, artifact shape, cold/warm split and the pre-release
-procedure.
+`perf/baseline.json` records the **authoritative** capture on the reference VM
+(`machine.kind: local-canonical`: Debian 13, 4 logical CPUs, 2 GB RAM, host
+i5-8365U passed through, no skipped groups) and is the release gate: a recorded
+pre-release run is compared against it. `docs/harness/perf.md` is the run and
+gate guide: machine class, driver invocation, artifact shape, cold/warm split and
+the pre-release procedure.
 
 ## 7. Decisions
 
@@ -340,7 +340,7 @@ shape this architecture are:
 | [0009](adr/0009-update-1x-from-main-baseline.md)       | Update 1.x from the `main` 0.1.8 baseline, keeping the 1.x ML surface     |
 | [0010](adr/0010-app-integration-and-model-surface.md)  | One command path, two entry points: workflow from `main`, Models from 1.x |
 | [0011](adr/0011-adopt-ketcher-321-on-1x.md)            | Adopt Ketcher 3.21.0 and Indigo 1.49.0 on the 1.x line                    |
-| [0013](adr/0013-performance-baseline-and-gate.md)      | Measure performance on the reference workstation and gate it pre-release  |
+| [0013](adr/0013-performance-baseline-and-gate.md)      | Measure performance on the reference VM and gate it pre-release           |
 
 If a story changes the architecture, it must update this document and add an ADR
 in the same activity.

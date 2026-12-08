@@ -1,7 +1,7 @@
 # Performance run and gate
 
 > US-02 / ADR 0013. How performance is measured, recorded and gated. The gate is
-> a **recorded manual run on the reference workstation before a release**, not a
+> a **recorded manual run on the reference VM before a release**, not a
 > per-PR CI job. Raw runs stay under `build/`, the baseline is tracked in
 > `perf/baseline.json`.
 
@@ -9,12 +9,13 @@
 
 ## 1. Canonical machine
 
-| Field    | Value                                                                                                       |
-| -------- | ----------------------------------------------------------------------------------------------------------- |
-| Role     | Canonical baseline machine (ADR 0013)                                                                       |
-| Machine  | Project reference workstation: Intel Core i5-8365U, **4 cores / 8 threads**, **16 GB**                      |
-| Platform | Linux x86_64 (Fedora), CPU-only ONNX Runtime, one intra-op thread                                           |
-| Pinning  | `machine.cpu.model`, `machine.platform`, `machine.arch` and `machine.memoryBytes` are recorded and compared |
+| Field    | Value                                                                                                                              |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Role     | Canonical baseline machine (ADR 0013)                                                                                              |
+| Machine  | Project reference VM: Quickemu **Debian 13**, **2 cores / 4 threads**, **2 GB RAM**, x86_64                                        |
+| CPU      | Host CPU passthrough: Intel Core i5-8365U @ 1.60 GHz (4 logical CPUs inside the guest)                                             |
+| Platform | Linux x86_64 (Debian 13, kernel 6.12), CPU-only ONNX Runtime, one intra-op thread                                                  |
+| Pinning  | `machine.cpu.model`, `machine.platform`, `machine.arch`, `machine.logicalCpus` and `machine.memoryBytes` are recorded and compared |
 
 The baseline is a **modest machine**, not a server-class CI host. Hardware
 variance is absorbed by pinning the machine and comparing only on it; a figure
@@ -137,23 +138,23 @@ Tracked; committed. Shape:
   "schema": 1,
   "kind": "perf-baseline",
   "status": "authoritative",
-  "label": "Authoritative baseline captured on the reference workstation.",
+  "label": "Authoritative baseline captured on the reference VM.",
   "captured_at": "2026-12-08T09:00:00.000Z",
   "machine": {
     "kind": "local-canonical",
-    "runnerClass": "reference-workstation",
+    "runnerClass": "reference-vm",
     "runner": {
       "provider": null,
       "imageOs": null,
       "imageVersion": null,
       "name": null
     },
-    "platform": "linux 6.x",
+    "platform": "linux 6.12.121+deb13-amd64",
     "arch": "x64",
-    "cpu": { "model": "Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz", "logicalCpus": 8 },
-    "logicalCpus": 8,
-    "memoryBytes": 0,
-    "node": "v24.x"
+    "cpu": { "model": "Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz", "logicalCpus": 4 },
+    "logicalCpus": 4,
+    "memoryBytes": 2062499840,
+    "node": "v24.13.1"
   },
   "sources": {
     "run": "2026-12-07T18-00-00-000Z",
@@ -192,7 +193,7 @@ Tracked; committed. Shape:
 }
 ```
 
-- `status` is `authoritative` (captured on the reference workstation and
+- `status` is `authoritative` (captured on the reference VM and
   committed) or `provisional` (a shape reference that is not a gate). `label`
   spells that out in one sentence so a copied file cannot be mistaken for a gate.
 - `machine.kind` is `local-provisional`, `local-canonical` or `ci-runner`.
@@ -243,7 +244,7 @@ Example:
 perf check: baseline authoritative (local-canonical)
   captured 2026-12-08T09:00:00.000Z from run 2026-12-08T08-59-00-000Z
 run: 2026-12-08T10-10-00-000Z (startup, draw, sizes)
-machine: same class (local-canonical, Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz)
+machine: same class (local-canonical, Intel(R) Core(TM) i5-8365U, 4 CPUs)
 gated: 23 metrics; checked: 21
   pass  startup.sidecar_health p50 861 <= 1062.6 (baseline 850.1, +1.3%)
   fail  indigo.convert p95 41.2 > 38.4 (baseline 30.0, +37.3%)
@@ -258,11 +259,11 @@ Tests for the comparison surface live in `scripts/lib/perf-check.test.mjs`
 
 ## 6. Manual pre-release procedure
 
-Run this on the reference workstation before every release. It is deliberately
+Run this on the reference VM before every release. It is deliberately
 not a per-PR CI job: the benchmark takes minutes, and a shared runner measures
 the runner, not the change.
 
-1. Check out the release candidate on the reference workstation. Do not use CI
+1. Check out the release candidate on the reference VM. Do not use CI
    runner numbers as a substitute.
 2. Build the sidecar and place the models/ONNX Runtime the release ships, then
    verify the model health list contains `image-classifier` and
@@ -289,15 +290,15 @@ baseline must be re-captured first (§7); cross-machine numbers are not a gate.
 
 `perf/baseline.json` ships with `"status": "authoritative"` and
 `"machine.kind": "local-canonical"`: the committed file is the capture from the
-project reference workstation (Intel Core i5-8365U, 4 cores / 8 threads, 16 GB,
-Fedora Linux). It is the release gate. A new capture is needed when the
-reference machine changes, a dependency or model moves the numbers, or an
+project reference VM (Quickemu Debian 13, 2 cores / 4 threads, 2 GB RAM; the host
+i5-8365U is passed through). It is the release gate. A new capture is needed when
+the reference machine changes, a dependency or model moves the numbers, or an
 accepted regression is recorded (§8). A run on any other machine is context and
 never replaces it.
 
 ### 7.1 Local capture procedure
 
-Run this on the reference workstation before a release. It is deliberately not a
+Run this on the reference VM before a release. It is deliberately not a
 per-PR CI job: the benchmark takes minutes and a shared runner measures the
 runner, not the change.
 
@@ -320,7 +321,7 @@ runner, not the change.
      --baseline perf/baseline.json \
      --status authoritative \
      --kind local-canonical \
-     --reason "authoritative capture on the reference workstation"
+     --reason "authoritative capture on the reference VM"
    ```
 
 5. Confirm the recorded baseline passes its own run and commit only the baseline:

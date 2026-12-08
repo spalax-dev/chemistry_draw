@@ -2,7 +2,7 @@
 /**
  * US-02 model capture: download the pinned model catalog into a model root.
  *
- * The authoritative performance capture runs on the reference workstation
+ * The authoritative performance capture runs on the reference VM
  * (ADR 0013, `docs/harness/perf.md` section 7). Model weights are not vendored
  * and must not be committed, so the capture installs them first.
  * This script does the only supported thing: it spawns the release sidecar and
