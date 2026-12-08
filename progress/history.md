@@ -931,3 +931,34 @@ Consolidate the project's generated artifacts under one ignored root.
 ## US-02 — Make performance measurable and gated
 
 - approved by: Jorge at 2026-12-08T01:48:26.175Z
+
+### US-02 close evidence
+
+- branch: `us-02-performance-gate`, based on `develop` (`644c310` after the
+  main merge); merged with `merge: US-02 performance baseline and gate`.
+- activities: ACT-01 policy (ADR 0013), ACT-02 driver + aggregation, ACT-03 OCSR
+  preload, ACT-04 baseline + `--check`, ACT-05 docs refresh. ACT-06 (CI capture)
+  was dropped when the canonical machine moved from the CI runner to the
+  reference VM; `.github/workflows/perf.yml` was removed from the branch and
+  `main`.
+- canonical machine: headless Quickemu Debian 13 VM, 2 cores / 4 threads, 2 GB
+  RAM, host i5-8365U passed through, kernel `6.12.121+deb13-amd64`. The class
+  check pins platform, CPU model, logical CPUs and memory, so the 8-thread /
+  16 GB host is a different class.
+- authoritative capture `2026-12-08T01-00-47-800Z` (commit `8222a1d`): 28
+  metrics, 23 gated, 0 skipped; `check.mjs --run` PASS at 0.0%.
+- figures (VM): startup p50 9.82 / p95 42.786 ms; `indigo.all` p50 1.539 /
+  p95 11.906 ms; `filter.classify` p50 61.176 / p95 71.104 ms;
+  `ocsr.cold.first_request` 4289.338 ms (n=1, not gated);
+  `ocsr.warm.recognize` p50 1791.688 / p95 2026.948 ms (gated); peak RSS
+  140,083,200 B; installers 187,382,264 B; models 323,990,208 B.
+- decisions: ADR 0013 (reference VM, manual pre-release gate, p50/p95,
+  cold/warm split, install-time preload); `architecture.md` §6.1 and
+  `docs/harness/perf.md` describe the gate; ad-hoc latency claims were replaced
+  or labelled historical.
+- gates: `--story US-02` green (format, lint, type, structure, docs, test,
+  build, docsgen, docblocks); `perf-check` 20/20; `cargo test -p indigo-server`
+  239 passed, 12 ignored.
+- branches: `main`, `us-02-performance-gate` and `develop` all carry
+  `US-02: done`; the story was merged into `develop` only.
+- approval: Jorge, 2026-12-08T01:48:26.174Z.
