@@ -615,7 +615,7 @@ does not change the classifier entry or the schema version.
       "artifact_sha256": "d5f5506beba189cf2489761d96db4ce978023d769688a08065458a3c0af505a9",
       "source": "https://huggingface.co/spalax-dev/chemistry-draw-ocsr",
       "license": "MIT",
-      "threshold": 0.000089,
+      "threshold": 0.9999986834981792,
       "preprocessing": "runtime_default",
       "inputs": [
         { "name": "input_2", "dtype": "float32", "shape": [1, 224, 224, 3] },
@@ -664,7 +664,7 @@ absolute path or one containing `..` is a catalog error.
       "license": "MIT",
       "source": "https://huggingface.co/spalax-dev/chemistry-draw-ocsr",
       "preprocessing": "runtime_default",
-      "threshold": 0.000089,
+      "threshold": 0.9999986834981792,
       "artifacts": [
         {
           "role": "classifier",
@@ -695,10 +695,10 @@ the support override and is never set by a release build. An unreadable or
 invalid override is an actionable `500` on the model routes while Indigo keeps
 serving.
 
-| Model key          | Provenance `id`                  | `version`         | License   | Settings                                                                                                     |
-| ------------------ | -------------------------------- | ----------------- | --------- | ------------------------------------------------------------------------------------------------------------ |
-| `image-classifier` | `image-classifier@Iagea/d21f4cb` | `Iagea/d21f4cb`   | MIT       | `runtime_default`, threshold `0.000089`; classifier contract below                                           |
-| `ocsr-handdrawn`   | `ocsr-handdrawn@zenodo:10781330` | `zenodo:10781330` | CC-BY-4.0 | `decimer_ocsr`, `start_id` 13, `end_id` 14, `max_len` 302, `confidence_threshold` 0.901; OCSR contract below |
+| Model key          | Provenance `id`                  | `version`         | License   | Settings                                                                                                                     |
+| ------------------ | -------------------------------- | ----------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `image-classifier` | `image-classifier@Iagea/d21f4cb` | `Iagea/d21f4cb`   | MIT       | `runtime_default`, calibrated threshold `0.9999986834981792`; classifier contract below                                      |
+| `ocsr-handdrawn`   | `ocsr-handdrawn@zenodo:10781330` | `zenodo:10781330` | CC-BY-4.0 | `decimer_ocsr`, `start_id` 13, `end_id` 14, `max_len` 302, `confidence_threshold` 0.901 (informational); OCSR contract below |
 
 | Key                | Role         | Artifact path                                | Bytes       | SHA-256                                                            |
 | ------------------ | ------------ | -------------------------------------------- | ----------- | ------------------------------------------------------------------ |
@@ -1329,8 +1329,12 @@ validation treats `-1` as dynamic and requires every other dimension to match
 exactly.
 
 Post-processing: `score = sigmoid(logit)`; the image is `structure` when
-`score <= 0.000089`, otherwise `no-structure`. The direction is deliberate: a
-**low** score means structure. The model is binary and emits nothing else.
+`score <= 0.9999986834981792`, otherwise `no-structure`. The direction is
+deliberate: a **low** score means structure. The threshold is the calibrated
+operating point selected by maximising F1 with a `0.95` recall floor; the
+measured before/after table is in
+[`benchmarks/threshold-calibration.md`](benchmarks/threshold-calibration.md).
+The model is binary and emits nothing else.
 
 Identity:
 
@@ -1380,9 +1384,12 @@ Phase D runs a `pilot300` parity check of the shipped classifier (FP16) and the
 hand-drawn OCSR (FP32) against the toolchain's frozen predictions; the protocol,
 references and report live in
 [`benchmarks/model-parity.md`](benchmarks/model-parity.md). It is a parity
-check, not a recalibration: `0.000089` stays unless the pilot evidence justifies
-a follow-up, and the run converts TIFF pilot images to RGB PNG only because the
-app decodes PNG/JPEG/WebP.
+check, not a recalibration: the historical pilot retained the then-current
+`0.000089`, and US-08 later replaced it with the calibrated
+`0.9999986834981792` (see
+[`benchmarks/threshold-calibration.md`](benchmarks/threshold-calibration.md)).
+The run converts TIFF pilot images to RGB PNG only because the app decodes
+PNG/JPEG/WebP.
 
 ### Endpoint
 
@@ -1400,15 +1407,15 @@ app decodes PNG/JPEG/WebP.
   "contains_molecule": true,
   "category": "structure",
   "score": 0.0000042,
-  "threshold": 0.000089,
+  "threshold": 0.9999986834981792,
   "logit": -12.38,
   "model": "image-classifier@Iagea/d21f4cb"
 }
 ```
 
 `category` is `structure` when `contains_molecule` is `true` and `no-structure`
-otherwise. `score` is `sigmoid(logit)` and `threshold` is `0.000089`, echoed so
-clients do not hardcode it.
+otherwise. `score` is `sigmoid(logit)` and `threshold` is the calibrated
+`0.9999986834981792`, echoed so clients do not hardcode it.
 
 - Errors: `400` undecodable or unsupported image (including over-limit
   dimensions or decoder allocations), `413` payload over 10 MiB, `503` model
@@ -1564,10 +1571,12 @@ the fake-decoder cases are in
 steps, including the final `end_id` step. `/v2/ocsr/recognize` does **not**
 gate on it: a complete low-confidence decode is still a `200` with the value.
 The in-domain hand-drawn threshold measured in the integration report is
-**0.901** and the manifest records it as `confidence_threshold`. The
-Recognize Molecule compatibility flow (below) enforces that gate, but the value
-is provisional and must be recalibrated on real inputs before it is treated as
-final.
+**0.901** and the manifest records it as `confidence_threshold`. It is an
+**informational warning cut** (ADR 0014): the response echoes the value and sets
+`below_threshold`, and no complete decode is rejected for confidence. The
+US-08 measurement kept `0.901` because the sample does not justify a different
+warning boundary; see
+[`benchmarks/threshold-calibration.md`](benchmarks/threshold-calibration.md).
 
 Detokenization uses the two maps in `vocab.json`, `id_to_token` and
 `token_to_id`. Ids `0` (pad), `13` (start) and `14` (end) are skipped; `end_id`
@@ -1654,7 +1663,7 @@ result. `AppError::Unprocessable` maps this variant to `422`.
   unavailable (missing, checksum mismatch or contract mismatch).
 
 This endpoint is stateless and returns the SMILES with its confidence. The
-confidence gate, the filter and the molfile conversion belong to the
+confidence warning, the filter and the molfile conversion belong to the
 compatibility flow below; `/v2/ocsr/recognize` itself keeps returning `200` for
 a complete low-confidence decode.
 
@@ -1711,15 +1720,16 @@ Only the media type and the 10 MiB cap are validated at POST time.
    evaluation. `no-structure` is not proof that no structure exists, so the
    copy does not tell the user they drew nothing.
 2. **OCSR.** The same encoder/decoder pair as `/v2/ocsr/recognize`. An
-   `incomplete` decode or `confidence < confidence_threshold` (manifest value
-   `0.901`, provisional) fails the job with the message
+   `incomplete` decode fails the job with the message
    `The structure could not be read confidently. Try a sharper or larger image.`
    A truncated SMILES is never converted: an unfinished structure is an error,
-   exactly as in activity 8. Unlike the single-image endpoint, the shim **does**
-   gate on confidence. The threshold is the in-domain hand-drawn value measured
-   in the integration report; it has not been calibrated on real Chemistry Draw
-   inputs. Changing it requires a measured delta, a manifest update and a docs
-   update, following the classifier-threshold rule in `docs/conventions.md` §10.
+   exactly as in activity 8. A complete decode is **never** rejected for
+   confidence: the manifest value `0.901` is an informational warning cut, and
+   the job returns the structure even when the response carries
+   `below_threshold: true` (ADR 0014). Changing the warning cut requires a
+   measured delta, a manifest update and a docs update, following the
+   classifier-threshold rule in `docs/conventions.md` and the evidence in
+   [`benchmarks/threshold-calibration.md`](benchmarks/threshold-calibration.md).
 3. **SMILES → molfile.** The SMILES goes through the same
    `indigo_ops::convert` as `/v2/indigo/convert`, with
    `chemical/x-mdl-molfile` (V2000) as the output format. Convert lays the
@@ -1736,7 +1746,7 @@ unknown, expired or restarted job id is `404`.
 | Condition                                             | FAILURE `error`                                                               | `ErrorDialog` copy                                                                                                              |
 | ----------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | filter returns `no-structure`                         | `No molecule was detected in this image.`                                     | No chemical structure was detected in this image. Try a clear image of one drawn molecule, or draw the structure in the editor. |
-| `incomplete` or low confidence                        | `The structure could not be read confidently. Try a sharper or larger image.` | The structure could not be read confidently. Try a sharper or larger image of one molecule.                                     |
+| `incomplete` decode (confidence is informational)     | `The structure could not be read confidently. Try a sharper or larger image.` | The structure could not be read confidently. Try a sharper or larger image of one molecule.                                     |
 | undecodable / unsupported / over-dimension image      | `Unsupported image. Use a PNG, JPEG or WebP file.`                            | This image cannot be used. Choose a PNG, JPEG or WebP file.                                                                     |
 | model missing, checksum/contract mismatch, no runtime | `Recognition models are not available. Check the model setup.`                | Molecule recognition is not set up. Open the Models entry in the toolbar to set up or repair the recognition models.            |
 | SMILES → molfile failure                              | `The recognized structure could not be prepared for the editor. Try again.`   | The structure was recognized but could not be prepared for the editor. Please try again.                                        |
@@ -1760,8 +1770,9 @@ plain text makes that call throw a JSON syntax error (`Unexpected token`); the U
 maps it to "The server could not process the image. It may be too large."
 
 **In-app dialog, never a native alert.** Every recognition failure above — the
-no-molecule, low-confidence, model-unavailable, conversion, unsupported, timeout
-and `404` cases, including a JSON body without a usable `error`/`message` —
+no-molecule, incomplete-decode, model-unavailable, conversion, unsupported,
+timeout and `404` cases, including a JSON body without a usable
+`error`/`message` —
 renders in the Ketcher-styled in-app `ErrorDialog` (`src/ui/DocumentDialogs.tsx`
 over `src/ui/Dialog.tsx`): title **Structure problem**, the friendly copy from
 the table, a single **Close** button, and Ketcher's dimmed hatch backdrop above

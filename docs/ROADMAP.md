@@ -88,8 +88,8 @@ package sizes are recorded below.
 > compressed delta is smaller (compression + the runtime's 29 MB compress to
 > ~11 MB). No model weights are bundled.
 
-- I/O contract: raw image → `contains_molecule`, `category`, `score`, `threshold`, `logit` and a `model` id. Low score means structure (`score <= 0.000089`).
-- Local evaluation: the frozen upstream evaluation (binary accuracy 0.7679, AUC 0.603, p50 49 ms / p95 206 ms on CPU) is recorded. The Phase D model-parity pilot (2026-11-17) reproduced the FP16 same-pilot reference exactly (166/228, 300/300 same-ID agreement) and retained `0.000089`; a threshold recalibration remains a separate activity.
+- I/O contract: raw image → `contains_molecule`, `category`, `score`, `threshold`, `logit` and a `model` id. Low score means structure (`score <= 0.9999986834981792`, the calibrated threshold).
+- Local evaluation: the frozen upstream evaluation (binary accuracy 0.7679, AUC 0.603, p50 49 ms / p95 206 ms on CPU) is recorded. The Phase D model-parity pilot (2026-11-17) reproduced the FP16 same-pilot reference exactly (166/228, 300/300 same-ID agreement) and retained the then-current `0.000089`; US-08 later replaced it with the calibrated `0.9999986834981792` (recall 0.9632, precision 0.7491, F1 0.8428 — `docs/benchmarks/threshold-calibration.md`).
 - **Known limitation:** binary only — 146 of 250 multi-molecule images (~58%) are classified `no-structure`, and no confidence gate applies.
 - **DoD:** deterministic local inference, documented model/version/source, tests/eval passing on positives and negatives, no network dependency.
 
@@ -102,8 +102,9 @@ package sizes are recorded below.
 decision, the manifest extension, the DECIMER preprocessing, the
 encoder/decoder contract, greedy decoding and `POST /v2/ocsr/recognize`,
 including the `422` incomplete case. Activity 9 (`phase-b2-recognize-e2e`)
-implements the rest: the filter gate, OCSR confidence/incomplete gating,
-SMILES → V2000 molfile through Indigo, Ketcher's compatible
+implements the rest: the filter gate, OCSR incomplete gating (confidence became
+informational in ADR 0014), SMILES → V2000 molfile through Indigo, Ketcher's
+compatible
 `POST /v2/imago/uploads` + `GET /v2/imago/uploads/{id}` job protocol, and the
 _Recognize Molecule_ UI with friendly failure dialogs. All activity 9 tasks are
 done except the final review, which is pending.
@@ -134,21 +135,23 @@ done except the final review, which is pending.
   hardcodes `POST /v2/imago/uploads` + `GET /v2/imago/uploads/{id}`. The sidecar
   implements that protocol as a shim — same states, `metadata.mol_str` — with
   no Imago library or worker. The worker runs the filter gate (`no-structure`
-  → FAILURE), OCSR (an `incomplete` decode or `confidence < 0.901` → FAILURE),
-  then converts the SMILES to a V2000 molfile through Indigo. Jobs run in
-  `spawn_blocking`, are in-memory and expire after 10 minutes; unknown ids are
-  `404`. `/v2/info` advertises one synthetic `imago_versions` entry
-  (`local-ocsr`) because Ketcher disables the control when the list is empty;
-  B3 gates the list on the installed models, and the `?version=` query is
-  ignored.
+  → FAILURE), OCSR (an `incomplete` decode → FAILURE; `confidence < 0.901` is
+  reported as informational, not a failure), then converts the SMILES to a
+  V2000 molfile through Indigo. Jobs run in `spawn_blocking`, are in-memory and
+  expire after 10 minutes; unknown ids are `404`. `/v2/info` advertises one
+  synthetic `imago_versions` entry (`local-ocsr`) because Ketcher disables the
+  control when the list is empty; B3 gates the list on the installed models, and
+  the `?version=` query is ignored.
 - **Confidence threshold:** `confidence_threshold: 0.901` in the manifest is
-  **provisional** — it is the in-domain hand-drawn measurement and has not been
-  calibrated on real Chemistry Draw inputs. The compatibility pipeline enforces
-  it; changing it requires a measured delta plus manifest and docs updates.
+  **informational** (ADR 0014): it is the retained warning cut from the US-08
+  measurement (10–13% of complete decodes fall below it and are still returned;
+  `docs/benchmarks/threshold-calibration.md`). The response echoes it and sets
+  `below_threshold`, and no complete decode is rejected for confidence. Changing
+  the warning cut requires a measured delta plus manifest and docs updates.
 - **UI:** _Recognize Molecule_ is visible again. `App.tsx` drops the hidden
-  button option and maps no-molecule, low-confidence/incomplete,
-  unsupported-image and model-unavailable failures to friendly dialogs with a
-  generic fallback; raw JSON never reaches the user.
+  button option and maps no-molecule, incomplete-decode, unsupported-image and
+  model-unavailable failures to friendly dialogs with a generic fallback; raw
+  JSON never reaches the user.
 - **Preprocessing:** `decimer_ocsr`, a separate pipeline from the classifier's
   `runtime_default` (white composite, contrast stretch, BGR2GRAY quirk,
   `Contrast(1.8)`, resize rules, border crop, central square, brightness 1.6,
@@ -161,9 +164,10 @@ done except the final review, which is pending.
   Session loading is lazy, so startup and health stay fast.
 - **DoD:** Recognize Molecule takes a representative hand-drawn or printed image
   through filter → OCSR → molfile and inserts it into the editor; non-molecule
-  images and low-confidence/incomplete decodes fail with clear states; missing
-  models fail with the model-unavailable message (B3 gates the control until
-  they are installed); harness + targeted tests green.
+  images and incomplete decodes fail with clear states (confidence below `0.901`
+  is informational, not a failure); missing models fail with the
+  model-unavailable message (B3 gates the control until they are installed);
+  harness + targeted tests green.
 
 ### B3 — Remote model download (Hugging Face) + first-run setup
 
@@ -238,7 +242,10 @@ complete (`docs/benchmarks/model-parity.md` §4): the frozen `pilot300` splits
 for the two shipped models through the sidecar, compared with the
 decimer-onnx-toolchain's frozen predictions (toolchain commit `c2265a6d`).
 Both gates passed — classifier 0.7281 (166/228, 300/300 same-ID agreement) and
-OCSR canonical 0.7276 (211/290) — so `0.000089` and `0.901` are retained; the
+OCSR canonical 0.7276 (211/290) — so the then-current `0.000089` and `0.901`
+were retained for that pilot (historical); US-08 later calibrated the classifier
+to `0.9999986834981792` and kept `0.901` as an informational warning cut
+(`docs/benchmarks/threshold-calibration.md`). The
 nine OCSR per-image differences and latency are recorded. The follow-up
 activity `ocsr-incomplete-tail` (activity 16) is **implemented, measured,
 reviewed and committed (`b8d306d`)**: the repetition guard bounds the
@@ -361,7 +368,8 @@ errors consistent with the new copy.
 Phase A is complete (Imago removed, lighter artifacts published), **B1** is
 delivered (ONNX Runtime foundation and the classifier endpoint), and **B2** is
 delivered (hand-drawn OCSR, the filter and `imago/uploads` compatibility job and
-the _Recognize Molecule_ UI, with `0.901` as a provisional confidence gate).
+the _Recognize Molecule_ UI, with `0.901` as an informational confidence
+warning).
 **B3 is complete** (2026-11-15): the model catalog/downloader, the first-run
 setup UI and the clean-install validation are in place. **Phase D is in
 progress**: the model-parity pilot and the OCSR incomplete-tail fix are complete

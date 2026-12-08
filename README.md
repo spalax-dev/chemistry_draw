@@ -28,6 +28,9 @@
   WebAssembly).
 - **Recognize Molecule** — convert a PNG, JPEG or WebP image into an editable
   structure with the local ONNX classifier and OCSR model. No cloud service.
+  The classifier threshold is calibrated and OCSR confidence is reported as an
+  informational warning; see
+  [threshold calibration](docs/benchmarks/threshold-calibration.md).
 - **First-run model setup** — the recognition models (~309 MiB, `sizes.download.models`
   in the authoritative baseline `perf/baseline.json`) are not bundled; while
   setup needs attention (models missing, an update, a repair, an
