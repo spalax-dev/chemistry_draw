@@ -179,7 +179,7 @@
 
 ## US-09 — Align the product docs and harness references
 
-- status: pending
+- status: active
 - line: develop
 - value: Remove the v1 workflow references and stale statuses so the docs match the two-stage harness and the shipped product.
 - acceptance:
