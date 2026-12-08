@@ -39,19 +39,23 @@ Packaging or dependency changes additionally require:
 
 `task packages` prunes the development lib directory
 (`src-tauri/lib/linux-x86_64/`) to the sidecar libraries, so run `task libs`
-again before `node scripts/harness.mjs`: the dev `libimago.so` needs the bundled
-OpenCV. The packages themselves still include the OpenCV libraries.
+again before `node scripts/harness.mjs`: the dev sidecar needs the bundled
+Indigo plus the dynamically loaded ONNX Runtime. The packages carry Indigo and
+the ONNX Runtime chain and no Imago or OpenCV libraries.
 
 Windows changes are validated by the `windows` job in
 `.github/workflows/ci.yml` (there is no Windows host in local development):
 
-13. `pwsh scripts/fetch-windows-libs.ps1` succeeds and creates the five DLLs
-    plus `indigo.lib` / `indigo-renderer.lib`.
+13. `pwsh scripts/fetch-windows-libs.ps1` succeeds and creates the five Indigo
+    DLLs plus `onnxruntime.dll` and `indigo.lib` / `indigo-renderer.lib`.
 14. `node scripts/harness.mjs` passes on Windows (ShellCheck is skipped: the
     scripts are POSIX-only).
-15. Sidecar smoke test: `/v2/info` reports `"imago_versions": []`,
-    `/v2/health` reports `imago_worker.found = false`, and
-    `POST /v2/imago/uploads` returns 404.
+15. Sidecar smoke test: `/v2/info` answers `200` and, with no models on the
+    runner, advertises `imago_versions: []` (the synthetic capability list, not
+    an Imago build). `/v2/health` answers `200` with no `imago_worker` field.
+    `POST /v2/imago/uploads` with `caffeine.png` (`image/png`) returns `200` and
+    a non-empty `upload_id` (the compatibility shim, not 404); an unknown id is
+    `404` and `GET /v2/imago/uploads/{id}` answers `200` with a `state`.
 16. `pnpm tauri build --bundles nsis` produces
     `target/release/bundle/nsis/*.exe`, uploaded by CI.
 17. `cargo check -p indigo-server --all-targets --target x86_64-pc-windows-msvc`
@@ -143,8 +147,12 @@ step in §2, "Ketcher 3.21.0 upgrade and language selector (E1)", step 10.
 - `ldd src-tauri/lib/linux-x86_64/libindigo-renderer.so` resolves
   `libfontconfig.so.1` from the host (e.g. `/lib64/` on Fedora,
   `/usr/lib/x86_64-linux-gnu/` on Debian), not from the bundled directory.
-- Recognize (Imago, Linux): upload → poll reaches `SUCCESS` or a clear error.
-- Windows: Recognize Molecule is disabled and `/v2/imago/uploads` is absent.
+- Recognize Molecule (local ONNX filter → OCSR behind the `/v2/imago/uploads`
+  compatibility shim, on every platform): with the models installed, upload →
+  poll reaches `SUCCESS` or a clear error. On a clean install `/v2/info`
+  advertises no `imago_versions`, so the control is disabled until the models
+  are installed; the shim route is registered on Windows too, and no Imago
+  worker or library is shipped.
 
 ### Ketcher render robustness
 
@@ -168,9 +176,9 @@ Run against the desktop build (`task run`) with the developer console open.
 
 Run against the desktop build (`task run`) with the committed
 `vendor/ketcher-react/ketcher-react-3.21.0-multi.tgz`. The native side requires
-the rebuilt Imago builder image/libs (`task builder-image -- --no-cache` then
-`task libs`) with Indigo `indigo-1.49.0`; the packaged step repeats 2-8 on the
-installed artifacts.
+the rebuilt builder image/native libs (`task builder-image -- --no-cache` then
+`task libs`) with Indigo `indigo-1.49.0`; no Imago library or worker is part of
+that build. The packaged step repeats 2-8 on the installed artifacts.
 
 1. **Versions and patch.** `pnpm ls ketcher-core ketcher-react --depth 0` shows
    exactly `3.21.0`. No stale 3.18 reference remains in the shipped config:
@@ -198,9 +206,10 @@ installed artifacts.
    a saved tab. There is no console error about the `app` option, no
    `could not enable Ketcher server mode` line, and the canvas is never wiped
    after `onInit` (selection and undo history survive the first paint).
-   Server-backed controls — **Recognize Molecule** on Linux and the Indigo
-   operations — are enabled and work. The File menu, tabs, autosave and the
-   backstage Recent structures table keep their 0.x behaviour.
+   Server-backed controls — **Recognize Molecule** (with the local models
+   installed, on every platform) and the Indigo operations — are enabled and
+   work. The File menu, tabs, autosave and the backstage Recent structures table
+   keep their 0.x behaviour.
 4. **Explicit-port Recognize.** Draw nothing, open **Recognize Molecule**, choose the committed
    test fixture `src-tauri/sidecar/fixtures/caffeine.png` (24,609 B). In the webview's Network panel the
    poll URL is `http://127.0.0.1:<port>/v2/imago/uploads/<id>` with the real
@@ -243,9 +252,10 @@ installed artifacts.
           structure, with the poll URL keeping the real explicit port.
     - [x] **Verified by the user on 2026-11-22.** `curl -s http://127.0.0.1:<port>/v2/info` reports
           `indigo_version` starting with `1.49.0`.
-    - [x] **Verified by the user on 2026-11-22.** The Linux payload still contains `imago-worker`,
-          `libimago.so` and the minimal OpenCV. The Windows payload (none of
-          them) is checked by CI, not locally.
+    - [x] **Verified by the user on 2026-11-22.** The Linux payload carries no
+          `imago-worker`, `libimago.so` or OpenCV: it ships the local Indigo and
+          ONNX Runtime chain, and the model weights stay in the app-data model
+          root. The Windows payload is checked by CI, not locally.
 
 ### Documents, autosave and recovery
 
@@ -719,6 +729,7 @@ falls back to X11 through XWayland.
    `scripts/verify-appimage.sh build/packages/chemistry-draw_0.2.0_amd64.AppImage`.
    It extracts the AppImage and must end with `verify-appimage: OK`. The output
    shows `[ OK ]` for `chemistry-draw`, `indigo-server.bin`, `imago-worker.bin`
+   (a 0.x artifact from before the 1.x Imago removal; the 1.x line ships none)
    and `WebKit{Web,Network,GPU}Process`, `WEBKIT_EXEC_PATH exported`, and
    `highest required: GLIBC_2.36 (documented floor 2.36)`. The artifact size is
    printed as `171205824 bytes (164MB)` for this build; a changed size is not a
