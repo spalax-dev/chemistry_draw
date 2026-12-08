@@ -275,17 +275,17 @@ without a clean shutdown.
 
 ## 6. Cross-cutting concerns
 
-| Concern        | Decision                                                                                                                                                                                                                                                                                 |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Configuration  | Environment variables only: `INDIGO_PORT`, `CHEMISTRY_MODELS_DIR`, `CHEMISTRY_MODEL_CATALOG` (support override), `ORT_DYLIB_PATH`, `TAURI_DEV_HOST`                                                                                                                                      |
-| Secrets        | None. The app has no credentials; model downloads are anonymous HTTPS                                                                                                                                                                                                                    |
-| Logging        | `tauri-plugin-log` rotating file plus forwarded sidecar output; no file contents, images or documents in logs                                                                                                                                                                            |
-| Error taxonomy | `AppError` → `{ "error": "..." }`; 400/404/409/413/422/500/503. The 413 from `DefaultBodyLimit` is the documented plain-text exception                                                                                                                                                   |
-| Security       | Loopback-only HTTP with CORS enabled for the webview; Tauri capabilities are the single source of filesystem scope; no cloud surface                                                                                                                                                     |
-| Privacy        | No telemetry. Only the opt-in model download contacts the network, and only model artifacts are fetched                                                                                                                                                                                  |
-| Performance    | CPU-only inference, lazy cached sessions, one intra-op thread. Authoritative reference-workstation capture (`perf/baseline.json`): `filter.classify` p50 46.928 ms/p95 55.599 ms; `ocsr.warm.recognize` p50 1549.782 ms/p95 1563.112 ms. Gate in `docs/harness/perf.md` (§6.1, ADR 0013) |
-| Observability  | `GET /v2/health` (uptime, PID, port, Indigo, ONNX Runtime API generation, model ids present) and `GET /v2/models` for support and the UI                                                                                                                                                 |
-| Compatibility  | glibc ≥ 2.36, webkit2gtk 4.1, Windows 10/11 with WebView2. Indigo is platform-pinned; ONNX Runtime is 1.31.0 on both platforms                                                                                                                                                           |
+| Concern        | Decision                                                                                                                                                                                                                                                                                  |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Configuration  | Environment variables only: `INDIGO_PORT`, `CHEMISTRY_MODELS_DIR`, `CHEMISTRY_MODEL_CATALOG` (support override), `ORT_DYLIB_PATH`, `TAURI_DEV_HOST`                                                                                                                                       |
+| Secrets        | None. The app has no credentials; model downloads are anonymous HTTPS                                                                                                                                                                                                                     |
+| Logging        | `tauri-plugin-log` rotating file plus forwarded sidecar output; no file contents, images or documents in logs                                                                                                                                                                             |
+| Error taxonomy | `AppError` → `{ "error": "..." }`; 400/404/409/413/422/500/503. The 413 from `DefaultBodyLimit` is the documented plain-text exception                                                                                                                                                    |
+| Security       | Loopback-only HTTP with CORS enabled for the webview; Tauri capabilities are the single source of filesystem scope; no cloud surface                                                                                                                                                      |
+| Privacy        | No telemetry. Only the opt-in model download contacts the network, and only model artifacts are fetched                                                                                                                                                                                   |
+| Performance    | CPU-only inference, lazy cached sessions, one intra-op thread. Authoritative reference-workstation capture (`perf/baseline.json`): `filter.classify` p50 169.881 ms/p95 276.68 ms; `ocsr.warm.recognize` p50 1733.663 ms/p95 3549.476 ms. Gate in `docs/harness/perf.md` (§6.1, ADR 0013) |
+| Observability  | `GET /v2/health` (uptime, PID, port, Indigo, ONNX Runtime API generation, model ids present) and `GET /v2/models` for support and the UI                                                                                                                                                  |
+| Compatibility  | glibc ≥ 2.36, webkit2gtk 4.1, Windows 10/11 with WebView2. Indigo is platform-pinned; ONNX Runtime is 1.31.0 on both platforms                                                                                                                                                            |
 
 ### 6.1 Performance measurement and gate
 
@@ -305,8 +305,8 @@ Performance is a recorded, comparable property, not a one-off anecdote
 - **Cold/warm split.** The OCSR model-pair cold first-load and warm inference are
   measured and reported as separate figures. The historical 2026-11
   close-machine observation was ~92 s; the authoritative reference-workstation
-  capture records `ocsr.cold.first_request` 2511.263 ms (n=1) and
-  `ocsr.warm.recognize` p50 1549.782 ms/p95 1563.112 ms
+  capture records `ocsr.cold.first_request` 4362.527 ms (n=1) and
+  `ocsr.warm.recognize` p50 1733.663 ms/p95 3549.476 ms
   (`perf/baseline.json`). Only the warm figure
   gates; the cold figure is reported so the first-use cost stays visible. The
   pair preloads on model install/verify instead of on the first Recognize, so a
