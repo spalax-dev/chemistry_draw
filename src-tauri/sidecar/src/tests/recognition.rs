@@ -40,8 +40,6 @@ use crate::transport::imago::spawn_processing_with;
 /// Provenance note: the compatibility shim runs the local OCSR model, so the
 /// capability list Ketcher sees has exactly one synthetic entry.
 const SYNTHETIC_IMAGO_VERSIONS: [&str; 1] = ["local-ocsr"];
-/// Provisional in-domain confidence threshold recorded by the manifest.
-const CONFIDENCE_THRESHOLD: f64 = 0.901;
 /// Exact SMILES the real model decodes from `caffeine.png`.
 const CAFFEINE_SMILES: &str = "CN1C=NC2=C1C(=O)N(C)C(=O)N2C";
 /// Indigo's SMILES output format, as used by `/v2/indigo/convert`.
@@ -654,16 +652,12 @@ fn job_store_purge_removes_resolved_and_timed_out_entries() {
 
 // ── Pipeline outcome mapping (pure, no model) ─────────────────
 
-/// The filter is a hard gate: a confident OCSR prediction must not rescue a
+/// The filter is a hard gate: a complete OCSR prediction must not rescue a
 /// `no-structure` verdict.
 #[test]
 fn recognition_rejects_a_non_structure_before_the_ocsr_gate() {
-    let failure = accept_prediction(
-        false,
-        &prediction(CAFFEINE_SMILES, 0.999, false),
-        CONFIDENCE_THRESHOLD,
-    )
-    .expect_err("a no-structure verdict must fail the job");
+    let failure = accept_prediction(false, &prediction(CAFFEINE_SMILES, 0.999, false))
+        .expect_err("a no-structure verdict must fail the job");
 
     assert_eq!(failure, RecognitionFailure::NoMolecule);
     assert_eq!(failure.message(), NO_MOLECULE_MESSAGE);
@@ -672,37 +666,27 @@ fn recognition_rejects_a_non_structure_before_the_ocsr_gate() {
 /// A truncated SMILES is never converted, even when the confidence is high.
 #[test]
 fn recognition_rejects_an_incomplete_decode_despite_high_confidence() {
-    let failure = accept_prediction(true, &prediction("C", 0.99, true), CONFIDENCE_THRESHOLD)
+    let failure = accept_prediction(true, &prediction("C", 0.99, true))
         .expect_err("an incomplete decode must fail the job");
 
     assert_eq!(failure, RecognitionFailure::LowConfidence);
     assert_eq!(failure.message(), LOW_CONFIDENCE_MESSAGE);
 }
 
+/// The OCSR confidence is informational: a low score never rejects a complete
+/// decode, so a caller receives the structure and can warn instead.
 #[test]
-fn recognition_rejects_confidence_below_the_threshold() {
-    let failure = accept_prediction(true, &prediction("C", 0.9009, false), CONFIDENCE_THRESHOLD)
-        .expect_err("a confidence below 0.901 must fail the job");
-
-    assert_eq!(failure, RecognitionFailure::LowConfidence);
-}
-
-#[test]
-fn recognition_accepts_confidence_exactly_at_the_threshold() {
-    let smiles = accept_prediction(true, &prediction("C", 0.901, false), CONFIDENCE_THRESHOLD)
-        .expect("the threshold is inclusive: 0.901 passes");
+fn recognition_accepts_confidence_below_the_informational_threshold() {
+    let smiles = accept_prediction(true, &prediction("C", 0.4, false))
+        .expect("a low-confidence complete decode must pass the gate");
 
     assert_eq!(smiles, "C");
 }
 
 #[test]
 fn recognition_accepts_a_confident_complete_prediction() {
-    let smiles = accept_prediction(
-        true,
-        &prediction(CAFFEINE_SMILES, 0.995, false),
-        CONFIDENCE_THRESHOLD,
-    )
-    .expect("a confident complete prediction must pass both gates");
+    let smiles = accept_prediction(true, &prediction(CAFFEINE_SMILES, 0.995, false))
+        .expect("a confident complete prediction must pass both gates");
 
     assert_eq!(
         smiles, CAFFEINE_SMILES,

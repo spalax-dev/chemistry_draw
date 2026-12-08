@@ -136,7 +136,7 @@ Errors: `400` invalid input, `500` backend failure. These routes never return
   "contains_molecule": true,
   "category": "structure",
   "score": 0.0000042,
-  "threshold": 0.000089,
+  "threshold": 0.9999986834981792,
   "logit": -12.38,
   "model": "image-classifier@Iagea/d21f4cb"
 }
@@ -145,7 +145,12 @@ Errors: `400` invalid input, `500` backend failure. These routes never return
 `score` is `sigmoid(logit)`, `category` is `structure` when
 `contains_molecule` is true and `no-structure` otherwise, and `threshold` is
 echoed so clients do not hardcode it. **Low score means structure**;
-`score <= 0.000089` is `structure`.
+`score <= threshold` is `structure`. The threshold is the calibrated operating
+point recorded in the catalog (`0.9999986834981792`), selected by maximising F1
+with a `0.95` recall floor on the curated toolchain sets (ADR 0014). The measured
+classifier performance (recall `0.9632`, precision `0.7491`, F1 `0.8428`) and the
+before/after table are in
+[`docs/benchmarks/threshold-calibration.md`](../benchmarks/threshold-calibration.md).
 
 - Errors: `400` undecodable/unsupported image (including over-limit dimensions or
   decoder allocations), `413` over the cap, `503` model or runtime unavailable.
@@ -163,14 +168,24 @@ echoed so clients do not hardcode it. **Low score means structure**;
 {
   "smiles": "CCO",
   "confidence": 0.93,
+  "confidence_threshold": 0.901,
+  "below_threshold": false,
   "incomplete": false,
   "model": "ocsr-handdrawn@zenodo:10781330"
 }
 ```
 
 `confidence` is the arithmetic mean of the chosen-token probabilities, including
-the final end-token step. The endpoint does **not** gate on confidence: a complete
-low-confidence decode is still `200`.
+the final end-token step. It is **informational**: it never rejects a decode
+(ADR 0014). The manifest value is `0.901`, retained as the warning cut after the
+US-08 measurement (10–13% of complete decodes fall below it and are still
+returned); see
+[`docs/benchmarks/threshold-calibration.md`](../benchmarks/threshold-calibration.md).
+`confidence_threshold` echoes the manifest value so clients do not
+hardcode it, and `below_threshold` is `confidence < confidence_threshold`.
+`below_threshold: true` is still a `200` with a usable SMILES; the caller decides
+how to present the uncertainty. A complete low-confidence decode is never an
+error. Only an incomplete decode is `422`.
 
 - `422` when the decoder stops without `end_id` (at `max_len = 302` or at the
   repetition guard). Body:
@@ -195,8 +210,10 @@ route name is Ketcher's; the pipeline behind it is local.
   therefore `FAILURE` states, not `400`.
 - Ketcher waits 300 ms, then polls every 500 ms with no fixed client-side limit.
 - The pipeline order is contract: filter gate (`contains_molecule` false → fail),
-  OCSR (incomplete or `confidence < confidence_threshold` → fail), SMILES →
-  V2000 molfile through Indigo convert (failure → fail), then SUCCESS.
+  OCSR (incomplete → fail; a complete decode passes whatever its confidence),
+  SMILES → V2000 molfile through Indigo convert (failure → fail), then SUCCESS.
+  Confidence is reported with the result, never used as a rejection gate
+  (ADR 0014).
 - Job bounds: a worker still running after 120 s resolves as `FAILURE` with the
   timeout message; a job still `PENDING` after 600 s resolves the same way on its
   next poll; a resolved job is discarded 600 s after it resolves. The store is
@@ -312,10 +329,10 @@ truth for **what to download**:
 
 Pinned models and artifacts:
 
-| Key                | Provenance id                    | License   | Settings                                                                  |
-| ------------------ | -------------------------------- | --------- | ------------------------------------------------------------------------- |
-| `image-classifier` | `image-classifier@Iagea/d21f4cb` | MIT       | `runtime_default`, threshold `0.000089`                                   |
-| `ocsr-handdrawn`   | `ocsr-handdrawn@zenodo:10781330` | CC-BY-4.0 | `decimer_ocsr`, start 13, end 14, max_len 302, confidence threshold 0.901 |
+| Key                | Provenance id                    | License   | Settings                                                                                  |
+| ------------------ | -------------------------------- | --------- | ----------------------------------------------------------------------------------------- |
+| `image-classifier` | `image-classifier@Iagea/d21f4cb` | MIT       | `runtime_default`, calibrated threshold `0.9999986834981792`                              |
+| `ocsr-handdrawn`   | `ocsr-handdrawn@zenodo:10781330` | CC-BY-4.0 | `decimer_ocsr`, start 13, end 14, max_len 302, confidence threshold 0.901 (informational) |
 
 | Key                | Role         | Path                                         | Bytes       | SHA-256                                                            |
 | ------------------ | ------------ | -------------------------------------------- | ----------- | ------------------------------------------------------------------ |
@@ -576,9 +593,6 @@ Indigo when no model or runtime is installed.
 - The `413` plain-text body forces the UI to parse a JSON error and fall back to
   size copy. Whether to replace it with a JSON `413` (and how) is undecided; it
   would change a documented exception.
-- The confidence threshold `0.901` is provisional. Calibrating it on real
-  Chemistry Draw inputs is a model-quality decision, not a code tweak, and needs
-  the measured evidence plus a docs/manifest update.
 - The backstage **Models** rail entry and the 1.x Models toolbar dialog are the
   same capability. Which surface opens the real dialog (or whether the rail entry
   is kept at all) is settled by the ACT-05 App/toolbar integration; the rail must

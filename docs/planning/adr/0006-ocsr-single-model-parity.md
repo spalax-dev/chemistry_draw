@@ -5,6 +5,13 @@
 - **Activity:** planning reconstruction (pre-development)
 - **Deciders:** Repository owner
 
+> **Updated by ADR 0014 (US-08, 2026-12-07).** The classifier threshold is now
+> the calibrated `0.9999986834981792` and OCSR confidence is informational: a
+> complete decode is never rejected for `confidence < 0.901`. The `0.000089` and
+> `0.901` values below are the historical B2/Phase D decisions; the measured
+> before/after table is in
+> [`docs/benchmarks/threshold-calibration.md`](../../benchmarks/threshold-calibration.md).
+
 ## Context
 
 Recognition needs an optical chemical structure recognition (OCSR) model that
@@ -29,9 +36,9 @@ Two further defects shaped the contract:
 - A greedy decode can fall into a short token cycle and run to `max_len = 302`
   (one observed case took 37.3 s). Returning that partial SMILES would hand the
   editor a structure the model never finished.
-- The confidence threshold is a measurement, not a preference: 0.901 is the
-  in-domain hand-drawn value and has not been calibrated on real Chemistry Draw
-  inputs.
+- The confidence threshold is a measurement, not a preference: 0.901 was the
+  in-domain hand-drawn value and had not been calibrated on real Chemistry Draw
+  inputs when this decision was taken (ADR 0014 later made it informational).
 
 ## Decision
 
@@ -52,16 +59,18 @@ contract around it:
 3. **Incomplete is an error.** `POST /v2/ocsr/recognize` answers `422`; the
    compatibility job resolves `FAILURE`. A truncated SMILES is never returned.
 4. **Confidence.** The single-image endpoint returns the mean chosen-token
-   probability and does not gate on it. The Recognize compatibility flow gates on
-   `confidence_threshold` from the manifest (`0.901`, provisional). Changing it
-   requires a measured delta, a manifest update and a docs update.
+   probability and does not gate on it. The Recognize compatibility flow reports
+   `confidence_threshold` from the manifest (`0.901`) and `below_threshold` but,
+   per ADR 0014, does not reject a complete decode on confidence. Changing the
+   warning cut requires a measured delta, a manifest update and a docs update.
 5. **Preprocessing is frozen.** `decimer_ocsr` is a byte-compatible port of the
    toolchain pipeline; the classifier keeps its separate `runtime_default`. A
    change needs a measured evaluation delta, not a visual preference.
 6. **Parity is the release evidence.** The Phase D `pilot300` run compares the
    shipped models with the toolchain's frozen predictions. The 2026-11-17 run
    passed both gates (classifier 0.7281, 166/228; OCSR canonical 0.7276, 211/290)
-   and retained `0.000089` and `0.901`.
+   and retained the then-current `0.000089` and `0.901` (historical; US-08
+   later calibrated the classifier to `0.9999986834981792`).
 
 ## Alternatives considered
 
@@ -81,17 +90,18 @@ contract around it:
   with the same `422` semantics and zero per-image differences on the pilot300
   rerun; parity is reproducible.
 - **Negative:** 0.7300 canonical accuracy is the ceiling on hand-drawn input;
-  the ~316 MB pair must be downloaded; the threshold is provisional; the filter's
-  multi-molecule false negatives still apply (146 of 250, ~58%), so "no molecule"
-  is not proof.
-- **Follow-up:** calibrate `0.901` on real Chemistry Draw inputs before treating
-  it as final, and add performance baselines (US-02). Any geometry, vocabulary or
-  guard change is a new ADR.
+  the ~316 MB pair must be downloaded; the confidence value is a reported
+  warning cut, not a correctness gate; the filter's multi-molecule false
+  negatives still apply (146 of 250, ~58%), so "no molecule" is not proof.
+- **Follow-up:** the `0.901` calibration is recorded in the US-08 report and ADR
+  0014 (the value is retained as an informational warning cut); performance
+  baselines are US-02. Any geometry, vocabulary or guard change is a new ADR.
 
 ## References
 
 - `docs/planning/architecture.md` §7 "OCSR inference contract" and "Recognize
   Molecule compatibility flow".
 - `docs/benchmarks/model-parity.md`, `docs/benchmarks/ocsr-tail-fix.md`.
+- `docs/benchmarks/threshold-calibration.md` (US-08 calibration).
 - `docs/planning/contracts.md` §3.4 and §4.
 - Related ADRs: 0002 (local recognition), 0004 (model delivery).

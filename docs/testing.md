@@ -419,7 +419,7 @@ endpoint tests that need a well-formed image without a model.
 | `random_scatter_plot_64933.png` | 37,999 | `no-structure`    |
 
 The fixture tests assert status 200, `contains_molecule`, `category`,
-`threshold == 0.000089` and `model == "image-classifier@Iagea/d21f4cb"`. They
+`threshold == 0.9999986834981792` and `model == "image-classifier@Iagea/d21f4cb"`. They
 also assert that `logit` is a number and `score == sigmoid(logit)` within
 `1e-6`, which pins the post-processing without pinning a machine-dependent
 score. They do not assert a fixed logit value: it varies across ONNX Runtime
@@ -601,11 +601,12 @@ asserts that the route returns `404`.
   image copy. The image decodes before the model registry is resolved, so that
   assertion works without a model installed.
 - **Pipeline gates with stubbed stages.** Filter `contains_molecule: false` →
-  `No molecule was detected in this image.`; a confidence just below `0.901`
-  and an `incomplete` prediction both → the low-confidence message; a
-  confidence exactly at `0.901` on a complete decode passes; a conversion error
-  → the conversion message; a missing model/registry → the model-unavailable
-  message. The exact strings are asserted because the UI matches them.
+  `No molecule was detected in this image.`; an `incomplete` prediction → the
+  low-confidence (truncated) message; a complete decode with confidence below
+  `0.901` passes and reports `below_threshold: true` (informational, ADR 0014);
+  a conversion error → the conversion message; a missing model/registry → the
+  model-unavailable message. The exact strings are asserted because the UI
+  matches them.
 - **Missing model.** A temp root with no manifest (or no recognizer entry)
   yields a `FAILURE` job, not a `503`: `POST` still returns an `upload_id`, the
   worker resolves the configuration error, and `GET` reports
@@ -970,9 +971,9 @@ no network. They pin these rules:
 - **Reference derivation:** filtering the toolchain eval details by frozen pilot
   IDs keeps 300 rows, recomputes the same binary aggregate, and rejects a
   duplicate or missing ID.
-- **Threshold direction:** `score <= 0.000089` is `structure`; the boundary
-  value and values a small step above/below are asserted (the test STEP is
-  16,384 ULPs at `0.000089`).
+- **Threshold direction:** `score <= 0.9999986834981792` is `structure`; the
+  boundary value and values a small step above/below are asserted (the test
+  STEP is a fixed small delta in the score space).
 - **Sidecar default:** the runner defaults to `target/release/indigo-server`
   (the shipped build) and never to `target/debug`; `--sidecar` stays the
   override. A debug-build latency must not be reported as the app result.
@@ -983,7 +984,7 @@ reaction as `no-structure`, using 300 instead of the comparable-pair count for
 canonical accuracy, counting an incomplete/`422` as valid or as comparable,
 letting an invalid row carry a canonical result, replacing nearest-rank with the
 mean or an off-by-one index, computing accuracy over all 300 instead of the
-binary `n`, treating `score < 0.000089` as `structure`, or accepting a
+binary `n`, treating `score < 0.9999986834981792` as `structure`, or accepting a
 duplicate/missing pilot ID. A metric change that no unit test catches is a
 review finding.
 

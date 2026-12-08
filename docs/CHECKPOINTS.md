@@ -77,8 +77,8 @@
 - [ ] NSIS installer is uploaded as an artifact.
 - [ ] With both model sets and a loadable runtime, Recognize Molecule is visible
       and `caffeine.png` inserts a V2000 structure into the canvas; a
-      non-structure image, a low-confidence/incomplete decode, an unsupported
-      image and missing models each surface an in-app dialog, never raw JSON.
+      non-structure image, an incomplete decode, an unsupported image and
+      missing models each surface an in-app dialog, never raw JSON.
 - [ ] Docs state that the `/v2/imago/*` pair is a Ketcher compatibility shim,
       that no Imago library/worker ships, and list the Windows build commands.
 - [ ] Linux harness and packaging metadata remain green.
@@ -109,7 +109,7 @@
 - [ ] The classifier contract holds: `input_2` float32 `[1, 224, 224, 3]`,
       `45214:0` and `45216:0` fed zeros as float32 `[1, 1, 1, 3]`, output
       `Identity:0` float32 `[1, 1]`; `score = sigmoid(logit)` and `structure`
-      when `score <= 0.000089`, else `no-structure`.
+      when `score <= 0.9999986834981792` (calibrated), else `no-structure`.
 - [ ] The classifier contract comparator accepts dynamic `-1` only on axis 0
       (batch); dynamic width/height/channels and static mismatches are errors,
       with pure unit tests. The OCSR decoder sequence axis (axis 1) is the only
@@ -121,8 +121,9 @@
 - [ ] The manifest has a second `ocsr-handdrawn` entry that pins the encoder,
       decoder-step and vocabulary files (`artifact_sha256`), sets
       `preprocessing: "decimer_ocsr"`, `start_id: 13`, `end_id: 14`,
-      `max_len: 302` and `confidence_threshold: 0.901`, and declares both tensor
-      contracts. The `image-classifier` entry and schema 1 stay unchanged.
+      `max_len: 302` and `confidence_threshold: 0.901` (informational warning
+      cut), and declares both tensor contracts. The `image-classifier` entry and
+      schema 1 stay unchanged.
 - [ ] The OCSR tensor contract holds: encoder `image` float32
       `[1, 512, 512, 3]` → `Identity:0` float32 `[1, 256, 512]`; decoder
       `tokens` int32 `[1, seq]` + `enc_out` float32 `[1, 256, 512]` (+ declared
@@ -150,15 +151,15 @@
       pruned at `resolved_at + TTL`). Both handlers prune the store before
       answering, so expired entries actually leave the map.
 - [ ] The compatibility pipeline is filter → OCSR → SMILES → molfile through
-      Indigo. It maps a filter rejection, an `incomplete` or low-confidence
-      decode, an unsupported image, a missing model/runtime, a conversion
-      failure and a timeout to the documented `FAILURE` messages, and never
-      returns a partial SMILES.
-- [ ] The `confidence_threshold` `0.901` is enforced only by the compatibility
-      pipeline (the single-image endpoint still returns `200` for a complete
-      low-confidence decode). The value is **provisional**: it is the in-domain
-      hand-drawn measurement and needs recalibration on real inputs before it is
-      treated as final.
+      Indigo. It maps a filter rejection, an `incomplete` decode, an
+      unsupported image, a missing model/runtime, a conversion failure and a
+      timeout to the documented `FAILURE` messages, and never returns a partial
+      SMILES.
+- [ ] The `confidence_threshold` `0.901` is **informational**: the single-image
+      endpoint and the compatibility pipeline echo it and report
+      `below_threshold`, but neither rejects a complete decode for confidence
+      (ADR 0014). The value is the retained warning cut from the US-08
+      calibration; see `docs/benchmarks/threshold-calibration.md`.
 - [ ] `/v2/info` advertises exactly one synthetic `imago_versions` entry
       (`local-ocsr`) when the manifest and both models' required artifacts are
       present, and `[]` otherwise, so Ketcher enables Recognize only when it can
@@ -167,7 +168,7 @@
 - [ ] Ketcher's built-in Recognize control stays visible
       (`src/ui/editorButtons.ts` never hides `recognize`) and its Imago
       version selector is hidden by `src/overrides.css`; `App.tsx` maps no-molecule,
-      low-confidence/incomplete, unsupported-image and model-unavailable
+      incomplete-decode, unsupported-image and model-unavailable
       failures to in-app dialogs with a generic fallback. A JSON body without
       a usable `error`/`message` is treated as JSON and shown as the generic
       failure, and the plain-text `413` path (a JSON parse error in Ketcher)
@@ -493,9 +494,13 @@
 - [x] The TIFF → RGB PNG conversion rule is followed for the 197 classifier
       pilot TIFFs (toolchain Pillow, first frame, lossless RGB pixels, temp
       files only), and the app's supported formats remain PNG/JPEG/WebP only.
-- [x] The threshold decision is recorded: classifier `0.000089` and OCSR
-      `0.901` are retained unless the pilot evidences a parity failure that
-      justifies a separate calibration; no per-image tuning was done.
+- [x] The threshold decision recorded **for the historical Phase D pilot**:
+      classifier `0.000089` and OCSR `0.901` were retained for that parity run
+      unless the pilot evidenced a parity failure that justified a separate
+      calibration; no per-image tuning was done. US-08 later calibrated the
+      classifier to `0.9999986834981792` (recall `0.9632`, precision `0.7491`,
+      F1 `0.8428`) and made OCSR confidence informational at `0.901`; see
+      `docs/benchmarks/threshold-calibration.md`.
 - [x] The parity unit tests in `scripts/lib/model-parity.test.mjs` are green and
       mutation-checked: including reactions, flipping the mapping, using 300 as
       the canonical denominator, counting a `422` as valid/comparable, letting

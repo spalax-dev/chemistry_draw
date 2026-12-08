@@ -17,6 +17,14 @@
 //! 12,000 px per side or over 128 MiB of decoder allocations get the same `400`
 //! as undecodable bytes.
 //!
+//! OCSR confidence is **informational**: a score below the manifest's
+//! `confidence_threshold` never rejects a complete decode. Every `200` carries
+//! the decode's `confidence`, the `confidence_threshold` echoed from the
+//! manifest, and a `below_threshold` boolean the caller can use to warn. The
+//! `incomplete` flag is always `false` on a `200` because a truncated decode is
+//! a `422`, so a low confidence and an unusable structure remain distinct
+//! outcomes.
+//!
 //! The model pair normally preloads on install/verify (ADR 0013, performance
 //! baseline and gate), so this route reuses an already-open pair. The lazy load
 //! below stays the fallback: a sidecar started against an existing install, or a
@@ -49,6 +57,14 @@ pub struct RecognizeResponse {
     pub smiles: String,
     /// Mean chosen-token probability, informational.
     pub confidence: f64,
+    /// Confidence threshold echoed from the model manifest.
+    ///
+    /// Informational: it never rejects a complete decode.
+    pub confidence_threshold: f64,
+    /// `true` when `confidence` is below `confidence_threshold`.
+    ///
+    /// The caller can warn on this value; the structure is still valid output.
+    pub below_threshold: bool,
     /// Always `false`: an incomplete decode is a `422`, not a partial result.
     pub incomplete: bool,
     /// Provenance id of the model that produced the answer.
@@ -83,16 +99,38 @@ pub async fn post_recognize(
             ))
         })?;
 
-    let model_id = model.contract().id.clone();
+    let contract = model.contract();
+    let model_id = contract.id.clone();
+    let confidence_threshold = contract.confidence_threshold;
     let prediction = model.predict(&input)?;
-    ensure_complete(&prediction)?;
 
-    Ok(Json(RecognizeResponse {
+    Ok(Json(recognize_response(
+        model_id,
+        prediction,
+        confidence_threshold,
+    )?))
+}
+
+/// Builds the `200` response from one complete prediction.
+///
+/// The incomplete guard runs first: a truncated decode is a `422` and never
+/// carries a partial SMILES. `below_threshold` compares the confidence with the
+/// manifest threshold but does not reject, because the confidence is
+/// informational.
+pub(crate) fn recognize_response(
+    model: String,
+    prediction: OcsrPrediction,
+    confidence_threshold: f64,
+) -> Result<RecognizeResponse, AppError> {
+    ensure_complete(&prediction)?;
+    Ok(RecognizeResponse {
+        below_threshold: prediction.confidence < confidence_threshold,
         smiles: prediction.smiles,
         confidence: prediction.confidence,
+        confidence_threshold,
         incomplete: prediction.incomplete,
-        model: model_id,
-    }))
+        model,
+    })
 }
 
 /// Rejects an incomplete decode: a truncated SMILES is not a result.

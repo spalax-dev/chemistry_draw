@@ -528,7 +528,7 @@ the sidecar still starts.
   ```
 
   Expected: `contains_molecule: true`, `category: "structure"`, a `score` at or
-  below `threshold` (`0.000089`), and
+  below `threshold` (`0.9999986834981792`), and
   `model: "image-classifier@Iagea/d21f4cb"`.
 
 - A non-structure image (scatter plot or Chinese character) returns
@@ -655,8 +655,8 @@ control.
   never used. This is the known multi-molecule limitation: a `no-structure`
   answer is not proof that no structure exists.
 - The same in-app surface is expected for the other recognition failures:
-  low confidence (title `Structure problem`, "The structure could not be read
-  confidently…"), conversion, timeout and the plain-text `413` ("The server
+  an incomplete decode (title `Structure problem`, "The structure could not be
+  read confidently…"), conversion, timeout and the plain-text `413` ("The server
   could not process the image. It may be too large."). A direct request with
   models missing still maps to the setup copy, although B3 disables the control
   when the capability is absent. In every case the title is **Structure
@@ -868,10 +868,11 @@ benchmark. The protocol and acceptance are in
      classifier reference is an in-process toolchain number, not an HTTP one.
 
 8. Investigate any gate failure in this order: artifact hash → conversion →
-   preprocessing → decode path → threshold direction. Do not tune the
-   classifier threshold (`0.000089`) or the OCSR confidence gate (`0.901`) on
-   the pilot; the expected decision is **retain both**, and a change needs a
-   separate calibration activity with a measured delta. Then run
+   preprocessing → decode path → threshold direction. This 2026-11 pilot
+   predates ADR 0014: the classifier threshold was later calibrated to
+   `0.9999986834981792` (US-08) and OCSR `0.901` is now an informational
+   warning, not a rejecting gate. Do not tune either on the pilot; a change
+   needs the calibration activity and a measured delta. Then run
    `node --test scripts/lib/model-parity.test.mjs` and
    `node scripts/harness.mjs`.
 

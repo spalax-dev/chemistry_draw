@@ -421,8 +421,9 @@ disk glyph.
 - Preprocessing changes require a measured evaluation delta, not a visual
   preference. Never auto-invert, histogram-equalize, sharpen or autocontrast in
   the default path.
-- Do not change the classifier threshold (`0.000089`) or the score direction
-  without recording the calibration evidence in the manifest and docs.
+- Do not change the calibrated classifier threshold (`0.9999986834981792`,
+  ADR 0014) or the score direction without recording the calibration evidence
+  in the manifest and docs.
 - Keep preprocessing byte-compatible with DECIMER `runtime_default`; parity is
   the contract, not an implementation detail.
 - `libonnxruntime` is loaded **dynamically** (`ort` feature `load-dynamic`); the

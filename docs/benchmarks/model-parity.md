@@ -456,14 +456,15 @@ regression.
 
 ### 4.5 Threshold decision
 
-**Retain the classifier threshold `0.000089` and the OCSR confidence gate
-`0.901` (provisional/informational).** The classifier reproduces the FP16
+**This 2026-11 decision is historical.** The pilot retained the then-current
+classifier `0.000089` and OCSR `0.901` (informational). US-08/ADR 0014 later
+calibrated the classifier threshold to `0.9999986834981792` (F1 0.8428,
+recall 0.9632, precision 0.7491) and kept `0.901` as an informational warning.
+The parity result itself is unchanged: the classifier reproduces the FP16
 reference exactly (300/300) and the OCSR canonical and exact rates are at or
-above the FP32 reference. No threshold-related parity failure appeared, so
-there is no measured delta that would justify recalibration. The `0.901` gate
-is not applied by the single-image endpoint; the recorded confidence
-(`min 0.7208`, `mean 0.9442`, `max 0.9959`) is diagnostic only. No per-image
-tuning was performed.
+above the FP32 reference. The `0.901` value is not applied by the single-image
+endpoint; the recorded confidence (`min 0.7208`, `mean 0.9442`, `max 0.9959`)
+is diagnostic only. No per-image tuning was performed.
 
 ### 4.6 Limitations
 
