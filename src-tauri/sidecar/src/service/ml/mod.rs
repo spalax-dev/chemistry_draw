@@ -13,6 +13,9 @@
 //! - [`ocsr`] owns the OCSR sessions and runs the validated pair.
 //! - [`registry`] verifies `manifest.json`, the artifact checksums and the
 //!   tensor contracts, then creates the CPU sessions.
+//! - [`preload`] owns the single-flight cache and readiness report used to load
+//!   the OCSR pair on model install/verify (ADR 0013) instead of on the first
+//!   Recognize.
 //! - [`catalog`] owns the bundled model catalog: URLs, sizes, SHA-256 values,
 //!   provenance and the contracts the generated manifest copies.
 //! - [`download`] streams catalog artifacts into the model root, resumes
@@ -40,6 +43,7 @@ pub mod ocsr_decode;
 pub mod ocsr_preprocess;
 pub mod ocsr_vocab;
 pub mod paths;
+pub mod preload;
 pub mod preprocess;
 pub mod registry;
 pub mod runtime;

@@ -28,6 +28,12 @@
 //! URL and ask to check the network, checksum errors name the path and both
 //! hashes, and disk errors name the required and available bytes. Indigo keeps
 //! serving in every case.
+//!
+//! A successful run also runs the installed-model hook before it reports
+//! `ready`. That hook is where the host preloads the OCSR pair, per ADR 0013
+//! (performance baseline and gate): `/v2/models` only says ready once the pair
+//! is open or the preload has failed with a logged reason, and a preload
+//! failure never turns the download into a failed run.
 
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
@@ -211,10 +217,18 @@ pub struct DownloadManager {
 /// roomy volume without filling the test disk.
 type SpaceProbe = Arc<dyn Fn(&Path) -> Result<u64> + Send + Sync>;
 
+/// Callback run after a successful install, before the run reports `ready`.
+///
+/// The preload harness uses it to open the OCSR pair at the install boundary
+/// (ADR 0013) and to keep `/v2/models` from reporting ready until the pair is
+/// open or the preload has failed with a logged reason.
+type InstalledHook = Arc<dyn Fn() + Send + Sync>;
+
 struct Inner {
     status: Mutex<DownloadStatus>,
     cancel: AtomicBool,
     space_probe: Mutex<SpaceProbe>,
+    installed_hook: Mutex<Option<InstalledHook>>,
 }
 
 impl Default for DownloadManager {
@@ -237,8 +251,32 @@ impl DownloadManager {
                 }),
                 cancel: AtomicBool::new(false),
                 space_probe: Mutex::new(Arc::new(default_space_probe)),
+                installed_hook: Mutex::new(None),
             }),
         }
+    }
+
+    /// Installs the successful-install hook.
+    ///
+    /// The worker calls it after publishing the manifest and before it reports
+    /// `ready`, on the blocking pool. It is intentionally not part of
+    /// `DownloadManager::new`: test apps with an explicit catalog keep it unset
+    /// and never open dummy ONNX graphs.
+    pub fn set_installed_hook(&self, hook: impl Fn() + Send + Sync + 'static) {
+        *self
+            .inner
+            .installed_hook
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) = Some(Arc::new(hook));
+    }
+
+    /// Clones the installed hook, if any.
+    fn installed_hook(inner: &Inner) -> Option<InstalledHook> {
+        inner
+            .installed_hook
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .clone()
     }
 
     /// Replaces the free-space probe.
@@ -677,6 +715,8 @@ async fn run_download(inner: &Arc<Inner>, root: &Path, catalog: &Catalog) -> Res
         );
     }
 
+    run_installed_hook(inner).await;
+
     let mut status = inner.lock();
     status.state = DownloadState::Ready;
     status.downloaded_bytes = catalog.total_bytes();
@@ -685,6 +725,22 @@ async fn run_download(inner: &Arc<Inner>, root: &Path, catalog: &Catalog) -> Res
     tracing::info!("model download complete: {} bytes", catalog.total_bytes());
 
     Ok(RunOutcome::Completed)
+}
+
+/// Runs the successful-install hook on the blocking pool.
+///
+/// The hook may open the ~316 MB OCSR pair, which must not run on an async
+/// worker. A panic is logged and swallowed: a failed preload is a reported
+/// unavailable model, never a failed download (ADR 0013).
+async fn run_installed_hook(inner: &Arc<Inner>) {
+    let Some(hook) = DownloadManager::installed_hook(inner) else {
+        return;
+    };
+
+    tracing::info!("model install complete; preloading the OCSR model pair");
+    if let Err(error) = tokio::task::spawn_blocking(move || hook()).await {
+        tracing::warn!("the installed-model preload panicked: {error}");
+    }
 }
 
 /// Installs one artifact, resuming an existing `.part`.

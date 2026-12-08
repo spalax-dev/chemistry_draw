@@ -17,11 +17,17 @@
 //! manifest marks with `-1` (the decode sequence). Every other graph dimension
 //! must equal the manifest exactly.
 //!
-//! Loading is per model family and lazy. [`ModelRegistry::load`] opens only the
+//! Loading is per model family. [`ModelRegistry::load`] opens only the
 //! classifier session; [`ModelRegistry::ocsr`] verifies the OCSR artifacts,
 //! validates both graphs and creates the encoder/decoder pair on its first call
-//! and caches the result. Startup, `/v2/health` and `/v2/filter/classify` never
-//! open the ~316 MB OCSR graphs.
+//! and caches the successful result. Startup, `/v2/health` and
+//! `/v2/filter/classify` never open the ~316 MB OCSR graphs.
+//!
+//! The pair also preloads on model install/verify through
+//! [`ModelRegistry::preload_ocsr`], following ADR 0013 (performance baseline and
+//! gate): the first Recognize must not pay the ~92 s cold load. A failed
+//! preload is reported, not cached, so a later inference retries instead of
+//! inheriting the failure ([`super::preload`]).
 //!
 //! Sessions are created with graph optimizations at level 3, one intra-op thread
 //! and the CPU execution provider only.
@@ -30,7 +36,7 @@ use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::time::Instant;
 
 use anyhow::{anyhow, bail, Context, Result};
 use ort::session::builder::GraphOptimizationLevel;
@@ -42,6 +48,7 @@ use sha2::{Digest, Sha256};
 use crate::service::ml::classifier::ClassifierModel;
 use crate::service::ml::ocsr::OcsrModel;
 use crate::service::ml::ocsr_vocab;
+use crate::service::ml::preload::{elapsed_ms, PreloadReport, PreloadSlot};
 use crate::service::ml::runtime;
 
 /// Manifest schema version understood by this sidecar.
@@ -131,8 +138,9 @@ pub struct ModelRegistry {
     classifier: Option<ClassifierModel>,
     /// OCSR entry parsed at load, or the entry parse error.
     ocsr_entry: Option<Result<ManifestOcsrModel, String>>,
-    /// Lazily loaded OCSR pair; the error is cached too.
-    ocsr: OnceLock<Result<Option<OcsrModel>, String>>,
+    /// Lazily loaded OCSR pair. A successful load is cached; a failed load is
+    /// not, so a later preload or inference can retry.
+    ocsr: PreloadSlot<OcsrModel>,
 }
 
 impl ModelRegistry {
@@ -182,7 +190,7 @@ impl ModelRegistry {
             dir: dir.to_path_buf(),
             classifier,
             ocsr_entry,
-            ocsr: OnceLock::new(),
+            ocsr: PreloadSlot::new(),
         })
     }
 
@@ -194,10 +202,14 @@ impl ModelRegistry {
     /// Returns the OCSR model when the manifest declares one.
     ///
     /// The first call verifies the encoder, decoder and vocabulary checksums,
-    /// validates both graph contracts and creates the sessions; the result is
-    /// cached for the process lifetime (including the error). A manifest
-    /// without the OCSR key yields `Ok(None)`; a broken entry, artifact,
-    /// checksum or contract is an actionable error the caller maps to HTTP 503.
+    /// validates both graph contracts and creates the sessions; a successful
+    /// result is cached for the process lifetime. A manifest without the OCSR
+    /// key yields `Ok(None)`; a broken entry, artifact, checksum or contract is
+    /// an actionable error the caller maps to HTTP 503.
+    ///
+    /// A failed load is deliberately **not** cached: a preload that ran while
+    /// the models were absent or corrupt must not poison a later inference
+    /// once the install/verify flow has repaired them (ADR 0013).
     pub fn ocsr(&self) -> Result<Option<&OcsrModel>> {
         let entry = match &self.ocsr_entry {
             None => return Ok(None),
@@ -205,15 +217,57 @@ impl ModelRegistry {
             Some(Err(message)) => bail!("{message}"),
         };
 
-        let cached = self.ocsr.get_or_init(|| {
-            load_ocsr(&self.dir, entry)
-                .map(Some)
-                .map_err(|error| format!("{error:#}"))
-        });
+        self.ocsr
+            .get_or_try_init(|| load_ocsr(&self.dir, entry).map_err(|error| format!("{error:#}")))
+            .map(Some)
+            .map_err(|message| anyhow!("{message}"))
+    }
 
-        match cached {
-            Ok(model) => Ok(model.as_ref()),
-            Err(message) => Err(anyhow!("{message}")),
+    /// True when the manifest declares a parsable OCSR entry.
+    ///
+    /// The state cache uses this to decide whether a cached registry is still
+    /// current: a registry loaded before the models were installed reports
+    /// `false`, so the install/verify flow reloads it instead of reporting the
+    /// pair as undeclared.
+    pub fn ocsr_declared(&self) -> bool {
+        matches!(&self.ocsr_entry, Some(Ok(_)))
+    }
+
+    /// Loads and caches the OCSR pair and returns the readiness/timing signal.
+    ///
+    /// This is the install/verify preload from ADR 0013. It reuses the same
+    /// loader as [`Self::ocsr`], so a pair that is already open is reported as
+    /// `cached` and not loaded again. The result is a [`PreloadReport`], never a
+    /// panic: absent models, a broken artifact or an unavailable ONNX Runtime
+    /// become `unavailable` with the actionable message, leaving the slot empty
+    /// for a later retry.
+    pub fn preload_ocsr(&self) -> PreloadReport {
+        let started = Instant::now();
+        let cached = self.ocsr.is_loaded();
+
+        match self.ocsr() {
+            Ok(Some(model)) => {
+                let id = model.contract().id.clone();
+                let ms = elapsed_ms(started);
+                tracing::info!(
+                    "OCSR model pair ready: {id} ({ms} ms{})",
+                    if cached { ", cached" } else { "" }
+                );
+                PreloadReport::loaded(id, ms, cached)
+            }
+            Ok(None) => {
+                tracing::info!(
+                    "OCSR preload skipped: the model manifest does not declare the OCSR model"
+                );
+                PreloadReport::not_declared(elapsed_ms(started))
+            }
+            Err(error) => {
+                tracing::warn!(
+                    "OCSR preload unavailable after {} ms: {error:#}",
+                    elapsed_ms(started)
+                );
+                PreloadReport::unavailable(format!("{error:#}"), elapsed_ms(started))
+            }
         }
     }
 }

@@ -1,12 +1,13 @@
 //! Shared application state, injected into handlers via `axum::extract::State`.
 
 use std::path::PathBuf;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use crate::service::jobs::JobStore;
 use crate::service::ml::catalog::{self, Catalog};
 use crate::service::ml::download::DownloadManager;
+use crate::service::ml::preload::{elapsed_ms, PreloadReport};
 use crate::service::ml::registry::ModelRegistry;
 
 /// Injected into every axum handler.
@@ -23,15 +24,17 @@ use crate::service::ml::registry::ModelRegistry;
 /// * `downloads` — the process-wide resumable downloader.
 ///
 /// The model registry is loaded lazily on first use and cached — including its
-/// failure — for the process lifetime. Constructing the state never touches the
-/// filesystem or ONNX Runtime, so the sidecar starts without models.
+/// failure — for the process lifetime, but the install/verify flow can drop a
+/// stale cache through [`Self::refresh_and_preload_ocsr`]. Constructing the state
+/// never touches the filesystem or ONNX Runtime, so the sidecar starts without
+/// models.
 #[derive(Clone)]
 pub struct AppState {
     pub port: u16,
     pub started_at: Instant,
     pub models_dir: PathBuf,
     jobs: Arc<JobStore>,
-    registry: Arc<OnceLock<Result<Arc<ModelRegistry>, String>>>,
+    registry: RegistryCache,
     catalog: Arc<Result<Arc<Catalog>, String>>,
     downloads: DownloadManager,
 }
@@ -45,7 +48,9 @@ impl AppState {
     /// unreadable or invalid override is stored as an error instead of
     /// panicking, so Indigo keeps serving and the model routes answer `500`.
     pub fn new(port: u16, models_dir: impl Into<PathBuf>) -> Self {
-        Self::with_catalog_result(port, models_dir, load_catalog())
+        let state = Self::with_catalog_result(port, models_dir, load_catalog());
+        state.install_preload_hook();
+        state
     }
 
     /// Creates the state with an explicit catalog.
@@ -76,15 +81,33 @@ impl AppState {
         models_dir: impl Into<PathBuf>,
         catalog: Result<Arc<Catalog>, String>,
     ) -> Self {
+        let models_dir = models_dir.into();
         Self {
             port,
             started_at: Instant::now(),
-            models_dir: models_dir.into(),
+            models_dir: models_dir.clone(),
             jobs: Arc::new(JobStore::new()),
-            registry: Arc::new(OnceLock::new()),
+            registry: RegistryCache::new(models_dir),
             catalog: Arc::new(catalog),
             downloads: DownloadManager::new(),
         }
+    }
+
+    /// Wires the downloader's successful-install hook to the OCSR preload.
+    ///
+    /// The background worker runs the hook after the manifest is published and
+    /// before it reports `ready`, so `/v2/models` only says ready once the
+    /// encoder/decoder pair is open (or the preload has failed and reported
+    /// why). The hook captures the registry cache, not the whole state, so no
+    /// clone cycle is created. Test apps built through
+    /// [`Self::with_catalog`] keep the hook off so the model-delivery suite does
+    /// not open dummy ONNX graphs.
+    fn install_preload_hook(&self) {
+        let registry = self.registry.clone();
+        self.downloads().set_installed_hook(move || {
+            let report = registry.refresh_and_preload();
+            log_preload("model install", &report);
+        });
     }
 
     /// Returns the process-wide recognition job store.
@@ -118,16 +141,154 @@ impl AppState {
     /// The error is the actionable registry message (manifest path, model root
     /// and `CHEMISTRY_MODELS_DIR`); handlers map it to HTTP 503.
     pub fn model_registry(&self) -> anyhow::Result<Arc<ModelRegistry>> {
-        let cached = self.registry.get_or_init(|| {
-            ModelRegistry::load(&self.models_dir)
-                .map(Arc::new)
-                .map_err(|error| format!("{error:#}"))
-        });
+        self.registry.get()
+    }
 
-        match cached {
-            Ok(registry) => Ok(Arc::clone(registry)),
-            Err(message) => Err(anyhow::anyhow!("{message}")),
+    /// Preloads the OCSR pair for the current model root.
+    ///
+    /// This is the readiness/timing probe from ADR 0013. It reuses the cached
+    /// pair when available and never panics: a missing or broken install,
+    /// including a missing model root, becomes
+    /// [`crate::service::ml::preload::PreloadStatus::Unavailable`] with the
+    /// actionable error, so the sidecar keeps serving with recognition reported
+    /// as unavailable.
+    pub fn preload_ocsr(&self) -> PreloadReport {
+        self.registry.preload()
+    }
+
+    /// Drops a stale registry and preloads the OCSR pair.
+    ///
+    /// Called after a successful download/verify, when the manifest or
+    /// artifacts may have changed since the registry was cached.
+    pub fn refresh_and_preload_ocsr(&self) -> PreloadReport {
+        self.registry.refresh_and_preload()
+    }
+
+    /// Refreshes only when the cached registry cannot serve the current
+    /// install, then preloads.
+    ///
+    /// This is the no-op download and verify path: an already-open pair is
+    /// reused instead of paying the cold load again, while a registry cached
+    /// from before the install (error or no OCSR entry) is reloaded.
+    pub fn ensure_ocsr_preloaded(&self) -> PreloadReport {
+        self.registry.ensure_preload()
+    }
+}
+
+/// Cached registry result: a loaded registry or its actionable load error.
+type CachedRegistry = Result<Arc<ModelRegistry>, String>;
+
+/// Lazily loaded model registry with a droppable cache.
+///
+/// The registry is expensive to build because it opens the classifier session,
+/// so a success is kept. The install/verify flow drops it after the model root
+/// changes; a failure is kept until then as well, matching the previous
+/// behavior for recognition endpoints. OCSR failures are *not* cached inside a
+/// registry (see [`crate::service::ml::registry::ModelRegistry::ocsr`]).
+#[derive(Clone)]
+struct RegistryCache {
+    models_dir: PathBuf,
+    loaded: Arc<Mutex<Option<CachedRegistry>>>,
+}
+
+impl RegistryCache {
+    fn new(models_dir: PathBuf) -> Self {
+        Self {
+            models_dir,
+            loaded: Arc::new(Mutex::new(None)),
         }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Option<CachedRegistry>> {
+        self.loaded
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Returns the cached registry, loading it once when absent.
+    fn get(&self) -> anyhow::Result<Arc<ModelRegistry>> {
+        if let Some(result) = self.lock().as_ref() {
+            return result
+                .clone()
+                .map_err(|message| anyhow::anyhow!("{message}"));
+        }
+
+        let loaded = ModelRegistry::load(&self.models_dir)
+            .map(Arc::new)
+            .map_err(|error| format!("{error:#}"));
+
+        let mut slot = self.lock();
+        if let Some(existing) = slot.as_ref() {
+            // Another request won the race; use its result.
+            return existing
+                .clone()
+                .map_err(|message| anyhow::anyhow!("{message}"));
+        }
+        *slot = Some(loaded.clone());
+        loaded.map_err(|message| anyhow::anyhow!("{message}"))
+    }
+
+    /// Drops the cached registry, success or failure.
+    fn reset(&self) {
+        *self.lock() = None;
+    }
+
+    fn preload(&self) -> PreloadReport {
+        let started = Instant::now();
+        let registry = match self.get() {
+            Ok(registry) => registry,
+            Err(error) => {
+                return failed_preload(error, started);
+            }
+        };
+        registry.preload_ocsr()
+    }
+
+    fn refresh_and_preload(&self) -> PreloadReport {
+        self.reset();
+        self.preload()
+    }
+
+    fn ensure_preload(&self) -> PreloadReport {
+        let started = Instant::now();
+        let registry = match self.get() {
+            Ok(registry) if registry.ocsr_declared() => registry,
+            _ => {
+                self.reset();
+                match self.get() {
+                    Ok(registry) => registry,
+                    Err(error) => return failed_preload(error, started),
+                }
+            }
+        };
+        registry.preload_ocsr()
+    }
+}
+
+fn failed_preload(error: anyhow::Error, started: Instant) -> PreloadReport {
+    let message = format!("{error:#}");
+    tracing::warn!(
+        "OCSR preload unavailable after {} ms: {message}",
+        elapsed_ms(started)
+    );
+    PreloadReport::unavailable(message, elapsed_ms(started))
+}
+
+fn log_preload(trigger: &str, report: &PreloadReport) {
+    match report.status {
+        crate::service::ml::preload::PreloadStatus::Loaded => tracing::info!(
+            "OCSR preload after {trigger}: model {}, {} ms, cached: {}",
+            report.model.as_deref().unwrap_or("<unknown>"),
+            report.elapsed_ms,
+            report.cached
+        ),
+        crate::service::ml::preload::PreloadStatus::NotDeclared => tracing::info!(
+            "OCSR preload after {trigger}: the manifest does not declare the OCSR model"
+        ),
+        crate::service::ml::preload::PreloadStatus::Unavailable => tracing::warn!(
+            "OCSR preload after {trigger} is unavailable: {}",
+            report.error.as_deref().unwrap_or("<unknown>")
+        ),
     }
 }
 

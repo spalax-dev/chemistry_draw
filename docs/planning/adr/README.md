@@ -30,6 +30,7 @@
 | [0010](0010-app-integration-and-model-surface.md)  | Integrate the backstage with the 1.x ML surface | accepted                   | 2026-11-21 |
 | [0011](0011-adopt-ketcher-321-on-1x.md)            | Adopt Ketcher 3.21.0 and Indigo 1.49.0 on 1.x   | accepted                   | 2026-11-28 |
 | [0012](0012-single-toolchain-source-of-truth.md)   | One toolchain source of truth                   | accepted                   | 2026-11-28 |
+| [0013](0013-performance-baseline-and-gate.md)      | Performance baseline on the CI runner class     | accepted                   | 2026-12-07 |
 
 ADRs 0002–0007 were reconstructed from the code, the manifests and the existing
 documentation on 2026-11-21. Their dates record the reconstruction, not the
