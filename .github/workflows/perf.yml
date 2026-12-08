@@ -110,6 +110,12 @@ jobs:
           bash scripts/build-appimage.sh
           ls -lh build/packages/
 
+      - name: Make the build tree writable
+        # The installer scripts run inside the builder image as root and leave
+        # `build/packages` root-owned. The benchmark writes under
+        # `build/benchmarks`, so hand the tree back to the runner user first.
+        run: sudo chown -R "$USER":"$USER" build
+
       - name: Download models
         # ~324 MB into the runner temp dir, outside the checkout. The sidecar's
         # verified downloader creates the root and writes only inside it; the
