@@ -962,3 +962,7 @@ Consolidate the project's generated artifacts under one ignored root.
 - branches: `main`, `us-02-performance-gate` and `develop` all carry
   `US-02: done`; the story was merged into `develop` only.
 - approval: Jorge, 2026-12-08T01:48:26.174Z.
+
+## US-08 — Calibrate the filter/OCSR thresholds with real inputs
+
+- approved by: Jorge at 2026-12-08T03:19:37.731Z
