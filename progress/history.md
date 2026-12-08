@@ -1032,3 +1032,15 @@ indigo-server` 240 passed, 12 ignored.
 - branches: `main`, `us-09-docs-alignment` and `develop` all carry
   `US-09: done`; the story was merged into `develop` only.
 - approval: Jorge, 2026-12-08T21:44:02.545Z.
+
+### CI maintenance — 2026-12-08
+
+- `main` Code Quality was failing on `cargo audit`: `serde_json 1.0.150` carried
+  RUSTSEC-2026-0649/0650/0659. Bumped to `1.0.157` on both lines (`main`
+  `719eb98`, `develop` `5737447`).
+- The main->develop merge had resolved `quality.yml` to develop's older copy and
+  dropped the `pnpm audit` and `cargo audit` steps; both are restored on
+  `develop`.
+- Verification: `cargo audit` reports 0 vulnerabilities, `pnpm audit`
+  (high/critical) passes, and the latest main/develop commits are green on Code
+  Quality, ci, release and backlog-sync.
