@@ -14,6 +14,14 @@
   Indigo API URL contains an explicit port. Works around an upstream `ketcher-core`
   bug in `parametrizeUrl`; see `docs/KETCHER-BUG-parametrizeUrl.md`.
 
+## [0.3.5](https://github.com/spalax-dev/chemistry_draw/compare/chemistry-draw-v0.3.4...chemistry-draw-v0.3.5) (2026-12-08)
+
+
+### Bug Fixes
+
+* **ci:** hand the build tree back before the perf measurement ([c5852e6](https://github.com/spalax-dev/chemistry_draw/commit/c5852e68228dd47c687e64eda0aac538306415d2))
+* **deps:** bump serde_json past the 2026 advisories ([719eb98](https://github.com/spalax-dev/chemistry_draw/commit/719eb988a86f1bc4cfeaff00930f1db9a2e5da70))
+
 ## [0.3.4](https://github.com/spalax-dev/chemistry_draw/compare/chemistry-draw-v0.3.3...chemistry-draw-v0.3.4) (2026-12-06)
 
 
