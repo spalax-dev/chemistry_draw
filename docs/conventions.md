@@ -26,33 +26,13 @@ One formatter and one linter per language, all enforced by
 
 ---
 
-## 1. Delivery order: docs → test → implement → review
+## 1. Delivery order: docs → test → implement
 
-Every activity task declares `phase` in `activities.json`:
-
-| Phase       | Purpose                                       | Agent         |
-| ----------- | --------------------------------------------- | ------------- |
-| `docs`      | Update README/docs describing the contract    | `implementer` |
-| `test`      | Add the failing test; confirm RED             | `implementer` |
-| `implement` | Minimal code to pass; confirm GREEN; refactor | `implementer` |
-| `review`    | Verify docs, test, code and green harness     | `reviewer`    |
-
-Rules:
-
-- Phases are non-decreasing in task order:
-  `docs` (0) → `test` (1) → `implement` (2) → `review` (3). Several
-  `implement` tasks may follow each other, but a phase may not move backwards.
-- Non-`docs` activities must contain **all four** phases.
-- Docs-only activities (`type: "docs"`) contain `docs` → `review` and no
-  `test`/`implement` tasks.
-- `review` tasks use the `reviewer` agent; every other phase uses
-  `implementer`.
-- `done` activities have only `done` tasks; `in_progress` activities have
-  exactly one `in_progress` task.
-- A task may be `in_progress` or `done` only when every earlier task in the
-  activity is `done` (sequential status, not just phase order).
-- `node scripts/harness.mjs` runs `scripts/lib/activity-policy.mjs` and its
-  tests; any violation fails the harness.
+The activity lifecycle, the documentation step, claims, batch scheduling and the
+story approval live in `docs/harness/development.md` and
+`docs/harness/verification.md`. The product rule kept here is test-first: the
+test that proves a behaviour is written before its implementation and must fail
+without the change.
 
 ---
 
@@ -360,8 +340,9 @@ disk glyph.
 
 - `main` is the 0.x maintenance/support line; `develop` is the 1.x
   integration line (Imago removal, ONNX/models/OCSR/NuGet).
-- Base each activity branch/worktree on its target line: `main` for 0.x,
-  `develop` for 1.x. Never base a main-targeted activity on develop.
+- Base each story branch in the main checkout on its target line: `main` for
+  0.x, `develop` for 1.x. Never use `git worktree` or base a main-targeted story
+  on develop.
 - Merge back to the same line; do not cross-merge unless explicitly asked.
   Port individual fixes with a cherry-pick and preserve each line.
 

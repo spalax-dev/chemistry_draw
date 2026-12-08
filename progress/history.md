@@ -981,7 +981,7 @@ Consolidate the project's generated artifacts under one ignored root.
 - separation: 418 classifier pilot IDs excluded from 4000 (300 frozen + 118
   historical), 300 per OCSR set; no excluded row carries a score/confidence.
 - classifier: threshold `0.9999986834981792` (`structure` iff `score <=
-  threshold`) selected by max F1 with recall >= 0.95 on 2689 binary rows.
+threshold`) selected by max F1 with recall >= 0.95 on 2689 binary rows.
   Before (0.000089): recall 0.6680, precision 0.9934, F1 0.7988. After: recall
   0.9632, precision 0.7491, F1 0.8428. Unconstrained F1 max 0.8957 at 0.4221
   (recall 0.8613) is below the floor.
@@ -993,7 +993,11 @@ Consolidate the project's generated artifacts under one ignored root.
   threshold updated; the bundled-catalog test follows it.
 - gates: `--story US-08` green (format, lint, type, structure, docs, test,
   build, docsgen, docblocks); calibration tests 21/21; `cargo test -p
-  indigo-server` 240 passed, 12 ignored.
+indigo-server` 240 passed, 12 ignored.
 - branches: `main`, `us-08-calibrate-thresholds` and `develop` all carry
   `US-08: done`; the story was merged into `develop` only.
 - approval: Jorge, 2026-12-08T03:19:37.730Z.
+
+## US-09 — Align the product docs and harness references
+
+- approved by: Jorge at 2026-12-08T21:44:02.545Z

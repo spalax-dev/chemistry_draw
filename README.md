@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/spalax-dev/chemistry_draw/releases">Download</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a> ·
+  <a href="docs/CONTRIBUTING.md">Contributing</a> ·
   <a href="LICENSE">License</a>
 </p>
 
@@ -47,7 +47,7 @@
   Export, plus a recent-documents list; **Export** is the way to Molfile, SMILES,
   InChI, PNG and SVG.
 - **Backstage** — every launch opens on Welcome with blank canvas, import/open,
-  a random 2/4/6/8-card subset of Ketcher's real Structure Library with
+  a random four-card subset of Ketcher's real Structure Library with
   Ketcher-rendered previews, **More templates** for the full library and a
   **Back to editor** action for the active tab; the rail has four sections —
   Welcome, Open, Models and About — with the recognition model setup under
@@ -91,7 +91,7 @@ is normally included with Windows 10/11.
 
 Contributions are welcome — bug reports, ideas, docs, and code.
 
-- Read [docs/CONTRIBUTING.md](CONTRIBUTING.md) for how to get involved.
+- Read [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for how to get involved.
 - Building from source or working on the codebase? See
   [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 

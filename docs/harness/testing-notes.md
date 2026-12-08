@@ -5,34 +5,36 @@
 
 ---
 
-## 0. Delivery order: docs → test → implement → review
+## 0. Delivery order: docs → test → implement → verify
 
-Every change follows this order; a test is never written before the docs that
-define the contract, and implementation never starts before a failing test
-exists.
+Every change follows this order inside its activity; a test is never written
+before the docs that define the contract, and implementation never starts before
+a failing test exists.
 
-1. **Docs** — real work, not an afterthought: update `README.md`,
-   `docs/architecture.md`, `docs/conventions.md`, `docs/verification.md` or
-   `docs/CHECKPOINTS.md` as the change requires, and describe the expected
-   behaviour and how it will be verified.
+1. **Document** — real work, not an afterthought: update `README.md`,
+   `docs/architecture.md`, `docs/conventions.md`, `docs/verification.md`,
+   `docs/harness/CHECKPOINTS.md` or the 0.x history in
+   `docs/history/0x-checkpoints.md` as the change requires, and describe the
+   expected behaviour and how it will be verified.
 2. **Test** — add the failing test and confirm RED (section 2).
 3. **Implement** — write the minimal code to make it pass, confirm GREEN, then
    refactor.
-4. **Review** — the reviewer checks the docs, the RED→GREEN evidence, the phase
-   order and the harness (`docs/verification.md`).
+4. **Verify** — run `node scripts/harness.mjs --activity ACT-xx` inside the
+   activity's `touches`; the user approves the story
+   (`docs/harness/development.md` §2.5).
 
 Enforcement:
 
-- Every task in `activities.json` declares `phase`:
-  `docs | test | implement | review`.
-- `scripts/lib/activity-policy.mjs` validates the phase order
-  (non-decreasing) and the agent mapping. `node scripts/harness.mjs` runs it
-  and `scripts/lib/activity-policy.test.mjs` before allowing work to proceed.
-- **Docs-only exception**: an activity with `type: "docs"` runs `docs` →
-  `review` and must not contain `test` or `implement` tasks.
+- The first task of every activity is its documentation task, and the tests
+  activity precedes the implementation activity
+  (`docs/harness/development.md` §2.2).
+- `node scripts/harness.mjs` validates the activity plan, the claim order and
+  the activity's `touches` (`docs/harness/verification.md` §5).
+- **Documentation-only activity**: it records the decision and skips the
+  test/implement work; it still needs its documentation task and verification.
 
-The reviewer rejects work with no docs task, no failing test before the
-implementation, or phases out of order.
+Work with no docs task, no failing test before the implementation, or a changed
+file outside `touches` is not ready.
 
 ---
 
@@ -60,10 +62,10 @@ the contract; the code is what makes it pass.
 
 Enforcement:
 
-- A task may be `in_progress` or `done` only when every earlier task in the
-  activity is `done` (docs → test → implement → review).
-- The reviewer asks: _"would this test have failed before the implementation?"_
-  If not, the test was not written first (or is too weak) — reject.
+- An activity is `done` only after `node scripts/harness.mjs --activity ACT-xx`
+  is green and its tasks are complete in order (document → test → implement).
+- Ask: _"would this test have failed before the implementation?"_ If not, the
+  test was not written first (or is too weak) — rewrite it.
 
 ---
 
@@ -103,14 +105,17 @@ Rules:
 - Assert both the **status code** and the meaningful body fields.
 - Include the negative path: malformed JSON (422/400), invalid molecule (400),
   unknown upload id (404).
-- No real network. Native Indigo/Imago are linked, so chemistry tests are real —
-  that is the point.
-- Imago integration tests may need fixtures; keep them deterministic and skip
-  cleanly when no fixture is available.
-- Platform-specific behaviour is tested with `#[cfg(windows)]` modules
-  (`tests/windows_no_imago.rs` asserts the empty `imago_versions` list and the
-  absent Imago routes). They compile locally via cross-target `cargo check` but
-  only run in Windows CI.
+- No real network. Native Indigo is linked and the local ONNX filter/OCSR models
+  run when installed, so chemistry tests are real — that is the point.
+- Recognition (the `/v2/imago/uploads` compatibility shim) tests may need image
+  fixtures; keep them deterministic and self-skip when the model artifacts are
+  absent.
+- The compatibility contract is tested cross-platform in one module: `/v2/info`
+  advertises the synthetic `imago_versions` list (`["local-ocsr"]` with both
+  models installed, `[]` otherwise), `/v2/health` exposes no `imago_worker`,
+  `POST /v2/imago/uploads` returns an `upload_id`, and an unknown id is `404`.
+  No `#[cfg(windows)]` variant is needed; the module runs on Linux and Windows
+  CI.
 - Never test private state (`obj.field`); test behaviour.
 
 ### 4.1 Capability contract
@@ -150,8 +155,8 @@ Rules:
 - Assert the real files, not a fixture. Deleting one family from any of the
   three must make the test fail, so the three lists cannot drift apart.
 - Keep the guards narrow: assert those five families, not a blanket `lib*`.
-  A pattern that would also skip `libindigo*`, `libimago*` or `libopencv*` must
-  fail the test, because those stay bundled.
+  A pattern that would also skip `libindigo*`, `libindigo-renderer*` or
+  `libonnxruntime*` must fail the test, because those stay bundled.
 - When `src-tauri/lib/linux-x86_64/` exists, assert it contains no matching
   `.so*`; skip that assertion cleanly when the directory is absent (CI does not
   always run `task libs`).
@@ -181,9 +186,9 @@ Rules:
   only the declared placeholder is substituted. Mutation check: the 3.18/3.21
   `:(\w+)` body yields `http://127.0.0.1undefined/...` and fails the assertion.
 - The test reads the patch and the installed bundle; it does not run Ketcher.
-  The end-to-end behaviour — an explicit-port Imago Recognize poll — is the
-  manual step in `docs/verification.md` §2, "Ketcher 3.21.0 upgrade and
-  language selector".
+  The end-to-end behaviour — an explicit-port Recognize poll through the
+  `/v2/imago/uploads` shim — is the manual step in `docs/verification.md` §2,
+  "Ketcher 3.21.0 upgrade and language selector".
 
 ### 4.4 E1 upgrade contracts (Ketcher 3.21.0, Indigo 1.49.0, language selector)
 
@@ -194,7 +199,7 @@ the real files:
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `package.json`                         | `ketcher-core` and `ketcher-react` are exactly `3.21.0` (no caret); `ketcher-react` resolves to the committed multi-language tarball (`file:vendor/ketcher-react/ketcher-react-3.21.0-multi.tgz`)                                                                                                                                                                                                                                                                                               |
 | `scripts/build-ketcher-react.sh`       | checks out tag `v3.21.0` into `build/ketcher-src`, writes `pnpm-workspace.yaml` (`packages: ["packages/*"]`), installs with `pnpm install --ignore-scripts --no-frozen-lockfile`, exports `KETCHER_MULTI_LANGUAGE_BUILD=true`, runs `pnpm --filter ketcher-react run i18n:generate` and the Rollup build via `pnpm --filter ketcher-react exec …`, guards `zh-CN`, packs into `vendor/ketcher-react/`; requires Node ≥ 24.20.0, uses no npm/npx, and fails loudly when the tag or flag is wrong |
-| `scripts/build-libs.sh`                | clones `--branch indigo-1.49.0` (never `master`), guards that the checkout is the tag, and still builds `indigo` / `indigo-renderer` plus Imago/OpenCV                                                                                                                                                                                                                                                                                                                                          |
+| `scripts/build-libs.sh`                | clones `--branch indigo-1.49.0` (never `master`), guards that the checkout is the tag, and still builds `indigo` / `indigo-renderer`; Imago/OpenCV are not built                                                                                                                                                                                                                                                                                                                                |
 | `scripts/fetch-windows-libs.ps1`       | pins Indigo `1.49.0`, the SHA-256 `5bd405cc…` and the 10,955,395 B archive, and never vendors DLLs/`.lib` files                                                                                                                                                                                                                                                                                                                                                                                 |
 | installed `ketcher-react` locale build | `SUPPORTED_LANGUAGES` contains `en` and `zh-CN`, the Settings selector is reachable, and `LANGUAGE_STORAGE_KEY === "ketcher-language"`                                                                                                                                                                                                                                                                                                                                                          |
 | sidecar `/v2/info`                     | `indigo_version` starts with `1.49.0` on the built/packaged backend (a `1.51.0-dev` master string fails); the sidecar test `info_reports_pinned_indigo_version` asserts exactly this                                                                                                                                                                                                                                                                                                            |
