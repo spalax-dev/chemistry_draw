@@ -1,9 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.com/harness-builder/activities.schema.json",
-  "$comment": "STACK: generic. activities.json is execution state: it holds the activities of the story currently being worked on. User stories live in BACKLOG.md.",
+  "$id": "activities.schema.json",
+  "$comment": "STACK: generic. activities.json is local execution state: it holds the activities of the story currently being worked on. User stories live in .harness/backlog.json; read them with `backlog list|get`.",
   "title": "activities.json",
-  "description": "Technical decomposition of the selected user story. Activities are derived just-in-time, never for the whole backlog.",
+  "description": "Technical decomposition of the selected user story. Activities are derived just-in-time, never for the whole backlog. Local file: never commit it.",
   "type": "object",
   "required": ["activities"],
   "properties": {
@@ -48,7 +48,7 @@
         "storyId": {
           "type": "string",
           "pattern": "^US-\\d+$",
-          "description": "The BACKLOG.md story this activity belongs to."
+          "description": "The story id in .harness/backlog.json this activity belongs to."
         },
         "name": {
           "type": "string",

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tasks.schema.json",
+  "title": "tasks.json",
+  "description": "Ad-hoc work that is not a product story: chores, refactors, config, spikes. Local, never archived into history.json.",
+  "type": "object",
+  "required": ["tasks"],
+  "properties": {
+    "project": { "type": "string" },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^WK-[0-9]+$" },
+          "title": { "type": "string", "minLength": 1 },
+          "status": { "enum": ["pending", "in_progress", "done", "dropped"] },
+          "touches": {
+            "description": "Optional write scope; when set, the plugin enforces it.",
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "startedAt": { "type": "string", "format": "date-time" },
+          "doneAt": { "type": "string", "format": "date-time" },
+          "droppedAt": { "type": "string", "format": "date-time" },
+          "dropReason": { "type": "string" }
+        }
+      }
+    }
+  }
+}

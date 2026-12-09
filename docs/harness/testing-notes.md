@@ -19,7 +19,7 @@ a failing test exists.
 2. **Test** — add the failing test and confirm RED (section 2).
 3. **Implement** — write the minimal code to make it pass, confirm GREEN, then
    refactor.
-4. **Verify** — run `node scripts/harness.mjs --activity ACT-xx` inside the
+4. **Verify** — run `node .harness/scripts/harness.mjs --activity ACT-xx` inside the
    activity's `touches`; the user approves the story
    (`docs/harness/development.md` §2.5).
 
@@ -28,7 +28,7 @@ Enforcement:
 - The first task of every activity is its documentation task, and the tests
   activity precedes the implementation activity
   (`docs/harness/development.md` §2.2).
-- `node scripts/harness.mjs` validates the activity plan, the claim order and
+- `node .harness/scripts/harness.mjs` validates the activity plan, the claim order and
   the activity's `touches` (`docs/harness/verification.md` §5).
 - **Documentation-only activity**: it records the decision and skips the
   test/implement work; it still needs its documentation task and verification.
@@ -62,7 +62,7 @@ the contract; the code is what makes it pass.
 
 Enforcement:
 
-- An activity is `done` only after `node scripts/harness.mjs --activity ACT-xx`
+- An activity is `done` only after `node .harness/scripts/harness.mjs --activity ACT-xx`
   is green and its tasks are complete in order (document → test → implement).
 - Ask: _"would this test have failed before the implementation?"_ If not, the
   test was not written first (or is too weak) — rewrite it.
@@ -408,7 +408,7 @@ settings dialog, About matching `/v2/info`, and the removed Stitch content).
 
 ```bash
 # Full harness (typecheck, lint, format, build, clippy, tests)
-node scripts/harness.mjs
+node .harness/scripts/harness.mjs
 
 # Frontend gates
 pnpm run check          # typecheck + ESLint + Prettier

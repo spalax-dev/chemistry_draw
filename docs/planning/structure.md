@@ -12,7 +12,7 @@
 ```text
 .
 ├── AGENTS.md                     harness navigation map
-├── BACKLOG.md                    coarse user stories
+├── `.harness/backlog.json` (via the `backlog` CLI)                    coarse user stories
 ├── Cargo.toml                    workspace: src-tauri + src-tauri/sidecar
 ├── Cargo.lock
 ├── Taskfile.yml                  task libs / run / packages / harness
@@ -117,8 +117,8 @@
 │       ├── c4/                   context, container, component
 │       ├── sequences/            recognition, model setup, backstage/file workflow
 │       └── adr/                  decisions 0001-0014
-├── scripts/                      harness, packaging, native-lib tooling
-│   ├── harness.mjs / harness-lib.mjs / build_harness.mjs
+├── .harness/scripts/             harness engine, lib, spec, bootstrap, CLIs
+├── scripts/                      packaging, native-lib tooling
 │   ├── docsgen.sh                TypeDoc + rustdoc
 │   ├── check-docblocks.mjs
 │   ├── build-libs.sh / build-image.sh / fetch-onnxruntime.sh
@@ -129,9 +129,7 @@
 │   ├── repack-native-payload.sh / bundle-libs.sh
 │   ├── model-parity.mjs          Phase D parity harness
 │   └── lib/                      Node contract tests and policy logic
-├── progress/
-│   ├── history.md                durable session record (tracked)
-│   └── current.md                live state (ignored)
+├── .harness/backlog.json, history.json   stories + durable record (tracked, via CLIs)
 ├── models/                       downloaded models (ignored)
 ├── .ort/                         developer ONNX Runtime (ignored)
 ├── docs/generated/               generated API docs (ignored)

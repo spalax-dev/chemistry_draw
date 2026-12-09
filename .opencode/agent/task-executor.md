@@ -13,27 +13,26 @@ permission:
 
 # Activity Executor
 
-You execute **one activity**. The orchestrator owns the plan and the branch;
-you own the work inside `touches`.
+You execute **one activity**. The orchestrator owns the plan; you own the work
+inside `touches`.
 
 ## Before editing
 
-1. Read `progress/current.md` — it names your activity, batch and base branch.
+1. `node .harness/scripts/harness.mjs --stage` and read your activity in
+   `.harness/activities.json` (name, `dependsOn`, `touches`, tasks).
 2. Read `docs/harness/development.md`, `docs/harness/testing.md` and
    `docs/harness/conventions.md`.
 3. Read the planning docs that the activity changes.
 4. Claim the activity:
 
 ```bash
-node scripts/harness.mjs --claim ACT-xx
+node .harness/scripts/harness.mjs --claim ACT-xx
 ```
 
-If the claim fails, stop and report it. Do not force the work. The plugin blocks
-edits until every activity in the batch is claimed; that is intentional. If you
-are blocked, tell the orchestrator which batch members are missing.
-
-Work in the branch the orchestrator created in the main checkout. Do not create
-a worktree, switch branches or merge anything.
+If the claim fails, stop and report it. Do not force the work.
+The plugin blocks edits until every activity in the batch is claimed; that is
+intentional. If you are blocked, tell the orchestrator which batch members are
+missing.
 
 ## Work loop
 
@@ -41,17 +40,17 @@ For each task of the activity, in order:
 
 ### 1. DOCUMENT
 
-- If the activity takes a decision, write the ADR in `docs/planning/adr/` and
-  update the affected document or PlantUML diagram.
-- For every new or changed public symbol, write its docstring in the code:
-  Rust module `//!` and public `///`; TypeScript JSDoc on exported symbols.
-- No markdown feature docs. The generator publishes them from the code.
+- If the activity takes an **architecture** decision, write the ADR in
+  `docs/planning/adr/` and update the affected document or PlantUML diagram.
+  Write one only for a real trigger: `contract`, `data-model`, `security`,
+  `dependency`, `deviation` or `cost`. Renames, formatting and obvious choices
+  do not get an ADR.
+- For every new or changed public symbol, write its docstring in the code.
+- No markdown feature docs. The generator will publish them from the code.
 
 ### 2. TEST
 
-- Write the tests for this activity in its declared test location:
-  `src-tauri/sidecar/src/tests/` for sidecar behavior, `src/*.test.ts` for pure
-  frontend helpers, `scripts/lib/*.test.mjs` for packaging/harness contracts.
+- Write the tests for this activity, in its declared test location.
 - Confirm RED with the targeted command.
 - A test that passes before the implementation asserts nothing.
 
@@ -61,30 +60,27 @@ For each task of the activity, in order:
 - Stay inside `touches`. If you need another path, stop and ask the
   orchestrator to extend the plan between batches.
 - Follow the documented conventions and structure.
-- Never change the `.ket`/Export contract, the native-lib/model delivery rules
-  or the branch model to make a test pass.
 
 ### 4. VERIFY
 
 ```bash
-node scripts/harness.mjs --fast                    # iterate
-node scripts/harness.mjs --activity ACT-xx         # when the activity is done
+node .harness/scripts/harness.mjs --fast                    # iterate
+node .harness/scripts/harness.mjs --activity ACT-xx         # when the activity is done
 ```
 
 Do not run `--story`; that is the orchestrator's closing gate.
 
 ## Hard rules
 
-- Never edit `activities.json`, `BACKLOG.md`, `progress/**` or `.harness/**`.
+- Never read `.harness/backlog.json` or `.harness/history.json`; if you need a
+  story detail, ask the orchestrator to run `backlog get`.
+- Never edit `.harness/**`, `docs/harness/backlog.md` or `history.md`.
 - Never edit outside the activity's `touches`.
-- Never create a worktree or switch branches.
 - Never spawn other agents (`task` is denied).
 - Never mark tasks done yourself; report, and the orchestrator updates state.
 - Never disable a gate, a rule or a test to get green.
 - No debug prints, dead code or context-less TODOs.
 - Do not edit files while a gate runs.
-- Never commit `src-tauri/lib/`, `target/`, `dist/`, `build/`, `models/`,
-  `.ort/`, generated docs or any `.so`/DLL.
 
 ## Report back
 
@@ -92,11 +88,10 @@ Keep it short and evidence-based:
 
 1. Activity id and status.
 2. Files changed (inside `touches`).
-3. Documentation produced (ADR, planning doc, docstrings).
+3. Documentation produced (ADR with its trigger, planning doc, docstrings).
 4. Tests written and the RED/GREEN evidence.
 5. Gates run and their result.
 6. Anything unverified or blocked.
 
-The project commands are `pnpm test`, `cargo test -p indigo-server`,
-`node --test scripts/lib/*.test.mjs`, `pnpm build` and `bash scripts/docsgen.sh`;
-`node scripts/harness.mjs` wraps them with the stage and step rules.
+bash scripts/harness-test.sh full and `pnpm run build` are the project commands; `node .harness/scripts/harness.mjs`
+wraps them with the stage and step rules.

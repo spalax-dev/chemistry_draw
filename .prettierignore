@@ -20,3 +20,7 @@ src-tauri/tauri.conf.json
 
 # Agent tooling
 .opencode/
+
+# Generated harness views: byte-checked against their JSON sources
+docs/harness/backlog.md
+docs/harness/history.md

@@ -31,7 +31,11 @@
       "*curl * | bash*": "deny",
       "*wget * | sh*": "deny",
       "*wget * | bash*": "deny",
-      "*chmod -R 777*": "deny"
+      "*chmod -R 777*": "deny",
+      "*cat .harness/backlog.json*": "deny",
+      "*cat .harness/history.json*": "deny",
+      "*less .harness/backlog.json*": "deny",
+      "*less .harness/history.json*": "deny"
     }
   },
   "agent": {

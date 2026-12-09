@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "backlog.schema.json",
+  "title": "backlog.json",
+  "description": "Open user stories. This file is the source of truth; docs/harness/backlog.md is generated from it. Closing a story moves it to history.json.",
+  "type": "object",
+  "required": ["stories"],
+  "properties": {
+    "project": { "type": "string" },
+    "description": { "type": "string" },
+    "stories": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/story" }
+    }
+  },
+  "$defs": {
+    "story": {
+      "type": "object",
+      "required": ["id", "title", "status", "value", "acceptance"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^US-[0-9]+$" },
+        "title": { "type": "string", "minLength": 1 },
+        "status": {
+          "description": "`done` is not allowed: use `backlog save` to archive the story.",
+          "enum": ["pending", "active", "awaiting-approval", "dropped"]
+        },
+        "value": { "type": "string", "minLength": 1 },
+        "acceptance": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "questions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "adrs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/adr" }
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "adr": {
+      "type": "object",
+      "required": ["id", "title", "path", "trigger"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^ADR-[0-9]+$" },
+        "title": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "pattern": "^docs/planning/adr/.+\\.md$" },
+        "trigger": {
+          "description": "Why this is an architecture decision. If none applies, do not write an ADR.",
+          "enum": ["contract", "data-model", "security", "dependency", "deviation", "cost"]
+        }
+      }
+    }
+  }
+}

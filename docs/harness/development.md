@@ -18,7 +18,7 @@ Produce:
 5. `docs/planning/contracts.md` — contracts between applications.
 6. `docs/planning/c4/*.puml` — context, container, component.
 7. `docs/planning/sequences/*.puml` — the flows that matter.
-8. `BACKLOG.md` — coarse user stories in the user's words.
+8. the backlog (via `node .harness/scripts/backlog.mjs list`) — coarse user stories in the user's words.
 
 Rules:
 
@@ -32,11 +32,11 @@ Rules:
   runtime, and `.ket` as the only saved document format.
 - A story may be vague. Ambiguity belongs in `open questions`.
 
-Done when `node scripts/harness.mjs --planning` is green **and** the user
+Done when `node .harness/scripts/harness.mjs --planning` is green **and** the user
 approves:
 
 ```bash
-node scripts/harness.mjs --start-dev --user-approved --by <name>
+node .harness/scripts/harness.mjs --start-dev --user-approved --by <name>
 ```
 
 This is one-way. There is no "re-plan" phase.
@@ -52,10 +52,10 @@ This is one-way. There is no "re-plan" phase.
    - `develop` for 1.x integration and ML work.
 2. Create the story branch from that line **in the main checkout**. Do not use
    `git worktree`; do not base a `main` story on `develop`.
-3. Set exactly one `- status: active` in `BACKLOG.md`.
+3. `node .harness/scripts/backlog.mjs status US-xxx active` (exactly one active).
 4. Resolve `open questions` with the user before decomposing.
 5. Derive activities for **that story only**.
-6. Record the base branch in `progress/current.md`.
+6. Record the base branch in `--stage` plus `task list`.
 
 ### 2.2 Decompose into activities
 
@@ -85,7 +85,7 @@ wait for the OK.
 ### 2.3 Schedule
 
 ```bash
-node scripts/harness.mjs --schedule
+node .harness/scripts/harness.mjs --schedule
 ```
 
 The harness builds batches from `dependsOn` and `touches`:
@@ -103,7 +103,7 @@ Each executor, inside its `touches`:
               public surface -> docstrings in the code
 2. TEST       tests for this activity; confirm RED
 3. IMPLEMENT  minimal code; confirm GREEN
-4. VERIFY     node scripts/harness.mjs --activity ACT-xx
+4. VERIFY     node .harness/scripts/harness.mjs --activity ACT-xx
 ```
 
 The documentation step is not "write a markdown feature doc". It is:
@@ -116,10 +116,10 @@ The documentation step is not "write a markdown feature doc". It is:
 
 1. Every activity `done`.
 2. Story `- status: awaiting-approval`.
-3. `node scripts/harness.mjs --story US-xxx`.
+3. `node .harness/scripts/harness.mjs --story US-xxx`.
 4. Exit `3` → present evidence → ask the user.
 5. `--approve-story US-xxx --by <name>` → `--story` again.
-6. Mark `done`, archive to `progress/history.md`, clear `activities.json`.
+6. `node .harness/scripts/backlog.mjs save US-xxx --summary "..."` archives the story and clears `.harness/activities.json`.
 7. Merge the branch to its target line; never cross-merge `main`/`develop`.
 
 ---
@@ -143,7 +143,7 @@ The documentation step is not "write a markdown feature doc". It is:
 - **Bug fixes** may start with the failing regression test, then document the
   cause, then fix.
 - **Refactors** may already have docs and tests; update only what went stale.
-- **Spikes** live in `progress/explore/`; they become a story only when they
+- **Spikes** live in a `task` (`task add`); they become a story only when they
   produce a decision.
 - **Model-gated work** may self-skip inference tests when `models/` or the ONNX
   Runtime dylib is absent; the skip is reported, never hidden.
@@ -155,6 +155,6 @@ The documentation step is not "write a markdown feature doc". It is:
 - The activity is green with `--activity` and stayed inside `touches`.
 - The story is green with `--story` and approved by the user.
 - The docs, diagrams and ADRs describe the current behavior.
-- `progress/current.md` tells the next agent where things stand.
+- `--stage` plus `task list` tells the next agent where things stand.
 - The branch is merged to its target line; no worktree, generated artifact or
   session state is left behind.

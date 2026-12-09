@@ -57,7 +57,7 @@ Test locations:
 | Sidecar behavior            | `src-tauri/sidecar/src/tests/`, registered in `tests/mod.rs` | `cargo test -p indigo-server` |
 | Pure frontend helpers       | `src/*.test.ts` (colocated)                                  | `pnpm test` (Vitest)          |
 | Packaging/harness contracts | `scripts/lib/*.test.mjs`                                     | `node --test`                 |
-| Harness scheduling logic    | `scripts/harness-lib.spec.mjs`                               | `node --test`                 |
+| Harness scheduling logic    | `.harness/scripts/harness-lib.spec.mjs`                      | `node --test`                 |
 
 Vitest covers pure helpers and constants; it does not render React, mount
 Tauri, or touch the network. The `.ket`/export routing, model-setup parsing,
@@ -198,7 +198,7 @@ LD_LIBRARY_PATH=$PWD/src-tauri/lib/linux-x86_64 \
 node --test scripts/lib/*.test.mjs
 
 # Harness logic
-node --test scripts/harness-lib.spec.mjs
+node --test .harness/scripts/harness-lib.spec.mjs
 ```
 
 Run targeted tests during the activity and the full suite at story close.

@@ -13,7 +13,7 @@
 
 ## C2 — The work registry is honest
 
-- [ ] `BACKLOG.md` parses; statuses are valid.
+- [ ] the backlog (via `node .harness/scripts/backlog.mjs list`) parses; statuses are valid.
 - [ ] At most one story is `active` and one is `awaiting-approval`.
 - [ ] Every activity has a `storyId` that exists in the backlog.
 - [ ] `dependsOn` has no cycles and no cross-story edges.
@@ -45,22 +45,22 @@
 
 ## C5 — Verification is honest
 
-- [ ] `node scripts/harness.mjs --fast` is green.
+- [ ] `node .harness/scripts/harness.mjs --fast` is green.
 - [ ] The story gate was run once for evidence and once after approval.
 - [ ] `pnpm test` (Vitest), `cargo test -p indigo-server` and
       `node --test scripts/lib/*.test.mjs` ran the tests they claim to run.
 - [ ] The frontend production build (`pnpm build`) succeeds.
 - [ ] No gate was skipped silently; skipped gates printed `[SKIP]` with the
       missing dependency.
-- [ ] `node --test scripts/harness-lib.spec.mjs` is green.
+- [ ] `node --test .harness/scripts/harness-lib.spec.mjs` is green.
 - [ ] Packaging changes ran `task packages` and the payload checks; no
       `.so`/DLL, model weight or `libstdc++` leaked into the payload.
 
 ## C6 — Closure is real
 
-- [ ] The story is `done` only with a recorded user approval.
-- [ ] `progress/history.md` has the story entry with the approval.
-- [ ] `activities.json` is cleared or holds the next story's plan.
+- [ ] The story was archived with `backlog save` only with a recorded user approval.
+- [ ] `history get last` shows the story entry with the approval.
+- [ ] `.harness/activities.json` is cleared or holds the next story's plan.
 - [ ] The branch was merged back to its target line; no cross-merge and no
       worktree left behind.
 - [ ] No secrets, credentials, generated output, native libs, models or session

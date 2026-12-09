@@ -60,7 +60,7 @@ the only audience evidence, and no further user segmentation is assumed.
   filter cannot do either, and the copy must not promise it.
 
 A non-goal is a decision, not a backlog item. If it becomes one later, it enters
-`BACKLOG.md` as a story, not as an unannounced change.
+the backlog (via `node .harness/scripts/backlog.mjs list`) as a story, not as an unannounced change.
 
 ## 5. Success
 

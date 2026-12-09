@@ -3,21 +3,29 @@
  *
  * Copy to `.opencode/plugins/harness-guard.js`.
  *
+ * OpenCode 2.x loads a server plugin only when the module default-exports
+ * `Plugin.define({ id, setup })` (or `{ id, effect }`). The V1 shape (a named
+ * export that returns a hook map) fails with `Plugin must export a default
+ * definition...` and the guard stays inactive.
+ *
  * What it enforces (mechanically, not by asking):
  *
  * 1. PLANNING is locked to foundation artifacts. Edits to source, tests or
  *    build output are rejected until `.harness/state.json` says `development`.
- * 2. While an activity batch is claimed, `activities.json`, `BACKLOG.md`,
- *    `progress/` and `.harness/` are read-only. Only the orchestrator writes
- *    them, and only between batches.
+ * 2. While an activity batch is claimed, `.harness/` and `docs/harness/backlog.md`
+ *    / `history.md` are read-only. Only the orchestrator writes them, and only
+ *    between batches.
  * 3. Every file edited during a batch must be inside the union of the claimed
  *    activities' `touches`. Two parallel executors can never write the same
  *    path.
  * 4. An executor cannot start editing until the whole batch is claimed, so a
  *    batch of N independent activities cannot be executed serially.
+ * 5. `backlog.json` and `history.json` cannot be opened with the read tool: the
+ *    agent must use `backlog list|get` and `history get|search`, so a story
+ *    list never floods the context.
  *
- * The plugin never replaces the harness: `node scripts/harness.mjs` remains the
- * source of truth for gates. This only guards the protocol around it.
+ * The plugin never replaces the harness: `harness.mjs` remains the source of
+ * truth for gates. This only guards the protocol around it.
  */
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -25,19 +33,20 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { Plugin } from "@opencode/plugin";
 
 /** Paths the orchestrator owns; locked during a batch. */
-const STATE_PATHS = ["activities.json", "BACKLOG.md", "progress/", ".harness/"];
+const STATE_PATHS = [".harness/", "docs/harness/backlog.md", "docs/harness/history.md"];
+
+/** JSON sources that must only be read through the CLI. */
+const CLI_ONLY_READS = [".harness/backlog.json", ".harness/history.json"];
 
 /** Everything PLANNING may write. Anything else is source/test/build output. */
 const PLANNING_ALLOWLIST = [
   "docs/",
-  "BACKLOG.md",
   "AGENTS.md",
   "README.md",
   "opencode.json",
   ".gitignore",
   ".opencode/",
   ".harness/",
-  "progress/",
   "scripts/",
   ".github/",
   // Tooling manifests and config: choosing the stack is part of PLANNING.
@@ -147,7 +156,7 @@ export default Plugin.define({
       throw new Error(
         `[harness] stage=planning: "${norm(file)}" is outside the foundation. ` +
           "Code and tests are locked until the user approves `--start-dev`. " +
-          "Allowed: docs/, BACKLOG.md, AGENTS.md, .opencode/, scripts/, progress/, " +
+          "Allowed: docs/, AGENTS.md, .opencode/, .harness/, scripts/, " +
           "tooling manifests.",
       );
     };
@@ -182,10 +191,17 @@ export default Plugin.define({
     };
 
     await ctx.tool.hook("execute.before", async (event) => {
+      const file = targetPath(event.input);
+      const readTools = ["read", "grep", "glob"];
+      if (file && readTools.includes(event.tool) && matches(file, CLI_ONLY_READS)) {
+        throw new Error(
+          `[harness] "${norm(file)}" is CLI-only. Use \`backlog list|get\` or ` +
+            "`history get|search` so the context loads one entry, not the file.",
+        );
+      }
       if (event.tool !== "edit" && event.tool !== "write" && event.tool !== "apply_patch") {
         return;
       }
-      const file = targetPath(event.input);
       if (!file || norm(file).startsWith("..")) {
         return;
       }

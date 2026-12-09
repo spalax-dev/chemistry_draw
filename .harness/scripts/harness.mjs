@@ -2,30 +2,23 @@
 /**
  * harness.mjs — two-stage verification harness.
  *
- * STACK: Tauri v2 (React/Vite) + native Indigo/ONNX Rust sidecar.
+ * STACK: generic (Node/npm example).
+ * Copy to `.harness/scripts/harness.mjs` and replace the CONFIG block with your
+ * stack.
  *
  * Stages (`.harness/state.json`) are exclusive and one-way:
  *
- *   PLANNING     docs/planning/**, BACKLOG.md. No code, no tests.
+ *   PLANNING     docs/planning/** + .harness/backlog.json. No code, no tests.
  *   DEVELOPMENT  stories -> activities -> tasks. Code, tests, docs generator.
  *
- * Placeholder map (example values are already substituted so the file runs):
- *   {{STACK}}           -> CONFIG.stack
- *   {{PACKAGE_MANAGER}} -> commands inside CONFIG.gates
- *   {{FORMAT_CMD}}      -> CONFIG.gates.format.full
- *   {{LINT_CMD}}        -> CONFIG.gates.lint.full
- *   {{TYPE_CMD}}        -> CONFIG.gates.type.full
- *   {{BUILD_CMD}}       -> CONFIG.gates.build.full
- *   {{TEST_CMD}}        -> CONFIG.gates.test.full
- *   {{TARGET_TEST_CMD}} -> CONFIG.specs.command
- *   {{CONTRACT_CMD}}    -> CONFIG.gates.contract
- *   {{DOCSGEN_CMD}}    -> CONFIG.gates.docsgen
- *   {{PLANNING_DOCS}}   -> CONFIG.planning.docs
- *   {{CODE_ROOTS}}      -> CONFIG.codeRoots
- *   {{TEST_ROOTS}}      -> CONFIG.testRoots
- *   {{IGNORE_DIRS}}     -> CONFIG.structure.ignoreDirs
+ * State is JSON under `.harness/`; the markdown in `docs/harness/` is generated.
+ * Never read the JSON directly: use the `backlog`, `history` and `task`
+ * subcommands, which print only what was asked for.
  *
  * Commands:
+ *   backlog list|get|add|status|adr add|save|render
+ *   history get last|N|<id> | search "text" | note "text" | render
+ *   task list|get|add|start|done|drop
  *   (default)                  stage-aware: planning gates | iteration gates
  *   --stage                    print stage, backlog and schedule summary
  *   --planning                 planning gate set (planning stage only)
@@ -44,7 +37,6 @@
 
 import { spawn } from "node:child_process";
 import {
-  appendFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -55,26 +47,46 @@ import {
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  ADR_TRIGGERS,
+  BACKLOG_STATUSES,
   activeStory,
   claimErrors,
-  currentLineStories,
   describeMode,
   findStory,
+  latestEntries,
   modeForStep,
+  nextHistoryId,
+  nextStoryId,
+  nextWorkId,
   normalizeActivities,
-  parseBacklog,
+  normalizeBacklog,
+  normalizeHistory,
+  normalizeTasks,
   pathMatchesTouches,
   planBatches,
+  renderBacklogMd,
+  renderHistoryMd,
+  searchEntries,
   storyActivities,
   storyIsComplete,
-  storyLineMismatch,
+  storyToHistoryEntry,
   validateActivities,
+  validateAdrDocument,
+  validateBacklog,
+  validateHistory,
+  validateTasks,
   STATE_PATHS,
 } from "./harness-lib.mjs";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const HARNESS_DIR = join(ROOT, ".harness");
 const STATE_PATH = join(HARNESS_DIR, "state.json");
+const BACKLOG_PATH = join(HARNESS_DIR, "backlog.json");
+const HISTORY_PATH = join(HARNESS_DIR, "history.json");
+const TASKS_PATH = join(HARNESS_DIR, "tasks.json");
+const ACTIVITIES_PATH = join(HARNESS_DIR, "activities.json");
+const BACKLOG_VIEW = join(ROOT, "docs", "harness", "backlog.md");
+const HISTORY_VIEW = join(ROOT, "docs", "harness", "history.md");
 const SCHEDULE_PATH = join(HARNESS_DIR, "schedule.json");
 const APPROVALS_PATH = join(HARNESS_DIR, "approvals.json");
 const CLAIMS_DIR = join(HARNESS_DIR, "claims");
@@ -90,6 +102,9 @@ const CONFIG = {
 
   // Only files under these roots are searched for sibling specs.
   testRoots: ["src/", "scripts/lib/", "src-tauri/sidecar/src/"],
+
+  // GATE: startup-budget — AGENTS.md stays under 16 KB (~4k tokens).
+  startup: { path: "AGENTS.md", maxBytes: 16000 },
 
   // GATE: planning-docs — foundation documents and minimum word counts.
   planning: {
@@ -184,6 +199,8 @@ const CONFIG = {
     { path: "docs/harness/verification.md", minWords: 80 },
     { path: "docs/harness/structure.md", minWords: 60 },
     { path: "docs/harness/testing.md", minWords: 60 },
+    { path: "docs/harness/backlog.md", minWords: 3 },
+    { path: "docs/harness/history.md", minWords: 3 },
   ],
 
   // GATE: test — sibling spec discovery and targeted command.
@@ -313,7 +330,7 @@ const CONFIG = {
   },
 
   // Pure-logic self-test; cheap enough to run on every step.
-  selfTest: ["node", "--test", "scripts/harness-lib.spec.mjs"],
+  selfTest: ["node", "--test", ".harness/scripts/harness-lib.spec.mjs"],
 };
 
 // ─── CLI ────────────────────────────────────────────────────────────────────
@@ -345,20 +362,100 @@ function info(message) {
   console.log(`${CYAN}[INFO]${NC}  ${message}`);
 }
 
+const BOOLEAN_FLAGS = new Set([
+  "--help",
+  "--stage",
+  "--planning",
+  "--start-dev",
+  "--user-approved",
+  "--fast",
+  "--changed",
+  "--explain",
+  "--force",
+  "--check",
+  "--json",
+]);
+
+const VALUE_FLAGS = new Set([
+  "--schedule",
+  "--claim",
+  "--activity",
+  "--story",
+  "--approve-story",
+  "--by",
+  "--title",
+  "--value",
+  "--acceptance",
+  "--question",
+  "--summary",
+  "--note",
+  "--trigger",
+  "--path",
+  "--limit",
+  "--status",
+  "--touches",
+  "--reason",
+]);
+
+const KNOWN_FLAGS = new Set([...BOOLEAN_FLAGS, ...VALUE_FLAGS]);
+
+/** Flags may repeat (--acceptance). Positionals are the subcommand path. */
+function parseArgs(args) {
+  const flags = new Map();
+  const positionals = [];
+  const unknown = [];
+  const push = (name, value) => {
+    const list = flags.get(name) ?? [];
+    list.push(value);
+    flags.set(name, list);
+  };
+
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    if (!arg.startsWith("--")) {
+      positionals.push(arg);
+      continue;
+    }
+    const [name, inline] = arg.split("=");
+    if (!KNOWN_FLAGS.has(name)) {
+      unknown.push(name);
+      continue;
+    }
+    if (inline !== undefined) {
+      push(name, inline);
+      continue;
+    }
+    if (
+      VALUE_FLAGS.has(name) &&
+      args[index + 1] !== undefined &&
+      !args[index + 1].startsWith("--")
+    ) {
+      push(name, args[index + 1]);
+      index += 1;
+      continue;
+    }
+    push(name, BOOLEAN_FLAGS.has(name) ? true : null);
+  }
+  return { flags, positionals, unknown };
+}
+
+const parsed = parseArgs(argv);
+const positionals = parsed.positionals;
+const COMMAND = ["backlog", "history", "task"].includes(positionals[0]) ? positionals[0] : null;
+const SUBCOMMAND = COMMAND ? (positionals[1] ?? null) : null;
+const REST = COMMAND ? positionals.slice(2) : [];
+
 function hasFlag(flag) {
-  return argv.some((arg) => arg === flag || arg.startsWith(`${flag}=`));
+  return parsed.flags.has(flag);
+}
+
+function flagValues(flag) {
+  return parsed.flags.get(flag) ?? [];
 }
 
 function argvValue(flag) {
-  const inline = argv.find((arg) => arg.startsWith(`${flag}=`));
-  if (inline) {
-    return inline.slice(flag.length + 1);
-  }
-  const index = argv.indexOf(flag);
-  if (index >= 0 && index + 1 < argv.length && !argv[index + 1].startsWith("--")) {
-    return argv[index + 1];
-  }
-  return null;
+  const list = flagValues(flag);
+  return list.length ? list[list.length - 1] : null;
 }
 
 const HELP = hasFlag("--help");
@@ -377,26 +474,30 @@ const FAST = hasFlag("--fast");
 const CHANGED = hasFlag("--changed");
 const EXPLAIN = hasFlag("--explain");
 
-const KNOWN_FLAGS = new Set([
-  "--help",
-  "--stage",
-  "--planning",
-  "--start-dev",
-  "--user-approved",
-  "--schedule",
-  "--claim",
-  "--activity",
-  "--story",
-  "--approve-story",
-  "--by",
-  "--fast",
-  "--changed",
-  "--explain",
-]);
-
 function printHelp() {
-  console.log(`Usage: node scripts/harness.mjs [command]
+  console.log(`Usage: node .harness/scripts/harness.mjs [command]
 
+Backlog (never read .harness/backlog.json directly):
+  backlog list                  ids, status and titles only
+  backlog get US-001            one story, including its ADRs
+  backlog add --title T --value V [--acceptance A]...
+  backlog status US-001 active  pending|active|awaiting-approval|dropped
+  backlog adr add US-001 docs/planning/adr/0001-x.md --trigger security
+  backlog save US-001           archive to history and remove from backlog
+  backlog render [--check]      regenerate/verify docs/harness/backlog.md
+
+History (never read .harness/history.json directly):
+  history get last              newest entry
+  history get 2                 the two newest entries
+  history get H-0004            one entry by id
+  history search "text"         matching entries (default limit 10)
+  history note "text"           free note, no story required
+  history render [--check]      regenerate/verify docs/harness/history.md
+
+Ad-hoc work (never archived):
+  task list | get WK-001 | add "title" | start | done | drop
+
+Gates:
   (default)                 Stage-aware: planning gates | iteration gates
   --stage                   Print stage, backlog and schedule summary
   --planning                Planning gates (planning stage only)
@@ -419,28 +520,8 @@ if (HELP) {
   process.exit(0);
 }
 
-for (let index = 0; index < argv.length; index += 1) {
-  const arg = argv[index];
-  if (!arg.startsWith("--")) {
-    continue;
-  }
-  const name = arg.split("=")[0];
-  if (!KNOWN_FLAGS.has(name)) {
-    warn(`Unknown flag ${name} ignored.`);
-  }
-  if (KNOWN_FLAGS.has(name) && !arg.includes("=")) {
-    const takesValue = [
-      "--schedule",
-      "--claim",
-      "--activity",
-      "--story",
-      "--approve-story",
-      "--by",
-    ].includes(name);
-    if (takesValue && argv[index + 1] && !argv[index + 1].startsWith("--")) {
-      index += 1;
-    }
-  }
+for (const name of parsed.unknown) {
+  warn(`Unknown flag ${name} ignored.`);
 }
 
 // ─── Async process runner ───────────────────────────────────────────────────
@@ -539,21 +620,93 @@ function saveState(state) {
   writeFileSync(STATE_PATH, `${JSON.stringify(state, null, 2)}\n`, "utf-8");
 }
 
-function loadBacklog() {
-  const path = join(ROOT, CONFIG.planning.stories);
+function readJson(path, fallback) {
   if (!existsSync(path)) {
-    throw new Error(`${CONFIG.planning.stories} is missing`);
+    return fallback;
   }
-  return parseBacklog(readFileSync(path, "utf-8"));
+  return JSON.parse(readFileSync(path, "utf-8"));
+}
+
+function writeJson(path, data) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`, "utf-8");
+}
+
+function readBacklog() {
+  return normalizeBacklog(readJson(BACKLOG_PATH, { project: "", stories: [] }));
+}
+
+function loadBacklog() {
+  const backlog = readBacklog();
+  return { ...backlog, errors: validateBacklog(backlog) };
+}
+
+function readHistory() {
+  return normalizeHistory(readJson(HISTORY_PATH, { entries: [] }));
+}
+
+function loadHistory() {
+  const history = readHistory();
+  return { ...history, errors: validateHistory(history) };
+}
+
+function readTasks() {
+  return normalizeTasks(readJson(TASKS_PATH, { tasks: [] }));
+}
+
+function loadTasks() {
+  const store = readTasks();
+  return { ...store, errors: validateTasks(store) };
+}
+
+/** Regenerate the two human-readable views from their JSON sources. */
+function renderBacklogView({ check = false } = {}) {
+  const expected = renderBacklogMd(readBacklog());
+  return writeView(BACKLOG_VIEW, expected, check, "docs/harness/backlog.md");
+}
+
+function renderHistoryView({ check = false } = {}) {
+  const expected = renderHistoryMd(readHistory());
+  return writeView(HISTORY_VIEW, expected, check, "docs/harness/history.md");
+}
+
+function writeView(path, expected, check, label) {
+  if (check) {
+    const actual = existsSync(path) ? readFileSync(path, "utf-8") : null;
+    if (actual !== expected) {
+      fail(`${label} is stale or missing; run the matching render command`);
+      return false;
+    }
+    ok(`${label} matches its JSON source`);
+    return true;
+  }
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, expected, "utf-8");
+  return true;
+}
+
+function appendHistory(entry) {
+  const history = readHistory();
+  const full = { ...entry, id: entry.id || nextHistoryId(history.entries) };
+  history.entries.unshift(full);
+  writeJson(HISTORY_PATH, history);
+  renderHistoryView();
+  return full;
 }
 
 function loadActivities() {
-  const path = join(ROOT, "activities.json");
-  if (!existsSync(path)) {
-    warn("activities.json missing; create it from docs/harness/activities.schema.json.");
+  if (!existsSync(ACTIVITIES_PATH)) {
+    warn("activities.json missing; create it from .harness/activities.schema.json.");
     return [];
   }
-  return normalizeActivities(JSON.parse(readFileSync(path, "utf-8")));
+  return normalizeActivities(JSON.parse(readFileSync(ACTIVITIES_PATH, "utf-8")));
+}
+
+function saveActivities(activities) {
+  writeJson(ACTIVITIES_PATH, {
+    $schema: "./activities.schema.json",
+    activities,
+  });
 }
 
 function loadApprovals() {
@@ -565,15 +718,6 @@ function loadApprovals() {
   } catch {
     return { stories: {} };
   }
-}
-
-function appendHistory(lines) {
-  const path = join(ROOT, "progress", "history.md");
-  mkdirSync(dirname(path), { recursive: true });
-  if (!existsSync(path)) {
-    writeFileSync(path, "# Session History\n\n---\n", "utf-8");
-  }
-  appendFileSync(path, `\n${lines.trim()}\n`, "utf-8");
 }
 
 function requireDevelopment(context) {
@@ -606,11 +750,6 @@ const stageState = (() => {
   }
 })();
 const stage = stageState.stage;
-const projectLine = stageState.line ?? null;
-if (projectLine && !["main", "develop"].includes(projectLine)) {
-  fail(`invalid line "${projectLine}" in .harness/state.json (expected main or develop)`);
-  process.exit(1);
-}
 if (stageState.missing) {
   warn("No .harness/state.json; assuming PLANNING. Run scripts/build_harness.mjs.");
 }
@@ -638,30 +777,81 @@ function countWords(source) {
   return source.trim().split(/\s+/).filter(Boolean).length;
 }
 
-function runBacklogGate() {
-  let backlog;
-  try {
-    backlog = loadBacklog();
-  } catch (error) {
-    fail(`backlog: ${error.message}`);
-    return null;
+function runStartupBudget() {
+  const path = join(ROOT, CONFIG.startup.path);
+  if (!existsSync(path)) {
+    fail(`startup: missing ${CONFIG.startup.path}`);
+    return;
   }
+  const bytes = readFileSync(path).length;
+  if (bytes > CONFIG.startup.maxBytes) {
+    fail(
+      `startup: ${CONFIG.startup.path} is ${bytes} bytes (budget ` +
+        `${CONFIG.startup.maxBytes} ≈ 4k tokens). Move detail into ` +
+        "docs/harness/* and keep the entry point short.",
+    );
+  } else {
+    ok(`startup budget (${bytes}/${CONFIG.startup.maxBytes} bytes)`);
+  }
+}
+
+/** Cross-check the ADR files the backlog and history point at. */
+function adrFileErrors(adrs, label) {
+  const errors = [];
+  for (const adr of adrs ?? []) {
+    const path = join(ROOT, adr.path);
+    if (!existsSync(path)) {
+      errors.push(`${label} ${adr.id}: file ${adr.path} does not exist`);
+      continue;
+    }
+    const text = readFileSync(path, "utf-8");
+    for (const error of validateAdrDocument(adr.id, text)) {
+      errors.push(`${label}: ${error}`);
+    }
+    const declared = /^\s*(?:[-*]\s*)?Trigger:\s*(\S+)/im.exec(text);
+    if (declared && declared[1].toLowerCase() !== adr.trigger) {
+      errors.push(
+        `${label} ${adr.id}: backlog says trigger "${adr.trigger}" but the ADR says "${declared[1]}"`,
+      );
+    }
+  }
+  return errors;
+}
+
+function runBacklogGate() {
+  const backlog = loadBacklog();
   for (const error of backlog.errors) {
     fail(`backlog: ${error}`);
   }
-  if (backlog.stories.length === 0) {
-    fail("backlog: no user stories (add at least one ## US-001 heading)");
+  const history = loadHistory();
+  for (const error of history.errors) {
+    fail(`history: ${error}`);
   }
-  const active = backlog.stories.filter((story) => story.status === "active");
-  if (active.length > 1) {
-    fail(`backlog: ${active.length} active stories (max 1)`);
+  const tasks = loadTasks();
+  for (const error of tasks.errors) {
+    fail(`task: ${error}`);
   }
-  const awaiting = backlog.stories.filter((story) => story.status === "awaiting-approval");
-  if (awaiting.length > 1) {
-    fail(`backlog: ${awaiting.length} stories await approval (max 1)`);
+
+  const adrErrors = [
+    ...backlog.stories.flatMap((story) =>
+      adrFileErrors(story.adrs, story.id).map((error) => `backlog ${error}`),
+    ),
+    ...history.entries.flatMap((entry) =>
+      adrFileErrors(entry.adrs, entry.id).map((error) => `history ${error}`),
+    ),
+  ];
+  for (const error of adrErrors) {
+    fail(error);
   }
-  if (backlog.errors.length === 0 && backlog.stories.length > 0) {
-    ok(`backlog (${backlog.stories.length} stories)`);
+
+  renderBacklogView({ check: true });
+  renderHistoryView({ check: true });
+
+  if (backlog.errors.length === 0) {
+    ok(`backlog (${backlog.stories.length} open stories)`);
+  }
+  if (history.errors.length === 0) {
+    ok(`history (${history.entries.length} entries)`);
   }
   return backlog;
 }
@@ -738,12 +928,13 @@ function runDocsgenConfig() {
 
 async function runPlanningGates() {
   info("stage=planning — foundation only; code, tests and gates are locked.");
+  runStartupBudget();
   runPlanningStructure();
   runBacklogGate();
   runPlanningDocs();
   runPuml();
   runDocsgenConfig();
-  if (CONFIG.selfTest && existsSync(join(ROOT, CONFIG.selfTest[1] ?? ""))) {
+  if (CONFIG.selfTest && existsSync(join(ROOT, CONFIG.selfTest.at(-1) ?? ""))) {
     await runGates([["harness self-test", [CONFIG.selfTest]]]);
   }
 }
@@ -975,7 +1166,7 @@ async function runDocsgen() {
 }
 
 async function runDevGates(mode) {
-  if (CONFIG.selfTest && existsSync(join(ROOT, CONFIG.selfTest[1] ?? ""))) {
+  if (CONFIG.selfTest && existsSync(join(ROOT, CONFIG.selfTest.at(-1) ?? ""))) {
     await runGates([["harness self-test", [CONFIG.selfTest]]]);
   }
 
@@ -1028,21 +1219,12 @@ function resolveStory(ref) {
   for (const error of backlog.errors) {
     fail(`backlog: ${error}`);
   }
-  const story = ref
-    ? findStory(backlog.stories, ref)
-    : activeStory(currentLineStories(backlog.stories, projectLine));
+  const story = ref ? findStory(backlog.stories, ref) : activeStory(backlog.stories);
   if (!story) {
     fail(
       ref
-        ? `story ${ref} not found in ${CONFIG.planning.stories}`
-        : "no active story on this line; set one story to `- status: active`",
-    );
-    process.exit(1);
-  }
-  if (storyLineMismatch(story, projectLine)) {
-    fail(
-      `story ${story.id} belongs to the ${story.line} line; this checkout is ` +
-        `${projectLine ?? "unassigned"}. Run it on that line.`,
+        ? `story ${ref} not found in .harness/backlog.json`
+        : "no active story; pick one with `backlog status US-xxx active`",
     );
     process.exit(1);
   }
@@ -1139,8 +1321,16 @@ function releaseClaim(activityId) {
 async function commandStage() {
   console.log(`stage: ${stage}`);
   try {
-    const { stories: allStories } = loadBacklog();
-    const stories = currentLineStories(allStories, projectLine);
+    const tasks = loadTasks();
+    const openTasks = tasks.tasks.filter(
+      (task) => task.status !== "done" && task.status !== "dropped",
+    );
+    console.log(`tasks: ${openTasks.length} open (${tasks.tasks.length} total)`);
+  } catch (error) {
+    warn(`tasks: ${error.message}`);
+  }
+  try {
+    const { stories } = loadBacklog();
     const counts = {};
     for (const story of stories) {
       counts[story.status] = (counts[story.status] ?? 0) + 1;
@@ -1152,11 +1342,14 @@ async function commandStage() {
           .join(", ") || "none"
       })`,
     );
-    console.log(
-      `line: ${projectLine ?? "unassigned"} (${stories.length} of ${allStories.length} stories)`,
-    );
     const active = activeStory(stories);
     console.log(`active story: ${active ? `${active.id} — ${active.title}` : "none"}`);
+    const history = loadHistory();
+    const lastEntry = history.entries[0];
+    console.log(
+      `history: ${history.entries.length} entries` +
+        (lastEntry ? ` (last: ${lastEntry.id} — ${lastEntry.title ?? lastEntry.type})` : ""),
+    );
   } catch (error) {
     warn(`backlog: ${error.message}`);
   }
@@ -1164,7 +1357,7 @@ async function commandStage() {
   if (stage === "development") {
     try {
       const activities = loadActivities();
-      const active = activeStory(currentLineStories(loadBacklog().stories, projectLine));
+      const active = activeStory(loadBacklog().stories);
       if (active) {
         const { batches, blocked } = planBatches(activities, active.id);
         console.log(
@@ -1259,8 +1452,9 @@ async function commandApproveStory() {
   const { story } = resolveStory(APPROVE_STORY);
   if (story.status !== "awaiting-approval") {
     fail(
-      `story ${story.id} is ${story.status}; set "- status: awaiting-approval" ` +
-        "in BACKLOG.md after the agent presents the evidence, then ask the user.",
+      `story ${story.id} is ${story.status}; run ` +
+        `\`backlog status ${story.id} awaiting-approval\` after presenting the ` +
+        "evidence, then ask the user.",
     );
     process.exit(1);
   }
@@ -1268,11 +1462,11 @@ async function commandApproveStory() {
   approvals.stories[story.id] = { by: BY, at: new Date().toISOString() };
   mkdirSync(HARNESS_DIR, { recursive: true });
   writeFileSync(APPROVALS_PATH, `${JSON.stringify(approvals, null, 2)}\n`, "utf-8");
-  appendHistory(
-    `## ${story.id} — ${story.title}\n\n- approved by: ${BY} at ${new Date().toISOString()}\n`,
-  );
   ok(`recorded user approval for ${story.id} (by ${BY})`);
-  info("run `--story " + story.id + "` to confirm the full gate before marking it done.");
+  info(
+    `run \`--story ${story.id}\` to confirm the full gate, then ` +
+      `\`backlog save ${story.id}\` to archive it.`,
+  );
 }
 
 async function commandActivity() {
@@ -1377,7 +1571,7 @@ async function commandStory() {
   }
   ok(
     `story ${story.id} is green and approved by ${approval.by} ` +
-      `(${approval.at}); mark it done in BACKLOG.md`,
+      `(${approval.at}); close it with \`backlog save ${story.id}\``,
   );
   writeFileSync(
     LAST_STORY_PATH,
@@ -1410,17 +1604,491 @@ async function commandStartDev() {
     startedAt: now,
     approvedBy: BY ?? "user",
     previousStage: "planning",
-    ...(projectLine ? { line: projectLine } : {}),
   });
-  appendHistory(
-    `## PLANNING -> DEVELOPMENT\n\n- at: ${now}\n- approved by: ${BY ?? "user"}\n- planning is closed: it cannot be re-entered.\n`,
-  );
+  appendHistory({
+    at: now,
+    type: "stage",
+    title: "PLANNING -> DEVELOPMENT",
+    summary: "planning is closed: it cannot be re-entered",
+    approvedBy: BY ?? "user",
+  });
   ok("stage=development. Planning artifacts stay editable, but the stage does not.");
-  info("next: pick a story, set it to `status: active`, then run --schedule");
+  info("next: `backlog list`, then `backlog status US-xxx active`, then `--schedule`");
+}
+
+// ─── Backlog, history and task commands ─────────────────────────────────────
+function printEntries(entries) {
+  if (entries.length === 0) {
+    info("no history entries matched");
+    return;
+  }
+  for (const entry of entries) {
+    const label = entry.storyId
+      ? `${entry.storyId} ${entry.title ?? ""}`.trim()
+      : (entry.title ?? entry.type);
+    console.log(`${entry.id}  ${entry.at}  ${entry.type}  ${label}`);
+    if (entry.approvedBy) {
+      console.log(`  approved by: ${entry.approvedBy}`);
+    }
+    if (entry.summary) {
+      console.log(`  ${entry.summary}`);
+    }
+    for (const adr of entry.adrs ?? []) {
+      console.log(`  adr: ${adr.id} (${adr.trigger}) ${adr.path}`);
+    }
+  }
+}
+
+function readAdrId(path) {
+  const match = /(\d{3,4})/.exec(basename(path));
+  return match ? `ADR-${match[1].padStart(4, "0")}` : null;
+}
+
+async function commandBacklog() {
+  const action = SUBCOMMAND;
+  if (!action) {
+    fail("backlog needs a subcommand: list|get|add|status|adr|save|render");
+    process.exit(1);
+  }
+
+  if (action === "list") {
+    const backlog = loadBacklog();
+    for (const error of backlog.errors) {
+      warn(error);
+    }
+    if (backlog.stories.length === 0) {
+      info("no open stories");
+      return;
+    }
+    for (const story of backlog.stories) {
+      console.log(`${story.id}  ${story.status.padEnd(18)} ${story.title}`);
+    }
+    return;
+  }
+
+  if (action === "get") {
+    const id = REST[0];
+    if (!id) {
+      fail("backlog get requires a story id (example: backlog get US-001)");
+      process.exit(1);
+    }
+    const story = findStory(readBacklog().stories, id);
+    if (!story) {
+      fail(`story ${id} is not in the backlog; try \`history get ${id}\``);
+      process.exit(1);
+    }
+    console.log(JSON.stringify(story, null, 2));
+    return;
+  }
+
+  if (action === "add") {
+    const title = argvValue("--title");
+    const value = argvValue("--value");
+    if (!title || !value) {
+      fail('backlog add requires --title "..." and --value "..."');
+      process.exit(1);
+    }
+    const backlog = readBacklog();
+    const now = new Date().toISOString();
+    const archived = readHistory()
+      .entries.map((entry) => entry.storyId)
+      .filter(Boolean);
+    const story = {
+      id: nextStoryId(backlog.stories, archived),
+      title,
+      status: "pending",
+      value,
+      acceptance: flagValues("--acceptance"),
+      questions: flagValues("--question"),
+      adrs: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    backlog.stories.push(story);
+    writeJson(BACKLOG_PATH, backlog);
+    renderBacklogView();
+    ok(`added ${story.id} — ${story.title}`);
+    return;
+  }
+
+  if (action === "status") {
+    const id = REST[0];
+    const status = REST[1] ?? argvValue("--status");
+    if (!id || !status) {
+      fail("backlog status requires an id and a status (example: backlog status US-001 active)");
+      process.exit(1);
+    }
+    if (!BACKLOG_STATUSES.includes(status)) {
+      fail(`invalid status "${status}" (expected ${BACKLOG_STATUSES.join(", ")})`);
+      process.exit(1);
+    }
+    const backlog = readBacklog();
+    const story = findStory(backlog.stories, id);
+    if (!story) {
+      fail(`story ${id} is not in the backlog`);
+      process.exit(1);
+    }
+    if (status === "active") {
+      const other = activeStory(backlog.stories.filter((item) => item.id !== id));
+      if (other) {
+        fail(`${other.id} is already active; finish or park it first`);
+        process.exit(1);
+      }
+      const foreign = loadActivities().filter((item) => item.storyId !== id);
+      if (foreign.length > 0) {
+        fail(
+          `activities.json still holds ${foreign.map((item) => item.id).join(", ")}; ` +
+            "close that story before switching",
+        );
+        process.exit(1);
+      }
+    }
+    if (status === "awaiting-approval") {
+      const other = backlog.stories.find(
+        (item) => item.id !== id && item.status === "awaiting-approval",
+      );
+      if (other) {
+        fail(`${other.id} is already awaiting approval; close it first`);
+        process.exit(1);
+      }
+    }
+    story.status = status;
+    story.updatedAt = new Date().toISOString();
+    writeJson(BACKLOG_PATH, backlog);
+    renderBacklogView();
+    ok(`${story.id} -> ${status}`);
+    return;
+  }
+
+  if (action === "adr") {
+    const adrAction = REST[0];
+    if (adrAction !== "add") {
+      fail("backlog adr only supports `add <story> <path> --trigger <kind>`");
+      process.exit(1);
+    }
+    const storyId = REST[1];
+    const adrPath = REST[2];
+    const trigger = argvValue("--trigger");
+    if (!storyId || !adrPath || !trigger) {
+      fail(
+        "backlog adr add requires a story, a path and --trigger " + `(${ADR_TRIGGERS.join(", ")})`,
+      );
+      process.exit(1);
+    }
+    if (!ADR_TRIGGERS.includes(trigger)) {
+      fail(`invalid trigger "${trigger}" (expected ${ADR_TRIGGERS.join(", ")})`);
+      process.exit(1);
+    }
+    const backlog = readBacklog();
+    const story = findStory(backlog.stories, storyId);
+    if (!story) {
+      fail(`story ${storyId} is not in the backlog`);
+      process.exit(1);
+    }
+    if (!existsSync(join(ROOT, adrPath))) {
+      fail(`ADR file ${adrPath} does not exist`);
+      process.exit(1);
+    }
+    const text = readFileSync(join(ROOT, adrPath), "utf-8");
+    const problems = validateAdrDocument(readAdrId(adrPath) ?? "?", text);
+    for (const problem of problems) {
+      fail(problem);
+    }
+    const declared = /^\s*(?:[-*]\s*)?Trigger:\s*(\S+)/im.exec(text);
+    if (declared && declared[1].toLowerCase() !== trigger) {
+      fail(`the ADR declares trigger "${declared[1]}", not "${trigger}"`);
+    }
+    if (problems.length > 0 || (declared && declared[1].toLowerCase() !== trigger)) {
+      process.exit(1);
+    }
+    if (story.adrs.some((adr) => adr.path === adrPath)) {
+      fail(`${adrPath} is already linked to ${storyId}`);
+      process.exit(1);
+    }
+    const id = readAdrId(adrPath) ?? `ADR-${story.adrs.length + 1}`;
+    const heading = /^#\s+(.+)$/m.exec(text)?.[1]?.trim() ?? "";
+    const title =
+      argvValue("--title") ?? (heading.replace(/^\d{3,4}\s*[—–-]\s*/, "").trim() || `ADR ${id}`);
+    const adr = { id, title, path: adrPath, trigger };
+    story.adrs.push(adr);
+    story.updatedAt = new Date().toISOString();
+    writeJson(BACKLOG_PATH, backlog);
+    renderBacklogView();
+    ok(`linked ${id} (${trigger}) to ${storyId}`);
+    return;
+  }
+
+  if (action === "save") {
+    const id = REST[0];
+    if (!id) {
+      fail("backlog save requires a story id (example: backlog save US-001)");
+      process.exit(1);
+    }
+    requireDevelopment("backlog save");
+    const backlog = readBacklog();
+    const story = findStory(backlog.stories, id);
+    if (!story) {
+      fail(`story ${id} is not in the backlog; it may already be archived`);
+      process.exit(1);
+    }
+    if (story.status !== "awaiting-approval") {
+      fail(
+        `story ${story.id} is ${story.status}; only an awaiting-approval story ` +
+          "can be archived",
+      );
+      process.exit(1);
+    }
+    const approval = loadApprovals().stories[id];
+    if (!approval) {
+      fail(
+        `story ${id} has no recorded approval; run ` +
+          `\`--approve-story ${id} --by <name>\` first`,
+      );
+      process.exit(1);
+    }
+    const activities = loadActivities();
+    const scoped = storyActivities(activities, id);
+    if (scoped.length === 0) {
+      fail(`story ${id} has no activities; nothing to archive`);
+      process.exit(1);
+    }
+    const pending = scoped.filter((activity) => activity.status !== "done");
+    if (pending.length > 0) {
+      fail(
+        `story ${id} still has open activities: ` +
+          pending.map((activity) => `${activity.id} (${activity.status})`).join(", "),
+      );
+      process.exit(1);
+    }
+    const adrErrors = adrFileErrors(story.adrs, id);
+    for (const error of adrErrors) {
+      fail(error);
+    }
+    if (adrErrors.length > 0) {
+      process.exit(1);
+    }
+
+    const entry = appendHistory(
+      storyToHistoryEntry(story, {
+        approvedBy: approval.by,
+        summary: argvValue("--summary") ?? "",
+        activities: scoped.map((activity) => activity.id),
+      }),
+    );
+    backlog.stories = backlog.stories.filter((item) => item.id !== id);
+    writeJson(BACKLOG_PATH, backlog);
+    renderBacklogView();
+    saveActivities(activities.filter((activity) => activity.storyId !== id));
+    clearClaims();
+    if (existsSync(LAST_STORY_PATH)) {
+      unlinkSync(LAST_STORY_PATH);
+    }
+    ok(`archived ${story.id} as ${entry.id} and removed it from the backlog`);
+    info(`docs/harness/history.md updated; \`history get ${story.id}\` still works`);
+    return;
+  }
+
+  if (action === "render") {
+    renderBacklogView({ check: hasFlag("--check") });
+    process.exit(exitCode);
+  }
+
+  fail(`unknown backlog subcommand "${action}"`);
+  process.exit(1);
+}
+
+async function commandHistory() {
+  const action = SUBCOMMAND;
+  if (!action) {
+    fail("history needs a subcommand: get|search|note|render");
+    process.exit(1);
+  }
+  const entries = readHistory().entries;
+
+  if (action === "get") {
+    const ref = REST[0];
+    if (!ref) {
+      fail("history get requires `last`, a number or an entry id");
+      process.exit(1);
+    }
+    let selected;
+    if (ref === "last") {
+      selected = latestEntries(entries, 1);
+    } else if (/^\d+$/.test(ref)) {
+      selected = latestEntries(entries, Number(ref));
+    } else {
+      selected = entries.filter((entry) => entry.id === ref || entry.storyId === ref);
+    }
+    printEntries(selected);
+    return;
+  }
+
+  if (action === "search") {
+    const text = REST[0];
+    if (!text) {
+      fail('history search requires a text (example: history search "login")');
+      process.exit(1);
+    }
+    const limit = Number(argvValue("--limit") ?? 10);
+    printEntries(searchEntries(entries, text, limit));
+    return;
+  }
+
+  if (action === "note") {
+    const text = REST[0];
+    if (!text) {
+      fail('history note requires a text (example: history note "spike finished")');
+      process.exit(1);
+    }
+    const now = new Date().toISOString();
+    const entry = appendHistory({
+      at: now,
+      type: "note",
+      title: text.length > 60 ? `${text.slice(0, 57)}...` : text,
+      summary: text,
+    });
+    ok(`added note ${entry.id}`);
+    return;
+  }
+
+  if (action === "render") {
+    renderHistoryView({ check: hasFlag("--check") });
+    process.exit(exitCode);
+  }
+
+  fail(`unknown history subcommand "${action}"`);
+  process.exit(1);
+}
+
+async function commandTask() {
+  const action = SUBCOMMAND;
+  if (!action) {
+    fail("task needs a subcommand: list|get|add|start|done|drop");
+    process.exit(1);
+  }
+  const store = readTasks();
+  const now = new Date().toISOString();
+
+  if (action === "list") {
+    if (store.tasks.length === 0) {
+      info("no ad-hoc tasks");
+      return;
+    }
+    for (const task of store.tasks) {
+      console.log(`${task.id}  ${task.status.padEnd(12)} ${task.title}`);
+    }
+    return;
+  }
+
+  if (action === "get") {
+    const id = REST[0];
+    const task = store.tasks.find((item) => item.id === id);
+    if (!task) {
+      fail(`task ${id ?? ""} not found`);
+      process.exit(1);
+    }
+    console.log(JSON.stringify(task, null, 2));
+    return;
+  }
+
+  if (action === "add") {
+    const title = REST[0] ?? argvValue("--title");
+    if (!title) {
+      fail('task add requires a title (example: task add "Bump the linter")');
+      process.exit(1);
+    }
+    const task = {
+      id: nextWorkId(store.tasks),
+      title,
+      status: "pending",
+      touches: flagValues("--touches"),
+      createdAt: now,
+    };
+    store.tasks.push(task);
+    writeJson(TASKS_PATH, store);
+    ok(`added ${task.id} — ${task.title}`);
+    return;
+  }
+
+  const id = REST[0];
+  const task = store.tasks.find((item) => item.id === id);
+  if (!task) {
+    fail(`task ${id ?? ""} not found (try \`task list\`)`);
+    process.exit(1);
+  }
+
+  if (action === "start") {
+    if (readClaims().some((claim) => claim.kind !== "work")) {
+      fail("a story batch is claimed; close it before starting ad-hoc work");
+      process.exit(1);
+    }
+    task.status = "in_progress";
+    task.startedAt = now;
+    const touches = flagValues("--touches");
+    if (touches.length > 0) {
+      task.touches = touches;
+    }
+    writeJson(TASKS_PATH, store);
+    if (task.touches?.length) {
+      mkdirSync(CLAIMS_DIR, { recursive: true });
+      writeJson(join(CLAIMS_DIR, `${task.id}.json`), {
+        kind: "work",
+        activityId: task.id,
+        batch: [task.id],
+        batchSize: 1,
+        touches: task.touches,
+        at: now,
+      });
+      info(`scope locked to ${task.touches.join(", ")} until \`task done\``);
+    }
+    ok(`${task.id} started`);
+    return;
+  }
+
+  if (action === "done") {
+    task.status = "done";
+    task.doneAt = now;
+    writeJson(TASKS_PATH, store);
+    const claim = join(CLAIMS_DIR, `${task.id}.json`);
+    if (existsSync(claim)) {
+      unlinkSync(claim);
+    }
+    ok(`${task.id} done (not archived: tasks are not history)`);
+    return;
+  }
+
+  if (action === "drop") {
+    task.status = "dropped";
+    task.dropReason = argvValue("--reason") ?? "";
+    task.droppedAt = now;
+    writeJson(TASKS_PATH, store);
+    const claim = join(CLAIMS_DIR, `${task.id}.json`);
+    if (existsSync(claim)) {
+      unlinkSync(claim);
+    }
+    ok(`${task.id} dropped`);
+    return;
+  }
+
+  fail(`unknown task subcommand "${action}"`);
+  process.exit(1);
 }
 
 // ─── Main ───────────────────────────────────────────────────────────────────
 async function main() {
+  if (COMMAND === "backlog") {
+    await commandBacklog();
+    process.exit(exitCode);
+  }
+  if (COMMAND === "history") {
+    await commandHistory();
+    process.exit(exitCode);
+  }
+  if (COMMAND === "task") {
+    await commandTask();
+    process.exit(exitCode);
+  }
+
   if (STAGE) {
     await commandStage();
     process.exit(exitCode);

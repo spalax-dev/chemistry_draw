@@ -79,8 +79,11 @@ Example (language-agnostic shape):
 
 ## 4. Decision records (ADRs)
 
-- Any decision that changes the foundation, a contract or a flow gets an ADR in
-  `docs/planning/adr/`.
+- An ADR is written only when a trigger applies: `contract`, `data-model`,
+  `security`, `dependency`, `deviation` or `cost`. No ADR for renames,
+  formatting or obvious choices — use docstrings instead. The file carries a
+  matching `Trigger:` line, checked by the gate for linked ADRs.
+- A decision with a trigger gets an ADR in `docs/planning/adr/`.
 - One decision per file, sequential numbering, indexed in `README.md`.
 - Write it in the activity's `DOCUMENT` step, before the implementation.
 - Update the affected planning document or PlantUML diagram in the same change.

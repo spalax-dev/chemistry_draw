@@ -41,11 +41,11 @@ export default tseslint.config(
     },
   },
   {
-    files: ["*.{js,mjs,cjs,ts}", "scripts/**/*.mjs"],
+    files: ["*.{js,mjs,cjs,ts}", "scripts/**/*.mjs", ".harness/scripts/**/*.mjs"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "module",
-      globals: { ...globals.node },
+      globals: { ...globals.node, structuredClone: "readonly" },
     },
   },
   {

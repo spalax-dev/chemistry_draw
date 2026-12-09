@@ -26,11 +26,13 @@ sidecar/target/
 docs/generated/
 target/doc/
 
-# Harness session state (local only)
-/activities.json
-/progress/current.md
+# Harness state: tracked data, local execution state
 /.harness/*
 !/.harness/state.json
+!/.harness/backlog.json
+!/.harness/history.json
+!/.harness/*.schema.json
+!/.harness/scripts/
 
 # Editor directories and files
 .vscode/*

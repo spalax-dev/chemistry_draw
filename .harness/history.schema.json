@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "history.schema.json",
+  "title": "history.json",
+  "description": "Durable record, newest first. docs/harness/history.md is generated from it. Never read this file directly: use `history get|search`.",
+  "type": "object",
+  "required": ["entries"],
+  "properties": {
+    "project": { "type": "string" },
+    "description": { "type": "string" },
+    "entries": {
+      "type": "array",
+      "description": "Ordered newest first; `history get last` is entries[0].",
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": ["id", "at", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^H-[0-9]+$" },
+        "at": { "type": "string", "format": "date-time" },
+        "type": { "enum": ["story", "stage", "note", "migration"] },
+        "storyId": { "type": "string", "pattern": "^US-[0-9]+$" },
+        "title": { "type": "string" },
+        "value": { "type": "string" },
+        "summary": { "type": "string" },
+        "approvedBy": { "type": "string" },
+        "acceptance": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "activities": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "adrs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/adr" }
+        }
+      }
+    },
+    "adr": {
+      "type": "object",
+      "required": ["id", "title", "path", "trigger"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^ADR-[0-9]+$" },
+        "title": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "pattern": "^docs/planning/adr/.+\\.md$" },
+        "trigger": {
+          "enum": ["contract", "data-model", "security", "dependency", "deviation", "cost"]
+        }
+      }
+    }
+  }
+}

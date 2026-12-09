@@ -32,6 +32,7 @@
 | [0012](0012-single-toolchain-source-of-truth.md)   | One toolchain source of truth                          | accepted                   | 2026-11-28 |
 | [0013](0013-performance-baseline-and-gate.md)      | Performance baseline on the CI runner class            | accepted                   | 2026-12-07 |
 | [0014](0014-threshold-calibration.md)              | Calibrate thresholds, OCSR confidence is informational | accepted                   | 2026-12-07 |
+| [0015](0015-harness-cli-backed-storage.md)         | Harness state behind CLIs (JSON backlog and history)   | accepted                   | 2026-12-09 |
 
 ADRs 0002–0007 were reconstructed from the code, the manifests and the existing
 documentation on 2026-11-21. Their dates record the reconstruction, not the
