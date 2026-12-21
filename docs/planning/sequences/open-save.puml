@@ -1,5 +1,5 @@
 @startuml
-title Open and save a document (.ket)
+title Zuro — Open and save a document (.ket)
 
 actor User
 participant "App.tsx" as App
@@ -31,5 +31,7 @@ App -> App : clear dirty flag, update recents
 note over App
   Export never writes .ket and never
   changes the path or the dirty flag.
+  Recents use localStorage zuro.recent with
+  a legacy chemistry-draw.recent fallback.
 end note
 @enduml

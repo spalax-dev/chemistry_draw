@@ -148,29 +148,45 @@ confirmation or ask dialog back requires changing this rule first.
 
 ### 6.2 Ketcher design tokens
 
-| Token          | Value                                                                                                                                                                       | Use                             |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| Accent         | `#167782`                                                                                                                                                                   | primary buttons, focus ring     |
-| Accent hover   | `#00838f`                                                                                                                                                                   | primary button hover            |
-| Accent active  | `#005662`                                                                                                                                                                   | primary button pressed, links   |
-| Error          | `#ff4a4a`                                                                                                                                                                   | destructive actions, error text |
-| Error wash     | `rgba(255,74,74,0.08)`                                                                                                                                                      | danger button hover             |
-| Text           | `#333`                                                                                                                                                                      | body copy                       |
-| Secondary text | `#585858`                                                                                                                                                                   | labels, secondary actions       |
-| Muted          | `#7c7c7f`                                                                                                                                                                   | hints, disabled controls        |
-| Border         | `#cad3dd`                                                                                                                                                                   | 1px dividers and control edges  |
-| Subtle surface | `#eff2f5`                                                                                                                                                                   | action row / footer             |
-| Page           | `#f5f5f5`                                                                                                                                                                   | page background                 |
-| Overlay        | `rgba(94,94,94,0.2)` wash + 10×10 diagonal hatch (`#555`, width 2, opacity 0.02), `background-repeat: repeat`, `background-size: 10px 10px`, fade `background-color` `0.3s` | dialog backdrop                 |
-| Surface        | `#ffffff`                                                                                                                                                                   | dialog panel                    |
-| Radius         | `3px`                                                                                                                                                                       | buttons, inputs, inner controls |
-| Dialog radius  | `8px`                                                                                                                                                                       | dialog panel corners            |
-| Border width   | `1px`                                                                                                                                                                       | everywhere a divider is drawn   |
-| Dialog border  | `none`                                                                                                                                                                      | dialog panel edge               |
-| Font           | Roboto                                                                                                                                                                      | 14px titles, 12px body          |
-| Dialog shadow  | `none`                                                                                                                                                                      | dialog panel elevation          |
+| Token              | Value                                                                                                                                                                       | Use                                      |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Accent (Ultramar)  | `#4338CA`                                                                                                                                                                   | primary buttons, focus ring, accent      |
+| Accent hover       | `#3730A3`                                                                                                                                                                   | primary button hover                     |
+| Accent active      | `#312E81`                                                                                                                                                                   | primary button pressed, links            |
+| Accent light       | `#6366F1`                                                                                                                                                                   | secondary accent, light emphasis         |
+| Accent light hover | `#818CF8`                                                                                                                                                                   | light accent hover                       |
+| Accent wash        | `rgba(67,56,202,0.10)`                                                                                                                                                      | low-emphasis accent wash                 |
+| Success            | `#15803D`                                                                                                                                                                   | valid validation badge, success states   |
+| Success wash       | `rgba(21,128,61,0.08)`                                                                                                                                                      | low-emphasis wash under a Valid badge    |
+| Error              | `#ff4a4a`                                                                                                                                                                   | destructive actions, error text          |
+| Error wash         | `rgba(255,74,74,0.08)`                                                                                                                                                      | danger button hover                      |
+| Warning            | `#b26b00`                                                                                                                                                                   | warning validation badge (badges only)   |
+| Warning wash       | `rgba(178,107,0,0.08)`                                                                                                                                                      | low-emphasis wash under a Warnings badge |
+| Text               | `#333`                                                                                                                                                                      | body copy                                |
+| Secondary text     | `#585858`                                                                                                                                                                   | labels, secondary actions                |
+| Muted              | `#7c7c7f`                                                                                                                                                                   | hints, disabled controls                 |
+| Border             | `#cad3dd`                                                                                                                                                                   | 1px dividers and control edges           |
+| Subtle surface     | `#eff2f5`                                                                                                                                                                   | action row / footer                      |
+| Page               | `#f5f5f5`                                                                                                                                                                   | page background                          |
+| Overlay            | `rgba(94,94,94,0.2)` wash + 10×10 diagonal hatch (`#555`, width 2, opacity 0.02), `background-repeat: repeat`, `background-size: 10px 10px`, fade `background-color` `0.3s` | dialog backdrop                          |
+| Surface            | `#ffffff`                                                                                                                                                                   | dialog panel                             |
+| Radius             | `3px`                                                                                                                                                                       | buttons, inputs, inner controls          |
+| Dialog radius      | `8px`                                                                                                                                                                       | dialog panel corners                     |
+| Border width       | `1px`                                                                                                                                                                       | everywhere a divider is drawn            |
+| Dialog border      | `none`                                                                                                                                                                      | dialog panel edge                        |
+| Font               | Roboto                                                                                                                                                                      | 14px titles, 12px body                   |
+| Dialog shadow      | `none`                                                                                                                                                                      | dialog panel elevation                   |
 
 No gradients, no second shadow, no colours outside this palette.
+
+**Zuro identity palette (ADR 0016).** The Ultramar accent ramp, accent wash and
+success tokens above are the approved Zuro palette; error `#ff4a4a`, warning
+`#b26b00` and every neutral and metric are unchanged. Atom, bond, canvas and
+export colours stay Ketcher defaults and are not part of this palette. Ketcher's
+teal accent family is overridden only through the app CSS variables derived from
+`tokens` and the selector mappings in `src/ui/overrides.css`; never edit
+`node_modules/` or a vendored Ketcher bundle, and re-check the override on every
+Ketcher bump.
 
 **Raw token values, CSS functions in components.** A token stores the raw value
 only: a plain colour (`rgba(94,94,94,0.2)`), a plain length (`10px 10px`) or the
@@ -246,7 +262,7 @@ not put decisions inline in JSX or in an event handler.
   is in §6.5.1.)
 - Register them through the `Editor` `customButtons` prop and handle them as
   `CUSTOM_BUTTON_PRESSED` custom actions. Button ids are namespaced
-  `chemistry-draw:<command>`; one listener dispatches by id.
+  `zuro:<command>`; one listener dispatches by id.
 - Titles use sentence case (`Save`, `New`, `Export`, `Models`), not Title Case,
   and double as the tooltip.
 - Icons are fully transparent `imageLink` data URIs whose glyph is painted by a
@@ -284,8 +300,9 @@ in the image.
   only DOM query that selects a toolbar button is the sanctioned `Models`
   visibility hook below.
 - **No hard-coded icon colours.** The style carries `currentColor` only: the
-  glyph inherits Ketcher's `#333333` default, `#167782` hover and the active
-  state colour from the button. A literal colour in the icon module is a bug.
+  glyph inherits Ketcher's `#333333` default, the Ultramar `#4338CA` hover and
+  the active state colour from the button. A literal colour in the icon module
+  is a bug.
 
 **Sanctioned DOM exception — the conditional `Models` entry.** Ketcher renders
 `customButtons` from its own React tree and exposes no per-button visibility
@@ -349,7 +366,7 @@ disk glyph.
 - **Conventional Commits** are mandatory. See
   **[commit-policy.md](commit-policy.md)** for the full rule.
 - Use `feat`/`fix` (and breaking markers) **only for product changes** that
-  affect Chemistry Draw users and belong in the changelog. CI, Actions, release
+  affect Zuro users and belong in the changelog. CI, Actions, release
   config, agent harness, templates, and internal tooling use `chore(ci)`,
   `build`, `docs`, `refactor`, etc.
 - release-please is configured to drive releases from `feat`/`fix` (and breaking

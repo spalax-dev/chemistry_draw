@@ -1,20 +1,20 @@
 @startuml
 !include <C4/C4_Container>
 
-title Chemistry Draw (1.x line) — Containers
+title Zuro (1.x line) — Containers
 
 Person(user, "Chemist, teacher or student", "Uses the editor, documents and recognition")
 
-System_Boundary(app, "Chemistry Draw desktop application") {
-  Container(webview, "Ketcher webview", "React 18, TypeScript, Vite 6, ketcher-react / ketcher-core 3.21", "Backstage, editor tabs, File menu, recent structures, document workflow, in-app dialogs, model setup UI, error mapping")
+System_Boundary(app, "Zuro desktop application (dev.spalax.zuro)") {
+  Container(webview, "Ketcher webview", "React 18, TypeScript, Vite 6, ketcher-react / ketcher-core 3.21", "Backstage, editor tabs, File menu, recent structures, document workflow, in-app dialogs, model setup UI, Zuro tokens/About, error mapping")
 
-  Container(host, "Tauri host", "Rust, Tauri v2", "Window lifecycle, free-port selection, sidecar spawn/supervision, environment, log forwarding, indigo_port and log_dir commands")
+  Container(host, "Tauri host", "Rust, Tauri v2", "Window lifecycle, first-run legacy app-data migration, free-port selection, sidecar spawn/supervision, environment, log forwarding, indigo_port and log_dir commands")
 
   Container(sidecar, "indigo-server sidecar", "Rust, axum 0.7, tokio 1", "HTTP /v2 API: Indigo operations, ONNX filter, OCSR, model delivery, Ketcher job shim, health")
 
-  ContainerDb(documents, "User documents", "Filesystem", ".ket documents (one per tab), exported Molfile/SMILES/InChI/SVG/PNG, per-tab snapshots under <app_data>/recovery/tabs and previews under <app_data>/previews")
+  ContainerDb(documents, "User documents", "Filesystem", ".ket documents (one per tab), exported Molfile/SMILES/InChI/SVG/PNG, per-tab snapshots under <app_data>/recovery/tabs and previews under <app_data>/previews (app_data = dev.spalax.zuro)")
 
-  ContainerDb(models, "Model store", "Filesystem under <app_data>/models", "manifest.json plus classifier, encoder, decoder and vocabulary artifacts")
+  ContainerDb(models, "Model store", "Filesystem under <app_data>/models", "manifest.json plus classifier, encoder, decoder and vocabulary artifacts under dev.spalax.zuro")
 }
 
 Container_Ext(indigo, "libindigo and libindigo-renderer", "C++ native libraries, platform-pinned", "Cheminformatics conversion, layout, checks and rendering through a C ABI")
@@ -37,6 +37,16 @@ note right of webview
   The backstage overlays the single mounted editor.
   Tabs are file state over that editor; the Models
   dialog remains the real model setup surface.
+  Zuro identity: Trazo logo in src-tauri/icons, Ultramar
+  tokens in src/ui/tokens.ts, Ketcher accent overridden in
+  app CSS only; zuro.recent with legacy fallback (ADR 0016).
+end note
+
+note right of host
+  Before model-root resolution on first run, copies legacy
+  dev.spalax.ChemistryDraw recovery/tabs snapshots and the
+  model store into dev.spalax.zuro. Non-destructive and
+  idempotent; legacy data stays intact.
 end note
 
 LAYOUT_WITH_LEGEND()

@@ -8,6 +8,8 @@
 > release. Updated for the Ketcher 3.21.0/Indigo 1.49.0 policy in US-07 on
 > 2026-11-28 (ADR 0011); the dependency activity lands the manifests. US-10 pins
 > the Node/pnpm source of truth and the CI coverage on 2026-11-28 (ADR 0012).
+> US-002 settles the Zuro identity and the one-time legacy app-data copy on
+> 2026-12-21 (ADR 0016).
 
 ## 1. Runtime and language
 
@@ -69,8 +71,12 @@ ADR.
   newer distro configuration.
 - **Primary store:** the filesystem. `.ket` documents and exports for the user,
   `<app_data>/models` for the model store, `<app_data>/recovery` for autosave,
-  the app log directory for logs. There is no database, no ORM and no migration
-  tool; JSON and `.ket` schemas are documented in `docs/planning/contracts.md`.
+  the app log directory for logs. `<app_data>` is the per-user app-data
+  directory for the bundle identifier `dev.spalax.zuro`. There is no database,
+  no ORM and no general schema-migration framework; the only migration is the
+  one-time, non-destructive first-run copy from legacy
+  `dev.spalax.ChemistryDraw` (recovery snapshots and model store, ADR 0016).
+  JSON and `.ket` schemas are documented in `docs/planning/contracts.md`.
 - **No cache or queue service.** A model download is a resumable `.part` file; a
   recognition job is an in-memory map with a TTL.
 
@@ -94,11 +100,12 @@ is the docblock in the code.
 
 ## 5. Environments
 
-| Environment            | Purpose                                                        | Data                                                        |
-| ---------------------- | -------------------------------------------------------------- | ----------------------------------------------------------- |
-| Local development      | `task run` / `pnpm tauri dev`; browser fallback via `pnpm dev` | Developer's `models/` and `.ort/`; real filesystem          |
-| Packaged clean install | Release validation, including the B3 download flow             | Fresh `<app_data>` root; no models until the user downloads |
-| Packaged upgrade       | Catalog update/repair on an existing install                   | Existing `<app_data>/models`; no rollback in v1             |
+| Environment            | Purpose                                                        | Data                                                                                             |
+| ---------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Local development      | `task run` / `pnpm tauri dev`; browser fallback via `pnpm dev` | Developer's `models/` and `.ort/`; real filesystem                                               |
+| Packaged clean install | Release validation, including the B3 download flow             | Fresh `dev.spalax.zuro` `<app_data>` root; no models until the user downloads                    |
+| Packaged upgrade       | Catalog update/repair on an existing install                   | Existing `<app_data>/models`; no rollback in v1                                                  |
+| Legacy upgrade         | First launch from `dev.spalax.ChemistryDraw` (ADR 0016)        | Non-destructive copy of recovery snapshots and model store into `dev.spalax.zuro`; legacy intact |
 
 There is no staging or production service. CI builds the sidecar, runs tests and
 produces artifacts; a release publishes the same installers CI validated.
@@ -106,8 +113,10 @@ produces artifacts; a release publishes the same installers CI validated.
 ## 6. Hosting and operations
 
 - Distribution is GitHub Releases: `.deb`, `.rpm`, AppImage and the Windows NSIS
-  `.exe`. Version bumps are driven by release-please from Conventional Commits;
-  `CHANGELOG.md` is not hand-edited.
+  `.exe`, packaged under the Zuro product/identifier names. Version bumps are
+  driven by release-please from Conventional Commits; `CHANGELOG.md` is not
+  hand-edited. The Zuro rebrand is a breaking change marked with `feat!` and a
+  `BREAKING CHANGE:` footer in the final commit/release notes (ADR 0016).
 - Configuration is environment-based (`INDIGO_PORT`, `CHEMISTRY_MODELS_DIR`,
   `CHEMISTRY_MODEL_CATALOG`, `ORT_DYLIB_PATH`). There are no secrets in the
   repository or the app.
@@ -140,15 +149,17 @@ produces artifacts; a release publishes the same installers CI validated.
 - **Documentation generator pinning** — the generator is wired through
   `scripts/docsgen.sh`, which prefers a local TypeDoc and falls back to a pinned
   `npx` version. Whether TypeDoc becomes a `devDependency` is a harness decision.
-- **Final identity** — name, icon, bundle identifier and app-data path are
-  provisional. Rebranding is **US-05, part of 1.x**, sequenced after the
-  functional product and before launch. It is independent of model delivery, and
-  any app-data/path move is a separate packaging decision.
+- **Final identity** — settled by US-002 (ADR 0016): the product is **Zuro**
+  with the Trazo logo, Ultramar tokens (`#4338CA` accent, `#15803D` success),
+  bundle identifier `dev.spalax.zuro`, app-data under that identifier and
+  `zuro.recent` with legacy fallback. It is independent of model delivery (no
+  model change), and external model/repository URLs stay unchanged.
 - **Line retirement** — US-01 already ports `main`'s 0.1.8 baseline, backstage,
   layout and release policy into 1.x under ADR 0009, without Imago and without
-  re-cutting 0.x. What remains for the launch is retiring the 0.x line and the
-  user/app-data migration consequences; that is a separate launch decision, not
-  a silent merge, and the launch stays 1.0.0.
+  re-cutting 0.x. What remains for the launch is retiring the 0.x line; that is
+  a separate launch decision, not a silent merge, and the launch stays 1.0.0.
+  Legacy `dev.spalax.ChemistryDraw` app-data is migrated non-destructively on
+  first run and left intact (ADR 0016).
 
 ## 9. Reverse ADRs for baked-in choices
 

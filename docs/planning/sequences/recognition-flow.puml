@@ -1,5 +1,5 @@
 @startuml
-title Recognize Molecule — image → filter → OCSR → Indigo → molfile
+title Zuro Recognize Molecule — image → filter → OCSR → Indigo → molfile
 
 actor "User" as user
 participant "Ketcher editor\n(Recognize dialog)" as ketcher
@@ -59,6 +59,8 @@ else accepted
     Unknown, expired or restarted
     job ids are 404.
     Worker bound 120 s; store TTL 600 s.
+    Product identity is Zuro; the Ketcher shim route
+    and Indigo pipeline are unchanged (ADR 0016).
   end note
   app -> app: settle only if the token is still the latest
   alt SUCCESS

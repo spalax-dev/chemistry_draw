@@ -1,7 +1,7 @@
 @startuml
 !include <C4/C4_Component>
 
-title Chemistry Draw (1.x line) — Components of indigo-server
+title Zuro (1.x line) — Components of indigo-server
 
 Container_Boundary(sidecar, "indigo-server (Rust, axum 0.7)") {
   Component(info_health, "transport/info and transport/health", "axum handlers", "Versions, api_path, synthetic capability list; uptime, PID, port, runtime generation and model ids present")
@@ -46,6 +46,12 @@ Rel(ml, onnx_runtime, "Loads and runs", "ort load-dynamic")
 Rel(ml, models, "Reads manifest and artifacts; writes downloads")
 Rel(ml, huggingface, "Fetches artifacts", "HTTPS GET Range")
 Rel(ffi, indigo, "Calls", "C ABI")
+
+note right of sidecar
+  Product identity does not change the sidecar contract.
+  Model artifact URLs keep the Hugging Face
+  spalax-dev/chemistry-draw-ocsr path (ADR 0016).
+end note
 
 LAYOUT_WITH_LEGEND()
 

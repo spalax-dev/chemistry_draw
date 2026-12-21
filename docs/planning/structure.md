@@ -5,7 +5,8 @@
 >
 > **Reconstructed from the working tree on 2026-11-21** (branch `develop`).
 > Updated with the US-01 backstage/file-workflow and 0.1.8 baseline targets
-> (ADR 0009). Paths are relative to the repository root.
+> (ADR 0009) and the US-002 Zuro identity sources (ADR 0016). Paths are relative
+> to the repository root.
 
 ## 1. Tree
 
@@ -55,8 +56,10 @@
 │   ├── recognizeErrors.ts        recognition error unwrapping and copy
 │   ├── modelSetup.ts             model status, actions and HTTP adapters
 │   ├── ketcherOptions.ts         Ketcher runtime seams: provider, API base, library, options
-│   ├── overrides.css             hides Ketcher's unused version label
+│   ├── overrides.css             Zuro Ketcher accent override and version-label hide
 │   ├── ui/                       presentational components and tokens
+│   │   ├── tokens.ts             Zuro Ultramar palette, including accent/success
+│   │   ├── paletteCss.ts         token-derived CSS variables injected at runtime
 │   │   ├── Backstage.tsx         backstage overlay, rail and sections
 │   │   ├── TabStrip.tsx          tabs, File button slot, home button, close
 │   │   ├── FileMenu.tsx          File popup, recent section and keyboard
@@ -85,7 +88,7 @@
 │   │       └── tests/            one module per sidecar domain
 │   ├── capabilities/
 │   │   └── default.json          the webview's only permission source
-│   ├── icons/
+│   ├── icons/                    Trazo icon set (PNG sizes, ico, icns, Windows logos)
 │   ├── tauri.conf.json           common config
 │   ├── tauri.linux.conf.json
 │   ├── tauri.windows.conf.json
@@ -116,7 +119,7 @@
 │       ├── contracts.md
 │       ├── c4/                   context, container, component
 │       ├── sequences/            recognition, model setup, backstage/file workflow
-│       └── adr/                  decisions 0001-0014
+│       └── adr/                  decisions 0001-0016
 ├── .harness/scripts/             harness engine, lib, spec, bootstrap, CLIs
 ├── scripts/                      packaging, native-lib tooling
 │   ├── docsgen.sh                TypeDoc + rustdoc
@@ -152,6 +155,7 @@
 | `src-tauri/sidecar/src/tests/`      | sidecar integration tests, one module per domain                         | fixtures outside `fixtures/`                     |
 | `scripts/`                          | harness, packaging, native-lib tooling, Node contract tests              | product logic, inline CI-only scripts            |
 | `docs/planning/`                    | foundation documents and diagrams (hand written)                         | feature changelogs, generated output             |
+| `src-tauri/icons/`                  | Trazo app icon set (PNG sizes, `icon.ico`, `icon.icns`, Windows logos)   | runtime-generated or ignored assets              |
 | `docs/assets/`                      | backstage and editor screenshots used by the README                      | generated or benchmark output                    |
 | `docs/benchmarks/`                  | measured model reports and their protocols                               | generated benchmark JSON (lives under `build/`)  |
 | `patches/`                          | one Ketcher patch per package version                                    | edits under `node_modules/`                      |
@@ -187,6 +191,21 @@ the 0.1.8 input (ADR 0009).
 | Constant           | `UPPER_SNAKE_CASE`                                              | `MAX_BODY_BYTES`                  |
 | Shell script       | `kebab-case.sh`                                                 | `build-appimage.sh`               |
 | Documentation file | `kebab-case.md` inside folders, `UPPER_CASE.md` at `docs/` root | `docs/planning/contracts.md`      |
+
+### 3.1 Identity and asset sources
+
+| Item              | Source / location                                                                  |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| Product name      | **Zuro** (`package.json`, `index.html`, Tauri config, About sources)               |
+| Bundle identifier | `dev.spalax.zuro`; legacy `dev.spalax.ChemistryDraw` only as migration input       |
+| Logo              | **Trazo**; kit under `build/design/zuro-logo/`, Tauri set in `src-tauri/icons/`    |
+| Accent palette    | Ultramar `#4338CA` in `src/ui/tokens.ts`; CSS variables via `src/ui/paletteCss.ts` |
+| Ketcher accent    | Overridden in `src/ui/overrides.css`; never in `node_modules/` or vendor bundles   |
+| About sources     | `package.json` + `/v2/info`, keeping Ketcher/Indigo/model attribution              |
+| External URLs     | Hugging Face `spalax-dev/chemistry-draw-ocsr` and GitHub URLs stay unchanged       |
+
+The logo kit under `build/design/` is source input and is ignored by git; the
+committed artifacts are the files under `src-tauri/icons/` (ADR 0016).
 
 ## 4. Dependency direction
 

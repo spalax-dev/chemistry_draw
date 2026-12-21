@@ -1,5 +1,5 @@
 @startuml
-title Model setup — clean install → opt-in download → recognition enabled
+title Zuro model setup — clean install → opt-in download → recognition enabled
 
 actor "User" as user
 participant "App.tsx\n(model setup loop)" as app
@@ -10,7 +10,14 @@ participant "Hugging Face" as hf
 participant "Ketcher option store" as store
 
 == First launch ==
-app -> api: GET /v2/models
+note right of app
+  Before model-root resolution, the host copies a legacy
+  dev.spalax.ChemistryDraw model store into dev.spalax.zuro
+  non-destructively (ADR 0016); a ready migrated store skips
+  the clean-install path below. Artifact URLs still use
+  huggingface.co/spalax-dev/chemistry-draw-ocsr.
+end note
+app -> api: GET /v2/models (model root <app_data>/models under dev.spalax.zuro)
 api --> app: 200 { ready: false, installed_bytes: 0, ... }
 app -> api: GET /v2/info
 api --> app: imago_versions: [] (capability not advertised)
