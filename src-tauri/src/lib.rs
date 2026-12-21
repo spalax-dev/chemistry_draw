@@ -10,6 +10,12 @@
 //! Log lines and the rotated log file use the Zuro identity. Ketcher/Indigo and
 //! model attribution stay as credited; the model catalog URLs and external
 //! repository links are intentionally unchanged by the rebrand.
+//!
+//! Setup first runs the non-destructive legacy app-data migration (ADR 0016,
+//! [`app_data_migration`]) before resolving the model root or starting the
+//! sidecar.
+
+pub mod app_data_migration;
 
 #[allow(unused_imports)]
 use std::sync::{Arc, Mutex};
@@ -190,6 +196,19 @@ pub fn run() {
             );
             if let Ok(dir) = app.path().app_log_dir() {
                 log::info!("[zuro] logs directory: {}", dir.display());
+            }
+            // First-run legacy app-data migration runs before model-root
+            // resolution and before the frontend can read recovery snapshots.
+            match app.path().app_data_dir() {
+                Ok(data_dir) => {
+                    app_data_migration::migrate_legacy_app_data(&data_dir);
+                }
+                Err(error) => {
+                    log::warn!(
+                        "[zuro] could not resolve the app data directory for legacy \
+                         migration: {error}"
+                    );
+                }
             }
             let preferred_port: u16 = std::env::var("INDIGO_PORT")
                 .ok()

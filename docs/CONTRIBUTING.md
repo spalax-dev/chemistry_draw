@@ -1,6 +1,6 @@
-# Contributing to Chemistry Draw
+# Contributing to Zuro
 
-Thanks for your interest in contributing! Chemistry Draw is a community-maintained
+Thanks for your interest in contributing! Zuro is a community-maintained
 desktop packaging of [Ketcher](https://github.com/epam/ketcher) (EPAM, Apache
 2.0). Bug reports, feature ideas, documentation improvements, and code changes
 are all welcome.
@@ -63,7 +63,7 @@ ShellCheck as configured by the project.
   project rules.
 - Use **[Conventional Commits](https://www.conventionalcommits.org/)** and the
   project's **[commit policy](commit-policy.md)**. `feat`/`fix` are for
-  **product changes** that affect Chemistry Draw users and appear in
+  **product changes** that affect Zuro users and appear in
   releases/changelog; CI, Actions, agent harness, and repo tooling use
   `chore(ci)`, `build`, `docs`, etc.
 - Keep commits focused; explain _why_ in the message.

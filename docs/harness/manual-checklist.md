@@ -133,7 +133,7 @@ step in §2, "Ketcher 3.21.0 upgrade and language selector (E1)", step 10.
 
 ### Logs
 
-- `~/.local/share/dev.spalax.ChemistryDraw/logs/chemistry-draw.log` exists.
+- `~/.local/share/dev.spalax.zuro/logs/zuro.log` exists.
 - It contains `[frontend] session start` and `[indigo-server]` lines.
 - Panics include a file:line location.
 
@@ -260,8 +260,8 @@ that build. The packaged step repeats 2-8 on the installed artifacts.
 ### Documents, autosave and recovery
 
 Run against the desktop build (`task run`), not the browser, except where the
-fallback is stated. `<appDataDir>` is `~/.local/share/dev.spalax.ChemistryDraw`
-on Linux and `%APPDATA%\dev.spalax.ChemistryDraw` on Windows.
+fallback is stated. `<appDataDir>` is `~/.local/share/dev.spalax.zuro`
+on Linux and `%APPDATA%\dev.spalax.zuro` on Windows.
 
 1. **Save an unsaved document.** Draw a structure, press `Ctrl+S`. A Save As
    dialog appears with `untitled.ket`. Choose a directory: the file exists,
@@ -341,8 +341,8 @@ on Linux and `%APPDATA%\dev.spalax.ChemistryDraw` on Windows.
 ### Document tabs
 
 Run against the desktop build (`task run`). `<appDataDir>` is
-`~/.local/share/dev.spalax.ChemistryDraw` on Linux and
-`%APPDATA%\dev.spalax.ChemistryDraw` on Windows.
+`~/.local/share/dev.spalax.zuro` on Linux and
+`%APPDATA%\dev.spalax.zuro` on Windows.
 
 1. **Create.** The strip sits at the top of the window, above Ketcher's toolbar.
    The `+` button opens a new tab and activates it; every new tab shows
@@ -396,7 +396,7 @@ Run against the desktop build (`task run`). `<appDataDir>` is
     (`gap: 0`) and at the same y, so the line is continuous under the tabs with
     no 2 px seam. The active tab sets `borderBottom: none` and is the white
     workspace surface with no grey `#e1e5ea` fill, so it is the only tab with no
-    line under it. Hovering colours the label/close control with `#00838f`, and
+    line under it. Hovering colours the label/close control with `#4338CA`, and
     the surface around the tabs is `#eff2f5`. Tab titles never show `*`; unsaved
     tabs show a dot.
 12. **One editor.** With the developer console open, switching tabs never mounts
@@ -435,8 +435,8 @@ Run against the desktop build (`task run`).
 ### File menu
 
 Run against the desktop build (`task run`) unless a step says browser.
-`<appDataDir>` is `~/.local/share/dev.spalax.ChemistryDraw` on Linux and
-`%APPDATA%\dev.spalax.ChemistryDraw` on Windows.
+`<appDataDir>` is `~/.local/share/dev.spalax.zuro` on Linux and
+`%APPDATA%\dev.spalax.zuro` on Windows.
 
 1. **Placement, icon and items.** The File button is the first element of the
    tab strip, left of the first tab and sharing its height; it is not a second
@@ -526,7 +526,7 @@ Run against the desktop build (`task run`) unless a step says browser.
    no loading splash flashes and the tabs finish restoring underneath. Choose
    the rail's **Back to editor**: the same active tab, canvas and dirty dots are
    shown. Quit and relaunch: the backstage appears again. The top bar shows only
-   the logo and the `Chemistry Draw` brand line, with no `| Backstage` suffix and
+   the logo and the `Zuro` brand line, with no `| Backstage` suffix and
    no top-right Back to Editor control.
 2. **Home button.** A 16 px house icon sits at the left of the tab strip,
    immediately before the File button and outside the tab bar. It has no visible
@@ -822,7 +822,7 @@ libfuse2 on the host)` line means the runtime was not the pinned static one.
 - The AppImage is self-contained: it bundles GTK3, WebKitGTK 4.1, the WebKit
   helpers and the X11/Wayland client libraries from the Debian 12 base, and
   leaves the GPU driver stack to the host.
-- `.deb`/`.rpm` install into `/usr/bin` and `/usr/lib/chemistry-draw`.
+- `.deb`/`.rpm` install into `/usr/bin` and `/usr/lib/zuro`.
 - No `libstdc++`/`libgcc_s` inside any artifact.
 - No bundled `libfontconfig*`, `libfreetype*`, `libexpat*`, `libpng*` or
   `libbrotli*` inside any artifact: the distribution provides them.
@@ -853,12 +853,12 @@ Verify before asking the user to approve the story:
       while the native Save As entry is hidden through the `buttons` config,
       remaining library saves write through Tauri, and the `file-saver` alias is
       the only third-party override
-- [ ] Recent documents are stored in `localStorage` under
-      `chemistry-draw.recent`, deduped, capped at 10 and pruned with an in-app
-      error when a file is missing
+- [ ] Recent documents are stored in `localStorage` under `zuro.recent`
+      (reading legacy `chemistry-draw.recent` once as a fallback), deduped,
+      capped at 10 and pruned with an in-app error when a file is missing
 - [ ] The backstage replaces the loading splash on every launch, keeps the
       editor mounted while tabs restore, and Back to editor/Escape return to the
-      same tab and canvas; the top bar shows only the `Chemistry Draw` brand line
+      same tab and canvas; the top bar shows only the `Zuro` brand line
       (no `| Backstage` suffix) and no Back to Editor control; the
       rail is a `nav` with `aria-current` and four
       labelled buttons (Welcome, Open, Models, About) each with a
@@ -895,6 +895,10 @@ Verify before asking the user to approve the story:
       single active dirty tab, otherwise Discard/Cancel)
 - [ ] New dialogs are in-app components with Ketcher tokens, `role="dialog"`,
       `aria-modal`, focus trap and Escape handling — no new Tauri native dialog
+- [ ] Zuro identity is intact: package/binary `zuro`, identifier `dev.spalax.zuro`,
+      `<appDataDir>/logs/zuro.log`, `zuro.recent` with legacy fallback, Trazo
+      logo and Ultramar tokens, and the first-run legacy `dev.spalax.ChemistryDraw`
+      app-data copy verified non-destructive and idempotent
 - [ ] `docs/architecture.md` / `docs/conventions.md` respected
 - [ ] No debug prints, no vendored binaries, no context-less TODOs
 - [ ] Docs updated when behaviour, routes, or commands changed
@@ -1088,9 +1092,9 @@ export GUI
 export PROJ="$GUI/proj"
 export XDG_DATA_HOME="$GUI/data"
 export CHEMISTRY_MODELS_DIR="$GUI/models"
-export APP_DATA="$GUI/data/dev.spalax.ChemistryDraw"
+export APP_DATA="$GUI/data/dev.spalax.zuro"
 export RECOVERY="$APP_DATA/recovery/tabs"
-export LOG="$APP_DATA/logs/chemistry-draw.log"
+export LOG="$APP_DATA/logs/zuro.log"
 ```
 
 Start the app with the fresh profile and an empty model root:
@@ -1136,7 +1140,7 @@ printf 'c1ccccc1 benzene\n' > "$PROJ/benzene.smi"
    **Untitled** tab and `+`.
 6. Click the home button: the backstage opens again on **Welcome**. The
    document, the active tab and the canvas are unchanged.
-7. Open **About**: **Chemistry Draw** shows `0.1.8`; **Ketcher** shows `3.21.0`;
+7. Open **About**: **Zuro** shows `0.1.8`; **Ketcher** shows `3.21.0`;
    **Indigo** and **Sidecar port** come from `/v2/info` (not `Unavailable` once
    the sidecar has answered); **Platform** and **Runtime** are real values and
    **Runtime** says `Desktop (Tauri)`.

@@ -1,4 +1,4 @@
-# AGENTS.md — Chemistry Draw
+# AGENTS.md — Zuro
 
 > Entry point. Read only what the task needs (progressive disclosure).
 > Two stages, one direction: **PLANNING → DEVELOPMENT**.
@@ -13,7 +13,7 @@
 
 ## Branch model (mandatory)
 
-Chemistry Draw has two maintained lines. Choose the target line before creating
+Zuro has two maintained lines. Choose the target line before creating
 any branch or writing any code:
 
 - **`main` — 0.x maintenance/support.** The line users run today: bug fixes,
@@ -216,7 +216,7 @@ the approval boundary, not a failure.
 ## Greeting
 
 ```text
-| > Hello, I am the main orchestrator for Chemistry Draw.
+| > Hello, I am the main orchestrator for Zuro.
 We are in the development stage. There are X open stories and Y ad-hoc tasks.
 What would you like to do today?
 ```

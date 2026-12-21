@@ -1,7 +1,7 @@
-# Chemistry Draw
+# Zuro
 
 <p align="center">
-  <img src="src-tauri/icons/icon.png" width="96" alt="Chemistry Draw logo">
+  <img src="src-tauri/icons/icon.png" width="96" alt="Zuro logo (Trazo)">
 </p>
 
 <p align="center">
@@ -16,9 +16,17 @@
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-> **Community project.** Chemistry Draw is an unofficial desktop packaging of
+> **Community project.** Zuro is an unofficial desktop packaging of
 > [Ketcher](https://github.com/epam/ketcher) (© EPAM Systems, Apache 2.0). It
 > is not affiliated with or supported by EPAM.
+>
+> **Identity.** Zuro ships with the Trazo logo and the Ultramar accent palette
+> (`#4338CA`) under the bundle identifier `dev.spalax.zuro`. This release was
+> previously packaged as Chemistry Draw: on first launch it copies recovery
+> tabs and the downloaded model cache from the legacy
+> `dev.spalax.ChemistryDraw` app-data directory without deleting the original,
+> and recent documents move to the `zuro.recent` storage key with a one-time
+> fallback read. Release notes and tags keep the earlier name for history.
 
 ## Features
 

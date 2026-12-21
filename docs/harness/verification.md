@@ -1,6 +1,6 @@
 # Verification
 
-> How Chemistry Draw decides that work is correct. The harness is the
+> How Zuro decides that work is correct. The harness is the
 > executable source of truth; this document explains the policy.
 
 ---
@@ -137,7 +137,7 @@ Rules:
 
 ---
 
-## 7. Chemistry Draw gates
+## 7. Zuro gates
 
 Concrete commands behind the gates (unchanged by the engine move):
 

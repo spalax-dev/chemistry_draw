@@ -1,4 +1,4 @@
-# Chemistry Draw — Roadmap
+# Zuro — Roadmap
 
 > Living on the `develop` branch. Grounded in the current state of the repo (Nov 2026): Tauri v2 shell + `ketcher-react/core` 3.21.0 (patched for `parametrizeUrl` only; upstream fix ships in `3.22.0-rc.1`, tracked in [epam/ketcher#12552](https://github.com/epam/ketcher/pull/12552)), and a local Rust sidecar exposing **Indigo, the B1 ONNX classifier gate and B2 OCSR recognition**. Phase A shipped Imago-free builds on Windows and Linux; **B1, B2 and B3 are delivered on the 1.x line** (they are not part of the released `0.1.8` 0.x baseline): B2 re-enables _Recognize Molecule_ through the local filter → OCSR → Indigo pipeline and its Ketcher-compatible job shim, and B3 delivers the opt-in model download and first-run setup.
 
@@ -343,11 +343,16 @@ heavier packaged checks manual/gated.
 
 ### E6 — Rebranding
 
-Replace the provisional name and icon with the final product identity: name,
-icon set, bundle identifiers, installer metadata, app-data paths (if they
-change), docs/site and the About sources. **Breaking:** changing the
-name/identifier/paths invalidates installed app-data and user expectations;
-migrate or document the move.
+**Status: delivered on the 1.x line by US-002 (2026-12-21; ADR 0016).** The
+product ships as **Zuro** with the Trazo logo, Ultramar design tokens
+(`#4338CA` accent) and bundle identifier `dev.spalax.zuro`; packaging uses the
+`zuro` product/binary name. Existing legacy `dev.spalax.ChemistryDraw` app-data
+is copied non-destructively into `dev.spalax.zuro` on first launch, recent
+documents use `zuro.recent` with a legacy fallback, and external repository and
+Hugging Face model URLs stay unchanged. **Breaking:** the name, identifier,
+app-data path, recent key, logo and palette change for users. The final commit
+and release notes carry `feat!` / `BREAKING CHANGE:` guidance from
+`docs/RELEASING.md`; `CHANGELOG.md` remains release-please-owned.
 
 ### E7 — Logs and feedback
 
@@ -388,6 +393,6 @@ the OCSR incomplete-tail fix are complete and committed
 functional review remains. **Phase E is the complete-release backlog**
 (Ketcher/Indigo stable, `main` backstage/refactor sync, the reference-VM
 performance gate, Windows/Linux VM validation, Playwright integration tests,
-rebranding, logs/feedback), with Phase C folded into E1. **No release until D and
+rebranding (delivered by US-002), logs/feedback), with Phase C folded into E1. **No release until D and
 E1-E7 are complete**; the rebuilt 0.1.7 packages are internal verification builds
 only.

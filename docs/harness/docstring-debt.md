@@ -1,7 +1,7 @@
 # Docstring debt — baseline and policy
 
 Status: active debt, tracked
-Owner: Chemistry Draw maintainers (the maintainer who owns the burn-down story)
+Owner: Zuro maintainers (the maintainer who owns the burn-down story)
 Generated: 2026-11-21
 
 Documentation is the source of truth: the docblocks in the code are the API
