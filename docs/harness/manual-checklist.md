@@ -929,6 +929,118 @@ the host`. Porting the self-contained AppImage path belongs to the US-11/US-104
   - Arch `PKGBUILD` build (`makepkg` is not installed on this host); its static
     metadata is covered by `scripts/lib/zuro-packaging.test.mjs`.
 
+### Zuro US-001 VM validation (Windows and Linux)
+
+> User-run packaged-app validation, not an automated gate. The committed
+> Playwright suite covers the rendered flows against the Vite dev server with
+> mocked Tauri IPC and sidecar responses; it does not replace this pass. Run the
+> checklist on a clean profile on each platform, record the observed result in
+> the evidence table below, and file every failed step as a backlog story or fix
+> it before story approval.
+
+The Windows installer is built by the GitHub Actions `windows` job and uploaded
+as the `zuro-windows-nsis` artifact (`target/release/bundle/nsis/*.exe`, the
+`Zuro_<version>_x64-setup.exe` installer). That job validates the NSIS build and
+the sidecar smoke only; it is not the VM acceptance run. Build the Linux packages
+with `task packages` (`.deb`, `.rpm` and AppImage under `build/packages/`) or use
+the matching release artifacts.
+
+App-data directory: `~/.local/share/dev.spalax.zuro` on Linux (honours
+`$XDG_DATA_HOME`) and `%APPDATA%\dev.spalax.zuro` on Windows. The legacy source
+for migration is the sibling `dev.spalax.ChemistryDraw` directory.
+
+1. **Install package.**
+   - **Windows:** run `Zuro_<version>_x64-setup.exe`; record any SmartScreen or
+     UAC prompt and confirm the install completes and the Zuro entry launches the
+     app.
+   - **Linux:** install the `.deb` (`sudo apt install ./Zuro_<version>_amd64.deb`)
+     or `.rpm` (`sudo dnf install ./Zuro-<version>-1.x86_64.rpm`), or run the
+     AppImage after `chmod +x zuro_<version>_amd64.AppImage`. Confirm `zuro` and
+     `indigo-server` are installed and the desktop entry launches the app.
+   - Reinstall or repair is not required for this pass; note the installer
+     version and artifact name for the evidence table.
+2. **First run (clean profile).** With neither app-data directory present,
+   launch Zuro. On the empty model root the Models setup dialog opens once
+   (`Image classifier`, `Structure recognition`, `Not installed`, total
+   `323987190` B) and no download starts (`GET /v2/models` reports
+   `download.state: "idle"`). Click **Later**: the dialog closes and does not
+   reopen by itself. The backstage opens on **Welcome** and the rail lists
+   Welcome, Open, Models and About. **About** shows the Zuro version matching the
+   package, Ketcher `3.21.0`, Indigo `1.49.0` and the real sidecar port, with
+   Runtime `Desktop (Tauri)`. No native alert or second OS window appears, and
+   `<appDataDir>/logs/zuro.log` exists.
+3. **Drawing and Indigo operations.** Draw a small molecule (for example
+   benzene), run Layout and Clean, and undo/redo: the structure stays valid and
+   the editor responds. Save it as a `.ket` document (Save and Save As), then
+   use **New**, **Open…** and **Import…** with a `.ket` and a structure file
+   (`.mol`/`.smi`). **Export** each format (Molfile V2000/V3000, SMILES, InChI,
+   SVG, PNG): every file is non-empty and opens in an independent viewer, while
+   the tab title and `.ket` path do not change and a following Save still writes
+   the `.ket` file.
+4. **Model download, verify and repair.** On the clean root, open the Models
+   dialog and click **Download**. Confirm the state, bytes of `323987190`, an
+   integer percent and the current artifact path advance; at the end the status
+   is ready, `<appDataDir>/models/manifest.json` exists, and **Recognize** becomes
+   enabled without a restart (the drawn structure and undo history survive). The
+   Models toolbar control disappears on a healthy install. Click **Verify**: it
+   reports all files match. Corrupt one artifact in place with same-size bytes
+   (for example `models/ocsr-handdrawn-fp32/vocab.json`, 5,316 B): Verify reports
+   the corrupt file and offers **Repair**; closing with **Later** and reopening
+   from **Models** (or the backstage Models pane) still shows Repair. Repair
+   fetches only the bad artifact and ends ready; Verify reports ok again. With a
+   fresh root, also start a download, **Cancel** it (the `.part` remains and
+   **Resume** continues without restarting) and check the Models control stays
+   reachable while the install is not ready.
+5. **Recognition success and failure.** With the models installed, use
+   **Recognize Molecule** with `src-tauri/sidecar/fixtures/caffeine.png` (copy it
+   onto the VM): the preview appears, **Add to Canvas** inserts the structure
+   with 2D coordinates, its molfile is V2000 and the structure matches caffeine
+   (`CN1C=NC2=C1C(=O)N(C)C(=O)N2C`). Repeat with `chinese_character.jpg` or
+   `random_scatter_plot_64933.png`: the job fails and the in-app **Structure
+   problem** dialog appears with a single **Close**; no native OS alert, second
+   window or raw JSON appears. Also confirm Recognize is disabled on the clean
+   root (`/v2/info` advertises `imago_versions: []`) while Indigo operations
+   still work.
+6. **Offline and error paths.** Disconnect networking. On a fresh root, open the
+   Models dialog and click **Download**: the error stays in the dialog's
+   `role="alert"` region (naming the URL and asking to check the network) with
+   **Retry** and **Later**; no native alert appears and the app stays usable.
+   Confirm drawing, Layout and Clean still work offline and, with the models
+   already installed, local recognition still succeeds offline. Record any error
+   message or crash verbatim.
+7. **Uninstall.** Windows: uninstall Zuro from **Settings → Apps** (or the NSIS
+   uninstaller). Linux: remove the package (`sudo apt remove zuro` /
+   `sudo dnf remove zuro`) or delete the AppImage and its desktop entry. Confirm
+   the `zuro`/`indigo-server` binaries and desktop entry are gone. Record whether
+   `<appDataDir>` (models, logs, recovery) was removed or kept and clean it
+   manually when needed.
+8. **Legacy app-data migration.** On a separate clean profile, remove
+   `dev.spalax.zuro` (if present) and prepare the legacy sibling directory
+   `dev.spalax.ChemistryDraw` with `recovery/tabs/` snapshots (`index.json`, the
+   indexed `<id>.json` and `<id>.ket` files) and the `models/` store (including
+   `manifest.json`), plus `previews/` if convenient. Launch Zuro: the recovery
+   files appear under `dev.spalax.zuro`, the legacy directory is left intact, the
+   tab set restores, and the models are ready without a new download
+   (`GET /v2/models` is ready, Recognize enabled). A second launch copies nothing
+   new and does not overwrite existing files; a cleared legacy snapshot is not
+   resurrected and `previews/` is not migrated. Also confirm an existing
+   `chemistry-draw.recent` local-storage list is read once into `zuro.recent`
+   while the legacy key stays untouched. A missing, partial or corrupt legacy
+   source is skipped and the app still starts.
+
+**VM evidence table.** The user records each run here; ACT-06 copies the final
+rows into the story-close evidence. A row stays **pending — user-run** until the
+user supplies the date, package and observed result. Findings must name the step
+and be filed as a story or fixed; do not clear a pending marker from a unit,
+Playwright or CI result.
+
+| Platform                 | Runner            | Date    | Package                                                          | Result                 | Findings |
+| ------------------------ | ----------------- | ------- | ---------------------------------------------------------------- | ---------------------- | -------- |
+| Windows 11 x64 VM        | User (Windows VM) | pending | `Zuro_<version>_x64-setup.exe` (`zuro-windows-nsis` CI artifact) | **pending — user-run** | —        |
+| Linux VM (Debian/Ubuntu) | User (Linux VM)   | pending | `Zuro_<version>_amd64.deb`                                       | **pending — user-run** | —        |
+| Linux VM (Fedora/RHEL)   | User (Linux VM)   | pending | `Zuro-<version>-1.x86_64.rpm`                                    | **pending — user-run** | —        |
+| Linux VM (AppImage)      | User (Linux VM)   | pending | `zuro_<version>_amd64.AppImage`                                  | **pending — user-run** | —        |
+
 ---
 
 ## 3. Owner verification checklist
