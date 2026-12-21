@@ -325,7 +325,12 @@ function initTauriMock(options: TauriMockOptions): void {
       const registered = callbacks.get(entry.handlerId);
       if (!registered) continue;
       if (registered.once) callbacks.delete(entry.handlerId);
-      await registered.callback({ event: eventName, id: entry.id, payload });
+      // Tauri invokes event callbacks without awaiting their return value. An
+      // async close-requested handler stays pending until the in-app prompt is
+      // answered, so awaiting it here would deadlock that prompt.
+      void Promise.resolve(registered.callback({ event: eventName, id: entry.id, payload })).catch(
+        () => undefined,
+      );
     }
   }
 

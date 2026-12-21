@@ -7,9 +7,12 @@
  * like the sidecar contract: `/v2/info` (and its `/v2/indigo/info` alias),
  * `/v2/health`, `/v2/models` plus the download/cancel/verify actions, the
  * Ketcher-compatible `/v2/imago/uploads` job protocol and the direct
- * `/v2/ocsr/recognize` and `/v2/filter/classify` routes. `/v2/indigo/render`
- * and `/v2/indigo/check` keep the backstage previews and validation rows
- * deterministic.
+ * `/v2/ocsr/recognize` and `/v2/filter/classify` routes. `/v2/indigo/convert`
+ * and `/v2/indigo/render` return deterministic export payloads (V3000 molfile,
+ * SMILES, InChI, SVG text and a 1x1 PNG), while `/v2/indigo/check` keeps the
+ * backstage previews and validation rows deterministic. The convert fixture is
+ * intentionally structure-independent: the file-workflow specs assert routing
+ * and written-file shape, never chemistry.
  *
  * Responses always carry permissive CORS headers because the webview origin
  * (`http://127.0.0.1:1420`) differs from the sidecar origin. Each test gets a
@@ -25,6 +28,25 @@ export const SIDECAR_PORT = 9321;
 
 /** Indigo version echoed by the mocked `/v2/info`. */
 export const INDIGO_VERSION = "1.49.0";
+
+/** Deterministic V3000 molfile text returned by `POST /v2/indigo/convert`. */
+export const EXPORT_V3000_MOLFILE = `\n  zuro-e2e\n\n  0  0  0  0  0  0  0  0  0  0999 V3000\nM  V30 BEGIN CTAB\nM  V30 COUNTS 0 0 0 0 0\nM  V30 END CTAB\nM  END\n`;
+
+/** Deterministic SMILES returned by `POST /v2/indigo/convert`. */
+export const EXPORT_SMILES = "CCO";
+
+/** Deterministic InChI returned by `POST /v2/indigo/convert`. */
+export const EXPORT_INCHI = "InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3";
+
+/** Deterministic SVG text returned by `POST /v2/indigo/render` for SVG. */
+export const RENDER_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80">' +
+  '<rect width="120" height="80" fill="#fff"/>' +
+  '<path d="M20 40h80" stroke="#333" stroke-width="2"/></svg>';
+
+/** Base64 of a deterministic 1x1 transparent PNG for the mocked render route. */
+export const RENDER_PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
 /** Active catalog version in the model fixtures. */
 export const MODEL_CATALOG_VERSION = 1;
@@ -239,6 +261,7 @@ export type SidecarRouteKey =
   | "imago/uploads"
   | "ocsr/recognize"
   | "filter/classify"
+  | "indigo/convert"
   | "indigo/render"
   | "indigo/check";
 
@@ -601,11 +624,6 @@ const RECOGNITION_MESSAGES: Record<Exclude<RecognitionOutcome, "success" | "fail
   timeout: "Recognition timed out. Try again.",
 };
 
-const RENDER_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80">' +
-  '<rect width="120" height="80" fill="#fff"/>' +
-  '<path d="M20 40h80" stroke="#333" stroke-width="2"/></svg>';
-
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
 function normalizeModels(value: ModelStateName | ModelsStatus): ModelsStatus {
@@ -667,6 +685,7 @@ function routeKeyFor(method: string, pathname: string): SidecarRouteKey | null {
   }
   if (method === "POST" && pathname === "/v2/ocsr/recognize") return "ocsr/recognize";
   if (method === "POST" && pathname === "/v2/filter/classify") return "filter/classify";
+  if (method === "POST" && pathname === "/v2/indigo/convert") return "indigo/convert";
   if (method === "POST" && pathname === "/v2/indigo/render") return "indigo/render";
   if (method === "POST" && pathname === "/v2/indigo/check") return "indigo/check";
   return null;
@@ -999,13 +1018,50 @@ export async function installSidecarMock(
       return;
     }
 
+    if (key === "indigo/convert" && method === "POST") {
+      let body: { struct?: unknown; output_format?: unknown; options?: Record<string, unknown> } =
+        {};
+      try {
+        const raw = request.postData();
+        if (raw) body = JSON.parse(raw) as typeof body;
+      } catch {
+        body = {};
+      }
+      const outputFormat =
+        typeof body.output_format === "string" ? body.output_format : "chemical/x-mdl-molfile";
+      const molfileMode = body.options?.["molfile-saving-mode"];
+
+      let struct: string;
+      if (outputFormat === "chemical/x-mdl-molfile") {
+        struct = molfileMode === "3000" ? EXPORT_V3000_MOLFILE : String(body.struct ?? "");
+      } else if (outputFormat === "chemical/x-daylight-smiles") {
+        struct = EXPORT_SMILES;
+      } else if (outputFormat === "chemical/x-inchi") {
+        struct = EXPORT_INCHI;
+      } else {
+        struct = typeof body.struct === "string" ? body.struct : "";
+      }
+
+      await fulfillJson(route, 200, { struct, format: outputFormat });
+      return;
+    }
+
     if (key === "indigo/render" && method === "POST") {
-      await fulfillText(
-        route,
-        200,
-        Buffer.from(RENDER_SVG, "utf8").toString("base64"),
-        "text/plain",
-      );
+      let renderFormat: "svg" | "png";
+      try {
+        const raw = request.postData();
+        const body = raw
+          ? (JSON.parse(raw) as { options?: Record<string, unknown> })
+          : ({} as { options?: Record<string, unknown> });
+        renderFormat = body.options?.["render-output-format"] === "png" ? "png" : "svg";
+      } catch {
+        renderFormat = "svg";
+      }
+      const payload =
+        renderFormat === "png"
+          ? RENDER_PNG_BASE64
+          : Buffer.from(RENDER_SVG, "utf8").toString("base64");
+      await fulfillText(route, 200, payload, "text/plain");
       return;
     }
 

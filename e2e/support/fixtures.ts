@@ -65,3 +65,86 @@ export async function gotoApp(page: Page, path = "/"): Promise<void> {
   await page.goto(path);
   await expect(page.getByRole("heading", { name: "Zuro", level: 1 })).toBeVisible();
 }
+
+/**
+ * Closes the backstage to the mounted Ketcher editor and waits until its
+ * startup wiring is ready.
+ *
+ * The helper waits for Ketcher server mode in the option store, then for the
+ * initial `GET /v2/models` read that `useModelSetup` issues once `ready` and
+ * `apiBase` resolve. That read marks the `useAppShell` effects (and the
+ * dialog-open mirror) as settled, so File menu actions run instead of being
+ * swallowed by a startup race. It is intended for scenarios whose model
+ * fixture is healthy (the backstage starts open and no Models dialog
+ * auto-opens); do not clear the sidecar request log before calling it.
+ *
+ * @param page - the Playwright page showing the backstage.
+ * @param sidecar - the installed sidecar mock controller.
+ */
+export async function openEditor(page: Page, sidecar: SidecarMockController): Promise<void> {
+  const backstage = page.getByRole("dialog", { name: /Zuro/ });
+  if (await backstage.isVisible()) {
+    await backstage.getByRole("button", { name: "Back to editor", exact: true }).click();
+  }
+  await expect(backstage).toBeHidden();
+  await waitForEditorReady(page, sidecar);
+}
+
+/**
+ * Waits for the mounted Ketcher editor and the shell startup effects without
+ * closing the backstage.
+ *
+ * Use this when a backstage test needs the editor ready before clicking a
+ * template card or a recent row; the backstage stays open. Like `openEditor`,
+ * do not clear the sidecar request log before calling it.
+ *
+ * @param page - the Playwright page with the editor mounted.
+ * @param sidecar - the installed sidecar mock controller.
+ */
+export async function waitForEditorReady(
+  page: Page,
+  sidecar: SidecarMockController,
+): Promise<void> {
+  await expect(page.locator(".Ketcher-root")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const state = (
+          globalThis as unknown as {
+            currentState?: { options?: { app?: { server?: boolean } } };
+          }
+        ).currentState;
+        return state?.options?.app?.server === true;
+      }),
+    )
+    .toBe(true);
+  await expect
+    .poll(() =>
+      sidecar
+        .requests()
+        .some((request) => request.method === "GET" && request.path === "/v2/models"),
+    )
+    .toBe(true);
+}
+
+/**
+ * Reads the number of atoms in the mounted Ketcher editor.
+ *
+ * Ketcher exposes its Redux state and the editor instance on
+ * `globalThis.currentState`; this helper only reads the rendered structure's
+ * atom count so specs can assert that open/import/template/recognition actually
+ * put a structure on the canvas.
+ *
+ * @param page - the Playwright page with the mounted editor.
+ * @returns the current atom count, or `0` while no structure is available.
+ */
+export async function editorAtomCount(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const state = (
+      globalThis as unknown as {
+        currentState?: { editor?: { struct?: () => { atoms?: { size?: number } } } };
+      }
+    ).currentState;
+    return state?.editor?.struct?.()?.atoms?.size ?? 0;
+  });
+}
