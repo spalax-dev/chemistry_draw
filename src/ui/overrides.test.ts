@@ -120,12 +120,12 @@ describe("paletteCss — token-derived variables", () => {
   });
 
   it("exposes the approved accent and success values as CSS variables", () => {
-    expect(PALETTE_CSS).toContain("--zuro-accent: #4338CA;");
-    expect(PALETTE_CSS).toContain("--zuro-accent-hover: #3730A3;");
-    expect(PALETTE_CSS).toContain("--zuro-accent-active: #312E81;");
-    expect(PALETTE_CSS).toContain("--zuro-accent-light: #6366F1;");
-    expect(PALETTE_CSS).toContain("--zuro-accent-light-hover: #818CF8;");
-    expect(PALETTE_CSS).toContain("--zuro-accent-wash: rgba(67,56,202,0.10);");
+    expect(PALETTE_CSS).toContain("--zuro-accent: #2563EB;");
+    expect(PALETTE_CSS).toContain("--zuro-accent-hover: #1D4ED8;");
+    expect(PALETTE_CSS).toContain("--zuro-accent-active: #1E40AF;");
+    expect(PALETTE_CSS).toContain("--zuro-accent-light: #60A5FA;");
+    expect(PALETTE_CSS).toContain("--zuro-accent-light-hover: #93C5FD;");
+    expect(PALETTE_CSS).toContain("--zuro-accent-wash: rgba(37,99,235,0.10);");
     expect(PALETTE_CSS).toContain("--zuro-success: #15803D;");
     expect(PALETTE_CSS).toContain("--zuro-success-wash: rgba(21,128,61,0.08);");
   });

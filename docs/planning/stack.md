@@ -150,7 +150,7 @@ produces artifacts; a release publishes the same installers CI validated.
   `scripts/docsgen.sh`, which prefers a local TypeDoc and falls back to a pinned
   `npx` version. Whether TypeDoc becomes a `devDependency` is a harness decision.
 - **Final identity** — settled by US-002 (ADR 0016): the product is **Zuro**
-  with the Trazo logo, Ultramar tokens (`#4338CA` accent, `#15803D` success),
+  with the Trazo logo, Ultramar tokens (`#2563EB` accent, `#15803D` success),
   bundle identifier `dev.spalax.zuro`, app-data under that identifier and
   `zuro.recent` with legacy fallback. It is independent of model delivery (no
   model change), and external model/repository URLs stay unchanged.

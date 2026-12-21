@@ -107,12 +107,12 @@ describe("Dialog — single source of styling", () => {
 
 describe("tokens — Zuro Ultramar palette (ADR 0016)", () => {
   it("uses the approved Ultramar accent ramp and wash", () => {
-    expect(tokens.color.accent).toBe("#4338CA");
-    expect(tokens.color.accentHover).toBe("#3730A3");
-    expect(tokens.color.accentActive).toBe("#312E81");
-    expect(tokens.color.accentLight).toBe("#6366F1");
-    expect(tokens.color.accentLightHover).toBe("#818CF8");
-    expect(tokens.color.accentWash).toBe("rgba(67,56,202,0.10)");
+    expect(tokens.color.accent).toBe("#2563EB");
+    expect(tokens.color.accentHover).toBe("#1D4ED8");
+    expect(tokens.color.accentActive).toBe("#1E40AF");
+    expect(tokens.color.accentLight).toBe("#60A5FA");
+    expect(tokens.color.accentLightHover).toBe("#93C5FD");
+    expect(tokens.color.accentWash).toBe("rgba(37,99,235,0.10)");
   });
 
   it("uses the Ultramar success green and its wash", () => {
@@ -139,9 +139,9 @@ describe("tokens — Zuro Ultramar palette (ADR 0016)", () => {
 
   it("keeps the tab hover on the accent hover and the dirty marker on the accent", () => {
     expect(tokens.tab.hover).toBe(tokens.color.accentHover);
-    expect(tokens.tab.hover).toBe("#3730A3");
+    expect(tokens.tab.hover).toBe("#1D4ED8");
     expect(tokens.tab.dirty).toBe(tokens.color.accent);
-    expect(tokens.tab.dirty).toBe("#4338CA");
+    expect(tokens.tab.dirty).toBe("#2563EB");
   });
 
   it("carries no Ketcher teal accent literal", () => {

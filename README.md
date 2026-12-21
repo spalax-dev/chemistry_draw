@@ -21,7 +21,7 @@
 > is not affiliated with or supported by EPAM.
 >
 > **Identity.** Zuro ships with the Trazo logo and the Ultramar accent palette
-> (`#4338CA`) under the bundle identifier `dev.spalax.zuro`. This release was
+> (`#2563EB`) under the bundle identifier `dev.spalax.zuro`. This release was
 > previously packaged as Chemistry Draw: on first launch it copies recovery
 > tabs and the downloaded model cache from the legacy
 > `dev.spalax.ChemistryDraw` app-data directory without deleting the original,

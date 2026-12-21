@@ -345,7 +345,7 @@ heavier packaged checks manual/gated.
 
 **Status: delivered on the 1.x line by US-002 (2026-12-21; ADR 0016).** The
 product ships as **Zuro** with the Trazo logo, Ultramar design tokens
-(`#4338CA` accent) and bundle identifier `dev.spalax.zuro`; packaging uses the
+(`#2563EB` accent) and bundle identifier `dev.spalax.zuro`; packaging uses the
 `zuro` product/binary name. Existing legacy `dev.spalax.ChemistryDraw` app-data
 is copied non-destructively into `dev.spalax.zuro` on first launch, recent
 documents use `zuro.recent` with a legacy fallback, and external repository and

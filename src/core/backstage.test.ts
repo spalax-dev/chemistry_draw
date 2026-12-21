@@ -230,8 +230,10 @@ function railFooterSource(): string {
 }
 
 describe("backstage brand line", () => {
-  it("renders the Zuro title", () => {
+  it("renders the Zuro title and the Trazo mark", () => {
     expect(headerSource()).toContain("Zuro");
+    expect(headerSource()).toContain("m 68,65 a 21,21");
+    expect(headerSource()).not.toContain("M8 1.6");
   });
 
   it("keeps no separate Backstage muted span", () => {

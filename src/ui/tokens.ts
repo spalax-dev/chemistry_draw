@@ -5,17 +5,17 @@
  */
 const color = {
   /** Ultramar primary accent: focus rings, links and active controls. */
-  accent: "#4338CA",
+  accent: "#2563EB",
   /** Primary accent hover: primary button hover and tab hover text. */
-  accentHover: "#3730A3",
+  accentHover: "#1D4ED8",
   /** Primary accent pressed state and active links. */
-  accentActive: "#312E81",
+  accentActive: "#1E40AF",
   /** Light Ultramar accent: secondary accent and hover borders. */
-  accentLight: "#6366F1",
+  accentLight: "#60A5FA",
   /** Light accent hover: hover fill on accent controls. */
-  accentLightHover: "#818CF8",
+  accentLightHover: "#93C5FD",
   /** Low-emphasis Ultramar wash (selected tiles, subtle highlights). */
-  accentWash: "rgba(67,56,202,0.10)",
+  accentWash: "rgba(37,99,235,0.10)",
   error: "#ff4a4a",
   /** Wash under a hovered danger button. */
   errorWash: "rgba(255,74,74,0.08)",

@@ -396,7 +396,7 @@ Run against the desktop build (`task run`). `<appDataDir>` is
     (`gap: 0`) and at the same y, so the line is continuous under the tabs with
     no 2 px seam. The active tab sets `borderBottom: none` and is the white
     workspace surface with no grey `#e1e5ea` fill, so it is the only tab with no
-    line under it. Hovering colours the label/close control with `#4338CA`, and
+    line under it. Hovering colours the label/close control with `#2563EB`, and
     the surface around the tabs is `#eff2f5`. Tab titles never show `*`; unsaved
     tabs show a dot.
 12. **One editor.** With the developer console open, switching tabs never mounts

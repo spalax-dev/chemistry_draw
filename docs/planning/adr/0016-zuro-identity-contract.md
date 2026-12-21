@@ -87,7 +87,7 @@ either key still yields an empty list.
 ### 4. Trazo logo
 
 The approved logo is **Trazo**: a rounded continuous stroke ending in a
-detached dot, symbol in Ultramar `#4338CA`. The masters and exported variants
+detached dot, symbol in Ultramar `#2563EB`. The masters and exported variants
 live in the logo kit under `build/design/zuro-logo/` (ignored by git); the
 Tauri icon set generated from the kit is installed into `src-tauri/icons/`
 with all required filenames and dimensions. The brand rules apply where the
@@ -98,8 +98,8 @@ gradients, and the wordmark stays as outlines rather than a system font.
 
 ### 5. Ultramar design tokens and Ketcher accent override
 
-- **Accent:** primary `#4338CA`, hover `#3730A3`, active `#312E81`, light
-  `#6366F1`, light hover `#818CF8`, wash `rgba(67,56,202,0.10)`.
+- **Accent:** primary `#2563EB`, hover `#1D4ED8`, active `#1E40AF`, light
+  `#60A5FA`, light hover `#93C5FD`, wash `rgba(37,99,235,0.10)`.
 - **Success:** `#15803D`, wash `rgba(21,128,61,0.08)`.
 - **Unchanged:** error `#ff4a4a` (wash `rgba(255,74,74,0.08)`), warning
   `#b26b00` (wash `rgba(178,107,0,0.08)`) and every neutral (text `#333`,

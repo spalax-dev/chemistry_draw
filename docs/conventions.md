@@ -150,12 +150,12 @@ confirmation or ask dialog back requires changing this rule first.
 
 | Token              | Value                                                                                                                                                                       | Use                                      |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Accent (Ultramar)  | `#4338CA`                                                                                                                                                                   | primary buttons, focus ring, accent      |
-| Accent hover       | `#3730A3`                                                                                                                                                                   | primary button hover                     |
-| Accent active      | `#312E81`                                                                                                                                                                   | primary button pressed, links            |
-| Accent light       | `#6366F1`                                                                                                                                                                   | secondary accent, light emphasis         |
-| Accent light hover | `#818CF8`                                                                                                                                                                   | light accent hover                       |
-| Accent wash        | `rgba(67,56,202,0.10)`                                                                                                                                                      | low-emphasis accent wash                 |
+| Accent (Ultramar)  | `#2563EB`                                                                                                                                                                   | primary buttons, focus ring, accent      |
+| Accent hover       | `#1D4ED8`                                                                                                                                                                   | primary button hover                     |
+| Accent active      | `#1E40AF`                                                                                                                                                                   | primary button pressed, links            |
+| Accent light       | `#60A5FA`                                                                                                                                                                   | secondary accent, light emphasis         |
+| Accent light hover | `#93C5FD`                                                                                                                                                                   | light accent hover                       |
+| Accent wash        | `rgba(37,99,235,0.10)`                                                                                                                                                      | low-emphasis accent wash                 |
 | Success            | `#15803D`                                                                                                                                                                   | valid validation badge, success states   |
 | Success wash       | `rgba(21,128,61,0.08)`                                                                                                                                                      | low-emphasis wash under a Valid badge    |
 | Error              | `#ff4a4a`                                                                                                                                                                   | destructive actions, error text          |
@@ -300,7 +300,7 @@ in the image.
   only DOM query that selects a toolbar button is the sanctioned `Models`
   visibility hook below.
 - **No hard-coded icon colours.** The style carries `currentColor` only: the
-  glyph inherits Ketcher's `#333333` default, the Ultramar `#4338CA` hover and
+  glyph inherits Ketcher's `#333333` default, the Ultramar `#2563EB` hover and
   the active state colour from the button. A literal colour in the icon module
   is a bug.
 

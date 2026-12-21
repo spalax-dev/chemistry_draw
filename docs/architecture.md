@@ -24,7 +24,7 @@ community packaging: it is not an official EPAM product.
 
 **Identity (ADR 0016).** The product is **Zuro**, bundle identifier
 `dev.spalax.zuro`, with the **Trazo** logo and the **Ultramar** design tokens
-(accent `#4338CA`). App data lives under the per-user app-data directory for
+(accent `#2563EB`). App data lives under the per-user app-data directory for
 `dev.spalax.zuro` (Linux `$XDG_DATA_HOME/dev.spalax.zuro`, default
 `~/.local/share/dev.spalax.zuro`; Windows `%APPDATA%\dev.spalax.zuro`; macOS
 `~/Library/Application Support/dev.spalax.zuro`), and logs are written to
@@ -399,7 +399,7 @@ Ketcher derives from the title (`img[alt="Save"]`, `img[alt="New"]`,
 `img[alt="Export"]`, `img[alt="Models"]`, scoped to `.Ketcher-root`) and
 generated once in `src/ui/toolbarIcons.ts`. Because an `<img>` cannot inherit `currentColor`, the
 mask is what lets each glyph take the button colour: `#333333` by default,
-Ultramar `#4338CA` on hover and the active-state colour on press, at Ketcher's native
+Ultramar `#2563EB` on hover and the active-state colour on press, at Ketcher's native
 28/32/40 px button metrics with the icon filling the content box. Ketcher's
 source is untouched and no native button is selected by a DOM query
 (`docs/conventions.md` §6.5.1).

@@ -436,18 +436,11 @@ export function Backstage({
     >
       <header style={TOP_BAR}>
         <span aria-hidden="true" style={LOGO}>
-          <svg
-            focusable="false"
-            width={16}
-            height={16}
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.5}
-            strokeLinejoin="round"
-          >
-            <path d="M8 1.6 13.5 4.8v6.4L8 14.4 2.5 11.2V4.8z" />
-            <circle cx={8} cy={8} r={2.2} />
+          <svg focusable="false" width={18} height={18} viewBox="0 0 256 256" fill="currentColor">
+            <g transform="translate(128 128) scale(1.12) translate(-128 -128)">
+              <path d="m 68,65 a 21,21 0 0 0 -21,21 21,21 0 0 0 21,21 c 9.431034,0 14.878012,2.63278 21.607422,8.24805 6.72941,5.61527 13.746098,14.72265 21.496098,25.22265 7.75,10.5 16.23331,22.39262 28.3789,32.52735 C 151.62801,183.13278 168.43103,191 188,191 a 21,21 0 0 0 21,-21 21,21 0 0 0 -21,-21 c -9.43103,0 -14.87801,-2.63278 -21.60742,-8.24805 -6.72941,-5.61527 -13.7461,-14.72265 -21.4961,-25.22265 -7.75,-10.5 -16.23331,-22.392616 -28.3789,-32.527347 C 104.37199,72.867222 87.568966,65 68,65 Z" />
+              <circle cx={190} cy={86} r={18} />
+            </g>
           </svg>
         </span>
         <div style={BRAND}>
