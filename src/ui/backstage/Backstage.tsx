@@ -198,7 +198,7 @@ function railButtonStyle(active: boolean): CSSProperties {
     fontSize: tokens.fontSize.body,
     fontWeight: active ? 500 : 400,
     lineHeight: 1.4,
-    color: active ? tokens.color.accent : tokens.color.textSecondary,
+    color: active ? tokens.color.link : tokens.color.textSecondary,
     textAlign: "left",
     cursor: "pointer",
     outlineColor: tokens.color.accent,

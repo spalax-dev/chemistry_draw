@@ -34,6 +34,8 @@ const PALETTE_VARIABLES: Record<string, string> = {
   "--zuro-accent-light": tokens.color.accentLight,
   "--zuro-accent-light-hover": tokens.color.accentLightHover,
   "--zuro-accent-wash": tokens.color.accentWash,
+  "--zuro-link": tokens.color.link,
+  "--zuro-link-hover": tokens.color.linkHover,
   "--zuro-success": tokens.color.success,
   "--zuro-success-wash": tokens.color.successWash,
   "--zuro-error": tokens.color.error,
@@ -120,12 +122,14 @@ describe("paletteCss — token-derived variables", () => {
   });
 
   it("exposes the approved accent and success values as CSS variables", () => {
-    expect(PALETTE_CSS).toContain("--zuro-accent: #2563EB;");
-    expect(PALETTE_CSS).toContain("--zuro-accent-hover: #1D4ED8;");
-    expect(PALETTE_CSS).toContain("--zuro-accent-active: #1E40AF;");
+    expect(PALETTE_CSS).toContain("--zuro-accent: #3B82F6;");
+    expect(PALETTE_CSS).toContain("--zuro-accent-hover: #2563EB;");
+    expect(PALETTE_CSS).toContain("--zuro-accent-active: #1D4ED8;");
     expect(PALETTE_CSS).toContain("--zuro-accent-light: #60A5FA;");
     expect(PALETTE_CSS).toContain("--zuro-accent-light-hover: #93C5FD;");
-    expect(PALETTE_CSS).toContain("--zuro-accent-wash: rgba(37,99,235,0.10);");
+    expect(PALETTE_CSS).toContain("--zuro-accent-wash: rgba(59,130,246,0.10);");
+    expect(PALETTE_CSS).toContain("--zuro-link: #1E40AF;");
+    expect(PALETTE_CSS).toContain("--zuro-link-hover: #1E3A8A;");
     expect(PALETTE_CSS).toContain("--zuro-success: #15803D;");
     expect(PALETTE_CSS).toContain("--zuro-success-wash: rgba(21,128,61,0.08);");
   });

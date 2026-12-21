@@ -4,18 +4,22 @@
  * ADR 0016. Atom, bond, canvas and export colours stay Ketcher defaults.
  */
 const color = {
-  /** Ultramar primary accent: focus rings, links and active controls. */
-  accent: "#2563EB",
+  /** Zuro primary accent: focus rings, active controls and brand marks. */
+  accent: "#3B82F6",
   /** Primary accent hover: primary button hover and tab hover text. */
-  accentHover: "#1D4ED8",
-  /** Primary accent pressed state and active links. */
-  accentActive: "#1E40AF",
-  /** Light Ultramar accent: secondary accent and hover borders. */
+  accentHover: "#2563EB",
+  /** Primary accent pressed state. */
+  accentActive: "#1D4ED8",
+  /** Dark link blue for readable text links and active navigation labels. */
+  link: "#1E40AF",
+  /** Link hover: darker blue for hover/underline states. */
+  linkHover: "#1E3A8A",
+  /** Light Zuro accent: secondary accent and hover borders. */
   accentLight: "#60A5FA",
   /** Light accent hover: hover fill on accent controls. */
   accentLightHover: "#93C5FD",
-  /** Low-emphasis Ultramar wash (selected tiles, subtle highlights). */
-  accentWash: "rgba(37,99,235,0.10)",
+  /** Low-emphasis accent wash (selected tiles, subtle highlights). */
+  accentWash: "rgba(59,130,246,0.10)",
   error: "#ff4a4a",
   /** Wash under a hovered danger button. */
   errorWash: "rgba(255,74,74,0.08)",

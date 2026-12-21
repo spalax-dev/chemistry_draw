@@ -199,7 +199,7 @@ the 0.1.8 input (ADR 0009).
 | Product name      | **Zuro** (`package.json`, `index.html`, Tauri config, About sources)               |
 | Bundle identifier | `dev.spalax.zuro`; legacy `dev.spalax.ChemistryDraw` only as migration input       |
 | Logo              | **Trazo**; kit under `build/design/zuro-logo/`, Tauri set in `src-tauri/icons/`    |
-| Accent palette    | Ultramar `#2563EB` in `src/ui/tokens.ts`; CSS variables via `src/ui/paletteCss.ts` |
+| Accent palette    | Ultramar `#3B82F6` in `src/ui/tokens.ts`; CSS variables via `src/ui/paletteCss.ts` |
 | Ketcher accent    | Overridden in `src/ui/overrides.css`; never in `node_modules/` or vendor bundles   |
 | About sources     | `package.json` + `/v2/info`, keeping Ketcher/Indigo/model attribution              |
 | External URLs     | Hugging Face `spalax-dev/chemistry-draw-ocsr` and GitHub URLs stay unchanged       |

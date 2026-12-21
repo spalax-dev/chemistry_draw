@@ -53,9 +53,9 @@ const LICENSE_LINKS = [
 ] as const;
 
 const LINK: CSSProperties = {
-  color: tokens.color.accent,
+  color: tokens.color.link,
   textDecoration: "underline",
-  outlineColor: tokens.color.accent,
+  outlineColor: tokens.color.link,
   outlineOffset: 2,
 };
 

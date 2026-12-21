@@ -60,8 +60,8 @@ commit body and the release notes:
   Existing `chemistry-draw.recent` entries are read once as a fallback and
   promoted to `zuro.recent`; the legacy key is left untouched.
 - **Logo and tokens:** the app icon and About/backstage logo use the Trazo mark
-  (Ultramar `#2563EB`), and the UI uses the Ultramar accent ramp (`#2563EB`,
-  `#1D4ED8`, `#1E40AF`, `#60A5FA`, `#93C5FD`, wash `rgba(37,99,235,0.10)`) and
+  (Ultramar `#3B82F6`), and the UI uses the Ultramar accent ramp (`#3B82F6`,
+  `#2563EB`, `#1D4ED8`, `#60A5FA`, `#93C5FD`, wash `rgba(59,130,246,0.10)`) and
   success `#15803D` with unchanged error, warning and neutral tokens. Ketcher's
   teal accent is overridden in app CSS/variables only; atom, bond, canvas and
   export colours stay Ketcher defaults.

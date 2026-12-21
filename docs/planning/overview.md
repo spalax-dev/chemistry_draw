@@ -13,7 +13,7 @@ save a real document and turn a picture of a structure into an editable molecule
 **without an account, a cloud service or a network connection**.
 
 The final product identity is **Zuro** (US-002, ADR 0016): the Trazo logo in
-Ultramar `#2563EB`, the Ultramar design tokens, the bundle identifier
+Ultramar `#3B82F6`, the Ultramar design tokens, the bundle identifier
 `dev.spalax.zuro` and app data under that identifier. A first-run,
 non-destructive migration moves legacy `dev.spalax.ChemistryDraw` recovery
 snapshots and the model cache into the new app-data directory; the legacy
@@ -110,7 +110,7 @@ boundary is explicit, not so its architecture is documented here.
 | Term               | Meaning                                                                                                                                |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Zuro               | Final product identity: name, Trazo logo, Ultramar tokens, identifier `dev.spalax.zuro` (ADR 0016)                                     |
-| Trazo              | Approved Zuro logo: a rounded continuous stroke ending in a detached dot, Ultramar `#2563EB`                                           |
+| Trazo              | Approved Zuro logo: a rounded continuous stroke ending in a detached dot, Ultramar `#3B82F6`                                           |
 | Legacy app-data    | The `dev.spalax.ChemistryDraw` directory, copied non-destructively into `dev.spalax.zuro` on first run and left intact                 |
 | Ketcher            | EPAM's React chemical editor (`ketcher-react` / `ketcher-core`), embedded in the webview and patched at install time                   |
 | Indigo             | EPAM's C++ cheminformatics toolkit, used through a C FFI in the sidecar                                                                |

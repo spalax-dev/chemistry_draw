@@ -162,9 +162,9 @@ const OPEN_BUTTON: CSSProperties = {
   fontSize: tokens.fontSize.body,
   fontWeight: 500,
   lineHeight: 1.4,
-  color: tokens.color.accent,
+  color: tokens.color.link,
   cursor: "pointer",
-  outlineColor: tokens.color.accent,
+  outlineColor: tokens.color.link,
   outlineOffset: 2,
 };
 
@@ -219,11 +219,11 @@ function RecentStructureRow({
   };
   const openStyle: CSSProperties = {
     ...OPEN_BUTTON,
-    ...(hovered ? { color: tokens.color.accentHover, textDecoration: "underline" } : null),
+    ...(hovered ? { color: tokens.color.linkHover, textDecoration: "underline" } : null),
   };
   const removeStyle: CSSProperties = {
     ...REMOVE_BUTTON,
-    ...(hovered ? { color: tokens.color.accentHover, textDecoration: "underline" } : null),
+    ...(hovered ? { color: tokens.color.linkHover, textDecoration: "underline" } : null),
   };
 
   return (

@@ -497,7 +497,7 @@ gated/manual smoke.
 ### Zuro identity and legacy migration (US-002)
 
 The product is Zuro (`dev.spalax.zuro`) with the Trazo logo and Ultramar accent
-palette (`#2563EB`); the window title, backstage top bar and About section show
+palette (`#3B82F6`); the window title, backstage top bar and About section show
 Zuro, and the package/binary/desktop entry are named `zuro`.
 
 - **First-run migration.** With only a legacy `dev.spalax.ChemistryDraw`
@@ -1082,7 +1082,7 @@ Run against the desktop build (`task run`) unless a step says browser.
    and inherit their colour; the app never paints a fixed icon colour.
    - **Default:** each glyph is the same grey as Ketcher's own icons
      (`#333333`), with no lighter, darker or thicker icon among the buttons.
-   - **Hover:** hovering a button turns its glyph Ultramar (`#2563EB`)
+   - **Hover:** hovering a button turns its glyph Ultramar (`#3B82F6`)
      together with the button; moving away restores the grey.
    - **Active:** pressing a button shows the same active-state colour as a
      native icon pressed at the same time.

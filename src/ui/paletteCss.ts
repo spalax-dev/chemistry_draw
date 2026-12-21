@@ -22,6 +22,8 @@ export const PALETTE_CSS = `:root {
   --zuro-accent-light: ${tokens.color.accentLight};
   --zuro-accent-light-hover: ${tokens.color.accentLightHover};
   --zuro-accent-wash: ${tokens.color.accentWash};
+  --zuro-link: ${tokens.color.link};
+  --zuro-link-hover: ${tokens.color.linkHover};
   --zuro-success: ${tokens.color.success};
   --zuro-success-wash: ${tokens.color.successWash};
   --zuro-error: ${tokens.color.error};
