@@ -677,8 +677,10 @@ async fn run_download(inner: &Arc<Inner>, root: &Path, catalog: &Catalog) -> Res
     };
     ensure_space(remaining, available)?;
 
+    // The user agent identifies the Zuro release (ADR 0016); the pinned model
+    // catalog URLs stay unchanged, so downloads still hit the existing source.
     let client = Client::builder()
-        .user_agent(concat!("chemistry-draw/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("zuro/", env!("CARGO_PKG_VERSION")))
         .build()
         .context("could not create the HTTP client for the model download")?;
 

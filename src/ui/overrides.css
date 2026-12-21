@@ -1,17 +1,334 @@
 /*
  * App-level overrides for the embedded Ketcher UI.
  *
- * Keep this file limited to hiding Ketcher protocol artifacts Chemistry Draw
- * does not use. Never edit node_modules or patch the Ketcher packages.
+ * Two concerns live here:
+ * - hiding Ketcher protocol artifacts Zuro does not use;
+ * - mapping Ketcher's compiled teal accent family onto the Ultramar CSS
+ *   variables injected from `src/ui/tokens.ts` through `src/ui/paletteCss.ts`
+ *   (ADR 0016, `docs/conventions.md` §6.2). Never edit node_modules or patch
+ *   the Ketcher packages, and never recolour atom, bond, canvas or export
+ *   colours: only app chrome, dialogs, tabs, inputs and badges are overridden.
+ *
+ * Ketcher teal accent mapping:
+ *   #167782              -> var(--zuro-accent)
+ *   #188794              -> var(--zuro-accent-hover)
+ *   #00838F              -> var(--zuro-accent-hover)
+ *   #005662              -> var(--zuro-accent-active)
+ *   #4FB3BF              -> var(--zuro-accent-light)
+ *   #43B5C0              -> var(--zuro-accent-light-hover)
+ *   rgba(22,119,130,...) -> var(--zuro-accent-wash)
+ *
+ * Ketcher bump check: re-verify the mapped hashed class names and the teal
+ * literals above before moving the dependency (ADR 0011).
  */
 
 /*
  * Ketcher always renders an "Imago version" selector in the Recognize dialog.
- * Chemistry Draw ships one local OCSR model, so there is no version to pick;
- * the selector (and its query parameter) is meaningless here.
+ * Zuro ships one local OCSR model, so there is no version to pick; the selector
+ * (and its query parameter) is meaningless here.
  * The class is CSS-module hashed (`Recognize-module_imagoVersion__nBIj6`), so
  * match on the stable substring instead of the full class name.
  */
 label[class*="imagoVersion"] {
   display: none !important;
+}
+
+/* ---------------------------------------------------------------------------
+ * Ketcher #167782 -> var(--zuro-accent)
+ * ------------------------------------------------------------------------- */
+
+/* Base accent fills. */
+[class*="InfoModal-module_ok"],
+[class*="Dialog-module_ok"],
+[class*="ColorPicker-module_applyBtn"],
+[class*="Settings-module_acsStyleButton"],
+[class*="Check-module_buttonPrimary"],
+[class*="Recognize-module_primaryButton"],
+[class*="Miew-module_applyButton"],
+[class*="Open-module_copyButton"],
+[class*="Save-module_ok"],
+[class*="SpecialSymbolsButton-module_activeTextButton"] {
+  background-color: var(--zuro-accent) !important;
+}
+
+[class*="MonomerCreationWizard-module_buttonSubmit"] {
+  background-color: var(--zuro-accent) !important;
+  border-color: var(--zuro-accent) !important;
+}
+
+/* Selected and pressed toolbar buttons. */
+[class*="ActionButton-module_button"][class*="ActionButton-module_selected"],
+[class*="ActionButton-module_button"]:active,
+[class*="ToggleButtonGroup-module_button"][class*="ToggleButtonGroup-module_selected"],
+[class*="ToggleButtonGroup-module_button"]:active,
+[class*="ButtonGenSet-module_button"][class*="ButtonGenSet-module_selected"],
+[class*="ButtonGenSet-module_button"]:focus {
+  background-color: var(--zuro-accent) !important;
+}
+
+[class*="ButtonGenSet-module_button"]:hover,
+[class*="ButtonGenSet-module_button"][class*="ButtonGenSet-module_selected"],
+[class*="ButtonGenSet-module_button"]:focus {
+  border-color: var(--zuro-accent) !important;
+}
+
+[class*="TextButton-module_textButton"][class*="TextButton-module_isActive"] {
+  background-color: var(--zuro-accent) !important;
+}
+
+[class*="Input-module_slider"] input:checked + span {
+  background-color: var(--zuro-accent) !important;
+}
+
+[class*="AttachmentPoint-module_removeButton"]:active {
+  background-color: var(--zuro-accent) !important;
+}
+
+[class*="rgroup-module_rgroup"] form button[class*="rgroup-module_selected"],
+[class*="rgroup-module_rgroup"] form button:active {
+  background-color: var(--zuro-accent) !important;
+}
+
+/* Accent text, icons and borders. */
+[class*="MonomerCreationWizard-module_attachmentPointInfoIcon"],
+[class*="About-module_about"] a,
+[class*="ColorPicker-module_customToggleBtn"]:hover,
+[class*="template-lib-module_inputContainer"] [class*="template-lib-module_searchIcon"],
+[class*="PasteErrorModalBody-module_shortcut"],
+[class*="AbbreviationLookup-module_searchIcon"] {
+  color: var(--zuro-accent) !important;
+}
+
+[class*="Select-module_dropdownList"] .MuiMenuItem-root:hover {
+  border-inline-start: 2px solid var(--zuro-accent) !important;
+}
+
+[class*="Select-module_selectContainer"] .Mui-focused .MuiSelect-select,
+[class*="ColorPicker-module_colorPickerInput"]:hover,
+[class*="ColorPicker-module_selectedInput"],
+[class*="ColorPicker-module_customToggleBtn"]:hover,
+[class*="ColorPicker-module_hexInput"]:focus,
+[class*="ColorPicker-module_deleteBtn"]:hover,
+[class*="NaturalAnaloguePicker-module_gridItem"]:hover,
+[class*="NaturalAnaloguePicker-module_gridItem"][aria-selected="true"],
+[class*="AbbreviationLookup-module_input"][type="text"],
+[class*="AbbreviationLookup-module_input"][type="text"]:hover {
+  border-color: var(--zuro-accent) !important;
+}
+
+[class*="template-lib-module_dialog_body"] .MuiTabs-indicator {
+  background-color: var(--zuro-accent) !important;
+}
+
+[class*="TemplateTable-module_td"][class*="TemplateTable-module_selected"]
+  [class*="TemplateTable-module_struct"] {
+  background-color: var(--zuro-accent-wash) !important;
+  border-color: var(--zuro-accent) !important;
+}
+
+[class*="SpecialSymbolsList-module_button"]:hover > svg {
+  fill: var(--zuro-accent) !important;
+}
+
+[class*="AbbreviationLookup-module_listBox"] li.MuiAutocomplete-option.Mui-focusVisible,
+[class*="AbbreviationLookup-module_listBox"] li.MuiAutocomplete-option.Mui-focused {
+  border-inline-start: 2px solid var(--zuro-accent) !important;
+}
+
+[class*="Editor-module_editor"] input[type="number"]:active,
+[class*="Editor-module_editor"] input[type="number"]:focus,
+[class*="Editor-module_editor"] input[type="text"]:active,
+[class*="Editor-module_editor"] input[type="text"]:focus,
+[class*="Editor-module_editor"] select:active,
+[class*="Editor-module_editor"] select:focus,
+[class*="Editor-module_editor"] textarea:active,
+[class*="Editor-module_editor"] textarea:focus {
+  caret-color: var(--zuro-accent) !important;
+}
+
+/* ---------------------------------------------------------------------------
+ * Ketcher #188794 and #00838F -> var(--zuro-accent-hover)
+ * ------------------------------------------------------------------------- */
+
+[class*="ActionButton-module_button"]:hover {
+  color: var(--zuro-accent-hover) !important;
+}
+
+[class*="ActionButton-module_button"][class*="ActionButton-module_selected"]:hover,
+[class*="ActionButton-module_button"]:active:hover,
+[class*="ToggleButtonGroup-module_button"][class*="ToggleButtonGroup-module_selected"]:hover,
+[class*="ToggleButtonGroup-module_button"]:active:hover,
+[class*="CDXStructuresViewer-module_menuListWrapper"] > ul > li:hover,
+[class*="SpecialSymbolsButton-module_activeTextButton"]:hover,
+[class*="TextButton-module_textButton"][class*="TextButton-module_isActive"]:hover {
+  background-color: var(--zuro-accent-hover) !important;
+}
+
+[class*="Tabs-module_tabs"] button:hover,
+[class*="PeriodTable-module_addAtom"]:hover,
+[class*="RemoveFG-module_buttonOk"]:hover {
+  background-color: var(--zuro-accent-hover) !important;
+}
+
+[class*="TemplateTable-module_button"]:active path,
+[class*="TemplateTable-module_button"]:hover path,
+[class*="SpecialSymbolsButton-module_textButton"]:hover > svg,
+[class*="TextButton-module_textButton"]:hover > svg {
+  fill: var(--zuro-accent-hover) !important;
+}
+
+/* ---------------------------------------------------------------------------
+ * Ketcher #005662 -> var(--zuro-accent-active)
+ * ------------------------------------------------------------------------- */
+
+[class*="LoadingCircles-module_container"] span {
+  border-color: var(--zuro-accent-active) !important;
+}
+
+[class*="Settings-module_headerContent"] [class*="Settings-module_button"]:hover,
+[class*="rgroup-module_rgroup"] form button:hover {
+  color: var(--zuro-accent-active) !important;
+}
+
+[class*="Tabs-module_tabs"] [class*="Tabs-module_active"],
+[class*="PeriodTable-module_addAtom"],
+[class*="RemoveFG-module_buttonOk"] {
+  background-color: var(--zuro-accent-active) !important;
+}
+
+/* ---------------------------------------------------------------------------
+ * Ketcher #4FB3BF -> var(--zuro-accent-light)
+ * ------------------------------------------------------------------------- */
+
+[class*="InfoModal-module_ok"]:active,
+[class*="InfoModal-module_ok"]:hover,
+[class*="Dialog-module_ok"]:active,
+[class*="Dialog-module_ok"]:hover,
+[class*="ColorPicker-module_applyBtn"]:active,
+[class*="ColorPicker-module_applyBtn"]:hover,
+[class*="Settings-module_acsStyleButton"]:active,
+[class*="Settings-module_acsStyleButton"]:hover,
+[class*="Check-module_buttonPrimary"]:active,
+[class*="Check-module_buttonPrimary"]:hover,
+[class*="Recognize-module_primaryButton"]:active,
+[class*="Recognize-module_primaryButton"]:hover,
+[class*="Miew-module_applyButton"]:active,
+[class*="Miew-module_applyButton"]:hover,
+[class*="Open-module_copyButton"]:active,
+[class*="Open-module_copyButton"]:hover,
+[class*="Save-module_ok"]:active,
+[class*="Save-module_ok"]:hover,
+[class*="CDXStructuresViewer-module_menuListWrapper"] > ul .Mui-selected,
+[class*="PeriodTable-module_addAtom"]:focus {
+  background-color: var(--zuro-accent-light) !important;
+}
+
+/* ---------------------------------------------------------------------------
+ * Ketcher #43B5C0 -> var(--zuro-accent-light-hover)
+ * ------------------------------------------------------------------------- */
+
+[class*="AttachmentPointControls-module_highlight"] {
+  outline-color: var(--zuro-accent-light-hover) !important;
+}
+
+[class*="Select-module_selectContainer"] .MuiOutlinedInput-root .MuiSelect-select:hover,
+[class*="AttachmentPoint-module_removeButton"]:hover,
+[class*="Save-module_formContainer"] form > label input:hover,
+[class*="Editor-module_editor"] input[type="search"]:hover,
+[class*="Editor-module_editor"] input[type="number"]:hover,
+[class*="Editor-module_editor"] input[type="text"]:hover,
+[class*="Editor-module_editor"] select:hover,
+[class*="Editor-module_editor"] textarea:hover {
+  border-color: var(--zuro-accent-light-hover) !important;
+}
+
+/* ---------------------------------------------------------------------------
+ * Ketcher inline styled-components and SVG icons (ketcher-react dist JS)
+ *
+ * These colours are compiled into JS as styled-components rules or SVG
+ * presentation attributes, so the CSS-module rules above cannot reach them.
+ * Target the rendered element through its stable data-testid, dialog test id
+ * or exact presentation attribute, always scoped to Ketcher chrome so canvas
+ * and export colours stay untouched.
+ * ------------------------------------------------------------------------- */
+
+/* Zoom input (StyledInput): caret/hover #43B5C0, focus #167782. */
+input[data-testid="zoom-value"] {
+  caret-color: var(--zuro-accent-light-hover) !important;
+}
+
+input[data-testid="zoom-value"]:hover {
+  border-color: var(--zuro-accent-light-hover) !important;
+}
+
+input[data-testid="zoom-value"]:active,
+input[data-testid="zoom-value"]:focus {
+  border-color: var(--zuro-accent) !important;
+}
+
+/* Toolbar and icon buttons (StyledButton$1 hover #167782, active #167782/#188794). */
+[data-testid="top-toolbar"] button:hover:not(:disabled),
+[data-testid="notification-banner-close-button"]:hover,
+[data-testid="copy-to-clipboard"]:hover,
+[data-testid="edit-button"]:hover,
+[data-testid^="delete-modification-type-button-"]:hover {
+  color: var(--zuro-accent) !important;
+}
+
+[data-testid="top-toolbar"] button:active:not(:disabled),
+[data-testid="notification-banner-close-button"]:active,
+[data-testid="copy-to-clipboard"]:active,
+[data-testid="edit-button"]:active,
+[data-testid^="delete-modification-type-button-"]:active {
+  background-color: var(--zuro-accent) !important;
+}
+
+[data-testid="top-toolbar"] button:active:hover:not(:disabled) {
+  background-color: var(--zuro-accent-hover) !important;
+}
+
+/* Copy dropdown triangle (DropDownArrow hover #005662). */
+[data-testid="copy-button-dropdown-triangle"] svg:hover,
+[data-testid="copy-button-dropdown-triangle"]:hover svg {
+  fill: var(--zuro-accent-active) !important;
+}
+
+/* Template attach dialog: input hover #43B5C0, save/edit button #167782 -> #43B5C0. */
+dialog[data-testid="info-modal-window"] form input[type="text"]:hover {
+  border-color: var(--zuro-accent-light-hover) !important;
+}
+
+[data-testid="template-save-button"],
+[data-testid="template-edit-button"] {
+  background-color: var(--zuro-accent) !important;
+}
+
+[data-testid="template-save-button"]:hover,
+[data-testid="template-edit-button"]:hover {
+  background-color: var(--zuro-accent-light-hover) !important;
+}
+
+/* Inline SVG icons: #167782 -> accent, #005662 -> active,
+ * #43B5C0 -> accent-light-hover. */
+[data-testid="open-from-image-button"] svg [fill="#167782"],
+[data-testid="open-from-file-button"] svg [fill="#167782"],
+[data-testid="paste-from-clipboard-button"] svg [fill="#167782"],
+[data-testid="phosphate-position-5-button"] svg [fill="#167782"],
+[data-testid="phosphate-position-3-button"] svg [fill="#167782"] {
+  fill: var(--zuro-accent) !important;
+}
+
+[class*="AnalyzingFile-module_fileBox"] svg [fill="#005662"],
+[class*="emptySearchResult-module_emptySearch"] svg [fill="#005662"] {
+  fill: var(--zuro-accent-active) !important;
+}
+
+[class*="AnalyzingFile-module_fileBox"] svg [stroke="#005662"],
+[class*="emptySearchResult-module_emptySearch"] svg [stroke="#005662"] {
+  stroke: var(--zuro-accent-active) !important;
+}
+
+[data-testid="mark-as-connection-point"] svg [stroke="#43B5C0"],
+[class*="ContextMenu-module_contextMenu"] svg [stroke="#43B5C0"] {
+  stroke: var(--zuro-accent-light-hover) !important;
 }

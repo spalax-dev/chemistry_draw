@@ -1,37 +1,54 @@
 /**
- * Ketcher design tokens for the in-app dialogs. This is the only palette the
- * document UI may use; see `docs/conventions.md` §6.2.
+ * Ketcher design tokens for the in-app dialogs and editor chrome. This is the
+ * only palette the document UI may use; see `docs/conventions.md` §6.2 and
+ * ADR 0016. Atom, bond, canvas and export colours stay Ketcher defaults.
+ */
+const color = {
+  /** Ultramar primary accent: focus rings, links and active controls. */
+  accent: "#4338CA",
+  /** Primary accent hover: primary button hover and tab hover text. */
+  accentHover: "#3730A3",
+  /** Primary accent pressed state and active links. */
+  accentActive: "#312E81",
+  /** Light Ultramar accent: secondary accent and hover borders. */
+  accentLight: "#6366F1",
+  /** Light accent hover: hover fill on accent controls. */
+  accentLightHover: "#818CF8",
+  /** Low-emphasis Ultramar wash (selected tiles, subtle highlights). */
+  accentWash: "rgba(67,56,202,0.10)",
+  error: "#ff4a4a",
+  /** Wash under a hovered danger button. */
+  errorWash: "rgba(255,74,74,0.08)",
+  /** Valid validation badge: Ultramar success green. */
+  success: "#15803D",
+  /** Low-emphasis wash under a Valid badge. */
+  successWash: "rgba(21,128,61,0.08)",
+  /** Warning validation badge (amber); badges only. */
+  warning: "#b26b00",
+  /** Low-emphasis wash under a Warnings badge. */
+  warningWash: "rgba(178,107,0,0.08)",
+  text: "#333",
+  textSecondary: "#585858",
+  muted: "#7c7c7f",
+  border: "#cad3dd",
+  surface: "#ffffff",
+  surfaceSubtle: "#eff2f5",
+  /** Template-card preview wash; one step lighter than `surfaceSubtle`. */
+  surfacePreview: "#fafbfc",
+  page: "#f5f5f5",
+  /** Ketcher's `.Modal-module_modalOverlay`; translucent so the editor stays visible. */
+  overlay: "rgba(94,94,94,0.2)",
+  /** Ketcher's `.Modal-module_hide`; the pre-fade state the overlay mounts at. */
+  overlayHidden: "rgba(94,94,94,0.01)",
+} as const;
+
+/**
+ * The typed palette and metrics every in-app surface reads, derived from the
+ * constant above so it can never drift. The tab hover and dirty markers follow
+ * the accent tokens.
  */
 export const tokens = {
-  color: {
-    accent: "#167782",
-    accentHover: "#00838f",
-    accentActive: "#005662",
-    error: "#ff4a4a",
-    /** Wash under a hovered danger button. */
-    errorWash: "rgba(255,74,74,0.08)",
-    /** Valid validation badge: the palette's teal-green accent. */
-    success: "#167782",
-    /** Low-emphasis wash under a Valid badge. */
-    successWash: "rgba(22,119,130,0.08)",
-    /** Warning validation badge (amber); badges only. */
-    warning: "#b26b00",
-    /** Low-emphasis wash under a Warnings badge. */
-    warningWash: "rgba(178,107,0,0.08)",
-    text: "#333",
-    textSecondary: "#585858",
-    muted: "#7c7c7f",
-    border: "#cad3dd",
-    surface: "#ffffff",
-    surfaceSubtle: "#eff2f5",
-    /** Template-card preview wash; one step lighter than `surfaceSubtle`. */
-    surfacePreview: "#fafbfc",
-    page: "#f5f5f5",
-    /** Ketcher's `.Modal-module_modalOverlay`; translucent so the editor stays visible. */
-    overlay: "rgba(94,94,94,0.2)",
-    /** Ketcher's `.Modal-module_hide`; the pre-fade state the overlay mounts at. */
-    overlayHidden: "rgba(94,94,94,0.01)",
-  },
+  color,
   /** Generic surfaces (buttons); dialogs use the `dialog` tokens below. */
   radius: "3px",
   borderWidth: "1px",
@@ -55,11 +72,11 @@ export const tokens = {
   tab: {
     active: "#ffffff",
     regular: "#fff",
-    hover: "#00838f",
+    hover: color.accentHover,
     content: "#eff2f5",
     border: "#cad3dd",
     text: "#333",
-    dirty: "#167782",
+    dirty: color.accent,
     fontSize: "12px",
     radius: "3px",
   },

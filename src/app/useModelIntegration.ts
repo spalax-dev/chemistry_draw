@@ -7,6 +7,11 @@
  * `CUSTOM_BUTTON_PRESSED` dispatch, the in-app editor-error reporting, and the
  * dialog-open mirror that keeps document shortcuts from firing behind the
  * Models dialog. Extracting it keeps `useAppShell` a composition root.
+ *
+ * The dispatcher matches the Zuro internal command ids (`zuro:<command>`, ADR
+ * 0016) declared by `CUSTOM_BUTTONS` in `src/ui/toolbarIcons.ts`. External
+ * model and repository URLs and Ketcher/Indigo/model attribution are unchanged
+ * by the rebrand.
  */
 
 import { useCallback, useEffect, useRef, type MutableRefObject } from "react";
@@ -112,9 +117,10 @@ export function useModelIntegration({
   );
 
   // Ketcher's custom toolbar buttons emit `CUSTOM_BUTTON_PRESSED` with the
-  // button id; this listener is the single dispatcher for them. The document
-  // commands are the same tab-aware commands as the File menu, and Models stays
-  // the real model-setup entry.
+  // button id; this listener is the single dispatcher for them. The ids use the
+  // Zuro namespace (`zuro:<command>`, ADR 0016). The document commands are the
+  // same tab-aware commands as the File menu, and Models stays the real
+  // model-setup entry.
   useEffect(() => {
     if (!ready) return;
     const ketcher = ketcherRef.current;
@@ -125,16 +131,16 @@ export function useModelIntegration({
       if (dialogOpenRef.current || busyRef.current) return;
 
       switch (id) {
-        case "chemistry-draw:save":
+        case "zuro:save":
           void saveActiveTab("save");
           return;
-        case "chemistry-draw:new":
+        case "zuro:new":
           void startNewDocument();
           return;
-        case "chemistry-draw:export":
+        case "zuro:export":
           setExportOpen(true);
           return;
-        case "chemistry-draw:models":
+        case "zuro:models":
           openModels();
           return;
         default:
@@ -177,7 +183,7 @@ export function useModelIntegration({
       attempts += 1;
       if (attempts > 20) {
         console.warn(
-          "[chemistry-draw] could not find the Models toolbar control; " +
+          "[zuro] could not find the Models toolbar control; " +
             "leaving it as Ketcher rendered it.",
         );
         return;

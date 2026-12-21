@@ -94,10 +94,17 @@ export const TOOLBAR_ICON_STYLES = [
   iconRule("Models", MODELS_GLYPH),
 ].join("\n");
 
-/** Document and model commands, rendered by Ketcher's own top toolbar (`§5.7`). */
+/**
+ * Document and model commands, rendered by Ketcher's own top toolbar (`§5.7`).
+ *
+ * Each id uses the Zuro internal command namespace (`zuro:<command>`, ADR
+ * 0016) and is dispatched by `useModelIntegration`; Ketcher's native buttons
+ * keep their own ids. Only this internal id changes — titles, icons and
+ * Ketcher/Indigo/model attribution stay unchanged.
+ */
 export const CUSTOM_BUTTONS = [
-  { id: "chemistry-draw:save", imageLink: TRANSPARENT_ICON, title: "Save" },
-  { id: "chemistry-draw:new", imageLink: TRANSPARENT_ICON, title: "New" },
-  { id: "chemistry-draw:export", imageLink: TRANSPARENT_ICON, title: "Export" },
-  { id: "chemistry-draw:models", imageLink: TRANSPARENT_ICON, title: "Models" },
+  { id: "zuro:save", imageLink: TRANSPARENT_ICON, title: "Save" },
+  { id: "zuro:new", imageLink: TRANSPARENT_ICON, title: "New" },
+  { id: "zuro:export", imageLink: TRANSPARENT_ICON, title: "Export" },
+  { id: "zuro:models", imageLink: TRANSPARENT_ICON, title: "Models" },
 ];

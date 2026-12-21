@@ -1,13 +1,13 @@
 [package]
-name = "chemistry-draw"
+name = "zuro"
 version = "0.1.8"
 description = "Unofficial desktop wrapper of the Ketcher chemical structure editor"
-authors = ["Chemistry Draw Contributors"]
+authors = ["Zuro Contributors"]
 edition = "2021"
 license = "Apache-2.0"
 
 [lib]
-name = "chemistry_draw_lib"
+name = "zuro_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

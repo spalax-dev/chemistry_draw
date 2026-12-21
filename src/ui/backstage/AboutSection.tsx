@@ -1,11 +1,15 @@
 /**
  * Backstage → About: real version and environment values only
- * (`docs/architecture.md` §5.11.2, `docs/conventions.md` §6.8).
+ * (`docs/architecture.md` §5.11.2, `docs/conventions.md` §6.8, ADR 0016).
  *
- * The app, Ketcher and React versions come from `package.json` at build time;
- * Indigo and the sidecar port come from `GET /v2/info` through `App`; platform
- * and runtime come from the webview. A source that has not answered shows
- * `Unavailable` instead of a placeholder.
+ * The app identity (`Zuro`) and its version, plus Ketcher and React versions,
+ * come from `package.json` at build time; Indigo and the sidecar port come from
+ * `GET /v2/info` through `App`; platform and runtime come from the webview. A
+ * source that has not answered shows `Unavailable` instead of a placeholder.
+ *
+ * Attribution stays intact: Ketcher (EPAM, Apache 2.0), Indigo (Apache 2.0) and
+ * ONNX Runtime (MIT) remain credited with their license links. External model
+ * URLs and GitHub repository URLs are preserved by the rebrand.
  */
 
 import type { CSSProperties } from "react";
@@ -85,7 +89,7 @@ function LicenseLink({ href, children }: { href: string; children: string }) {
         if (!isTauri()) return;
         event.preventDefault();
         void openUrl(href).catch((error) =>
-          console.warn("[chemistry-draw] could not open the license page:", error),
+          console.warn("[zuro] could not open the license page:", error),
         );
       }}
     >
@@ -107,11 +111,12 @@ interface AboutRow {
 
 /**
  * Renders the About pane: one card of real version and environment values
- * (app, Ketcher, React, Indigo, port, platform, runtime) plus license links.
+ * (Zuro, Ketcher, React, Indigo, port, platform, runtime) plus the preserved
+ * Ketcher/Indigo/ONNX Runtime license links.
  */
 export function AboutSection({ appVersion, indigoVersion, indigoPort }: AboutSectionProps) {
   const rows: AboutRow[] = [
-    { label: "Chemistry Draw", value: appVersion },
+    { label: "Zuro", value: appVersion },
     { label: "Ketcher", value: declaredVersion(packageJson.dependencies["ketcher-react"]) },
     { label: "React", value: declaredVersion(packageJson.dependencies.react) },
     { label: "Indigo", value: indigoVersion ?? "Unavailable" },
@@ -125,7 +130,7 @@ export function AboutSection({ appVersion, indigoVersion, indigoPort }: AboutSec
       <h2 id="backstage-about-title" style={SECTION_TITLE}>
         About
       </h2>
-      <p style={SECTION_LEAD}>Chemistry Draw and the open-source components it builds on.</p>
+      <p style={SECTION_LEAD}>Zuro and the open-source components it builds on.</p>
 
       <ul style={CARD}>
         {rows.map((row, index) => (
