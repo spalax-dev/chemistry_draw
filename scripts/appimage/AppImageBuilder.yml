@@ -1,4 +1,4 @@
-# AppImage recipe for Chemistry Draw (Linux, x86_64, Debian 12 base).
+# AppImage recipe for Zuro (Linux, x86_64, Debian 12 base).
 #
 # appimage-builder replaces the hand-rolled minimal AppDir (make-appimage.sh).
 # That AppDir shipped only our binaries and leaned on the host for GTK/WebKit,
@@ -28,7 +28,7 @@
 #   - Debian's libwebkit2gtk-4.1 is built without developer mode, so it ignores
 #     WEBKIT_EXEC_PATH and uses the compiled helper directory
 #     /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1. The after_runtime step rewrites
-#     that string in the bundled library to the fixed /tmp/chemistry-draw-webkit
+#     that string in the bundled library to the fixed /tmp/zuro-webkit
 #     path, and the launcher points that path at the AppDir helpers. This is the
 #     same relocation approach used by other WebKitGTK AppImages.
 #   - appimage-builder normally patches every ELF to a relative loader so it can
@@ -54,10 +54,10 @@ script:
     ROOT="$(cd "$SOURCE_DIR/../.." && pwd)"
     APPDIR="$TARGET_APPDIR"
     mkdir -p "$APPDIR/usr/bin" \
-             "$APPDIR/usr/lib/chemistry-draw/lib/linux-x86_64" \
+             "$APPDIR/usr/lib/zuro/lib/linux-x86_64" \
              "$APPDIR/usr/share/applications" \
              "$APPDIR/usr/share/icons/hicolor/256x256/apps"
-    install -m755 "$ROOT/target/release/chemistry-draw" "$APPDIR/usr/bin/"
+    install -m755 "$ROOT/target/release/zuro" "$APPDIR/usr/bin/"
     # Tauri launches the sidecars with LD_LIBRARY_PATH replaced by the
     # native-lib directory, which hides the bundled GTK/WebKit libraries. Keep
     # the real binaries under .bin and expose small wrappers that restore the
@@ -68,25 +68,25 @@ script:
       cat > "$APPDIR/usr/bin/$sidecar" <<SIDECAR
     #!/bin/sh
     APPDIR="\${APPDIR:-\$(CDPATH= cd -- "\$(dirname -- "\$0")/../.." && pwd)}"
-    export LD_LIBRARY_PATH="\$APPDIR/usr/lib/x86_64-linux-gnu:\$APPDIR/usr/lib/chemistry-draw/lib/linux-x86_64\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH="\$APPDIR/usr/lib/x86_64-linux-gnu:\$APPDIR/usr/lib/zuro/lib/linux-x86_64\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
     unset LD_PRELOAD
     exec "\$APPDIR/usr/bin/$sidecar.bin" "\$@"
     SIDECAR
       chmod 755 "$APPDIR/usr/bin/$sidecar"
     done
     cp -a "$ROOT/src-tauri/lib/linux-x86_64/." \
-          "$APPDIR/usr/lib/chemistry-draw/lib/linux-x86_64/"
-    cat > "$APPDIR/usr/bin/chemistry-draw-launcher" <<'LAUNCHER'
+          "$APPDIR/usr/lib/zuro/lib/linux-x86_64/"
+    cat > "$APPDIR/usr/bin/zuro-launcher" <<'LAUNCHER'
     #!/bin/sh
     # AppRun execs this launcher instead of the Tauri binary. WebKit helpers are
     # separate processes and Debian's WebKit ignores WEBKIT_EXEC_PATH, so the
     # library's compiled path is patched to this fixed symlink by the recipe.
-    WK_LINK="/tmp/chemistry-draw-webkit"
+    WK_LINK="/tmp/zuro-webkit"
     if [ -e "$WK_LINK" ] || [ -L "$WK_LINK" ]; then
       if [ ! -L "$WK_LINK" ] || [ "$(stat -c %u "$WK_LINK" 2>/dev/null)" != "$(id -u)" ]; then
-        echo "chemistry-draw: $WK_LINK already exists and is not yours." >&2
-        echo "chemistry-draw: it is where WebKit finds its helper processes." >&2
-        echo "chemistry-draw: remove it or run as its owner." >&2
+        echo "zuro: $WK_LINK already exists and is not yours." >&2
+        echo "zuro: it is where WebKit finds its helper processes." >&2
+        echo "zuro: remove it or run as its owner." >&2
         exit 1
       fi
     fi
@@ -102,29 +102,29 @@ script:
     # comes from the host (ADR 0005). Export GDK_BACKEND=x11 to force the X11
     # path if a host's EGL stack misbehaves.
     # If the host EGL stack fails, export WEBKIT_DISABLE_COMPOSITING_MODE=1.
-    exec "$APPDIR/usr/bin/chemistry-draw" "$@"
+    exec "$APPDIR/usr/bin/zuro" "$@"
     LAUNCHER
-    chmod 755 "$APPDIR/usr/bin/chemistry-draw-launcher"
+    chmod 755 "$APPDIR/usr/bin/zuro-launcher"
     install -m755 "$ROOT/src-tauri/icons/128x128@2x.png" \
-          "$APPDIR/usr/share/icons/hicolor/256x256/apps/chemistry-draw.png"
-    cat > "$APPDIR/usr/share/applications/dev.spalax.ChemistryDraw.desktop" <<'DESKTOP'
+          "$APPDIR/usr/share/icons/hicolor/256x256/apps/zuro.png"
+    cat > "$APPDIR/usr/share/applications/dev.spalax.zuro.desktop" <<'DESKTOP'
     [Desktop Entry]
     Type=Application
-    Name=Chemistry Draw
-    Comment=Desktop chemical structure editor
-    Exec=chemistry-draw
-    Icon=chemistry-draw
+    Name=Zuro
+    Comment=Zuro chemical structure editor
+    Exec=zuro
+    Icon=zuro
     Categories=Education;Science;
     Terminal=false
     DESKTOP
 
 AppDir:
   app_info:
-    id: dev.spalax.ChemistryDraw
-    name: chemistry-draw
-    icon: chemistry-draw
+    id: dev.spalax.zuro
+    name: zuro
+    icon: zuro
     version: "{{ VERSION }}"
-    exec: usr/bin/chemistry-draw
+    exec: usr/bin/zuro
     exec_args: "$@"
   apt:
     arch: amd64
@@ -182,7 +182,7 @@ AppDir:
       - libwayland-server0
   runtime:
     preserve:
-      - usr/bin/chemistry-draw-launcher
+      - usr/bin/zuro-launcher
       - usr/bin/indigo-server
       - usr/bin/imago-worker
       - usr/bin/indigo-server.bin
@@ -202,7 +202,7 @@ AppDir:
       # host has (or lacks); the config still reads host fonts.
       FONTCONFIG_PATH: "$APPDIR/etc/fonts"
       FONTCONFIG_FILE: "$APPDIR/etc/fonts/fonts.conf"
-      APPDIR_EXEC_PATH: "$APPDIR/usr/bin/chemistry-draw-launcher"
+      APPDIR_EXEC_PATH: "$APPDIR/usr/bin/zuro-launcher"
   after_runtime:
     # Relocate WebKit's compiled-in helper directory and fail the build if the
     # runtime files the AppImage needs are missing, instead of shipping an
@@ -227,7 +227,7 @@ AppDir:
       import glob, os, sys
       root = sys.argv[1]
       old = b"/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1"
-      new = b"/tmp/chemistry-draw-webkit"
+      new = b"/tmp/zuro-webkit"
       if len(new) > len(old):
           raise SystemExit("relocation path is longer than the original")
       libs = glob.glob(os.path.join(root, "usr/lib/x86_64-linux-gnu/libwebkit2gtk-4.1.so*"))
@@ -251,4 +251,4 @@ AppDir:
 
 AppImage:
   arch: x86_64
-  file_name: "build/packages/chemistry-draw_{{ VERSION }}_amd64.AppImage"
+  file_name: "build/packages/zuro_{{ VERSION }}_amd64.AppImage"

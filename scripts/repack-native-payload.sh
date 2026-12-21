@@ -17,8 +17,8 @@
 # RPM metadata: the rebuilt package keeps the original Name/Version/Release/
 # Epoch-less metadata, summary, license, description and explicit soname
 # requires, but rpmbuild regenerates the implicit capabilities. That normalizes
-# the dependency arch spelling (`chemistry-draw(x86_64)` ->
-# `chemistry-draw(x86-64)`) and emits its own `rpmlib(...)` requirements with
+# the dependency arch spelling (`zuro(x86_64)` ->
+# `zuro(x86-64)`) and emits its own `rpmlib(...)` requirements with
 # `<=` instead of the original `=`. Both spellings are equivalent: rpm's
 # dependency solver canonicalizes the arch qualifier, and `rpmlib(...)` is a
 # build-time capability set that rpmbuild owns. Carrying the original strings
@@ -126,7 +126,7 @@ repack_rpm() {
   summary="$(rpm -qp --qf '%{SUMMARY}' "$PACKAGE")"
   license="$(rpm -qp --qf '%{LICENSE}' "$PACKAGE")"
   group="$(rpm -qp --qf '%{GROUP}' "$PACKAGE")"
-  name="${name:-chemistry-draw}"
+  name="${name:-zuro}"
   version="${version:?could not read package version}"
   release="${release:?could not read package release}"
   arch="${arch:?could not read package architecture}"
@@ -137,7 +137,7 @@ repack_rpm() {
   # `%files` includes a directory recursively, so keep the top-level directory
   # entry and drop the individual files it already covers (rpmbuild warns
   # "File listed twice" otherwise).
-  rpm -qpl "$PACKAGE" | awk -v dir="/usr/lib/chemistry-draw" '
+  rpm -qpl "$PACKAGE" | awk -v dir="/usr/lib/Zuro" '
     $0 == dir { print; next }
     index($0, dir "/") == 1 { next }
     { print }

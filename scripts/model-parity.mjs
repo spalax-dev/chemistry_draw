@@ -2,7 +2,7 @@
 /**
  * Phase D model-parity runner.
  *
- * Runs the frozen `pilot300` split through the Chemistry Draw sidecar and
+ * Runs the frozen `pilot300` split through the Zuro sidecar and
  * compares it with the decimer-onnx-toolchain's frozen predictions on the same
  * IDs. See `docs/benchmarks/model-parity.md` for the protocol and
  * `docs/verification.md` §2 "Model parity pilot (Phase D)" for the checklist.

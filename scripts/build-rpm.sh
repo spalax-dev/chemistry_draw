@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 # Packaging builds share the same Docker volumes (cargo-target-cache) and the
 # same target/release/bundle path, so concurrent runs delete each other's
 # temporary files. Serialize them.
-LOCK_FILE="${TMPDIR:-/tmp}/chemistry-draw-packaging.lock"
+LOCK_FILE="${TMPDIR:-/tmp}/zuro-packaging.lock"
 exec 9>"$LOCK_FILE"
 if ! flock -n 9; then
   echo "==> Another packaging build is running; waiting for it to finish..."

@@ -362,12 +362,12 @@ test("the repack reads RPM metadata without eval", () => {
 });
 
 test("the repack fails cleanly when the builder runtime is missing", () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "chemistry-draw-repack-"));
+  const root = mkdtempSync(path.join(os.tmpdir(), "zuro-repack-"));
   const scriptDir = path.join(root, "scripts");
   mkdirSync(scriptDir, { recursive: true });
   copyFileSync(path.join(ROOT, REPACK), path.join(scriptDir, path.basename(REPACK)));
   mkdirSync(path.join(root, "src-tauri", "lib", "linux-x86_64"), { recursive: true });
-  const packagePath = path.join(root, "chemistry-draw.deb");
+  const packagePath = path.join(root, "zuro.deb");
   writeFileSync(packagePath, "not a real package");
 
   try {
@@ -401,7 +401,7 @@ function guardOutput(result) {
 // The builder provides the `.so -> .so.1 -> .so.1.31.0` chain: one regular
 // file plus two symlinks.
 function makeOrtChainDir() {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "chemistry-draw-ort-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "zuro-ort-"));
   const real = `libonnxruntime.so.${ORT_VERSION}`;
   writeFileSync(path.join(dir, real), "not a real library");
   symlinkSync(real, path.join(dir, "libonnxruntime.so.1"));

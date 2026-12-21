@@ -73,6 +73,6 @@ jobs:
       - name: Upload NSIS installer
         uses: actions/upload-artifact@v7
         with:
-          name: chemistry-draw-windows-nsis
+          name: zuro-windows-nsis
           path: target/release/bundle/nsis/*.exe
           if-no-files-found: error

@@ -822,10 +822,112 @@ libfuse2 on the host)` line means the runtime was not the pinned static one.
 - The AppImage is self-contained: it bundles GTK3, WebKitGTK 4.1, the WebKit
   helpers and the X11/Wayland client libraries from the Debian 12 base, and
   leaves the GPU driver stack to the host.
-- `.deb`/`.rpm` install into `/usr/bin` and `/usr/lib/zuro`.
+- `.deb`/`.rpm` install into `/usr/bin` and `/usr/lib/Zuro` (Tauri's
+  product-name resource directory); the AppImage uses `/usr/lib/zuro`.
 - No `libstdc++`/`libgcc_s` inside any artifact.
 - No bundled `libfontconfig*`, `libfreetype*`, `libexpat*`, `libpng*` or
   `libbrotli*` inside any artifact: the distribution provides them.
+
+### Zuro packaging smoke-test matrix (US-002, ACT-07)
+
+The rebrand ships the product as **Zuro**: package and binary name `zuro`,
+bundle identifier `dev.spalax.zuro`, and desktop entries named for the target
+(`dev.spalax.zuro.desktop` for PKGBUILD/AppImage, Tauri's `Zuro.desktop` for
+the `.deb`/`.rpm` bundles) with `Name=Zuro`, `Exec=zuro`, `Icon=zuro`. The
+repository URL (`github.com/spalax-dev/chemistry_draw`)
+and the model URL (`huggingface.co/spalax-dev/chemistry-draw-ocsr`) stay
+unchanged, and the Ketcher (EPAM, Apache-2.0), Indigo (Apache-2.0) and model
+provenance attribution stays in the packaging metadata (`PKGBUILD`,
+`src-tauri/tauri.conf.json`, `LICENSE`, `NOTICE`).
+
+**Breaking-change notes.** The Zuro rebrand is a breaking release under the
+SemVer/release-please policy: the final story commit uses `feat!` and a
+`BREAKING CHANGE:` footer, and the release notes call out the new name,
+identifier `dev.spalax.zuro`, app-data path move, non-destructive first-run
+migration from `dev.spalax.ChemistryDraw`, the `zuro.recent` key (with a
+one-time legacy `chemistry-draw.recent` fallback), the Trazo logo and the
+Ultramar palette. There is no compatibility alias for the old identifier or
+paths; the first-run copy is the only bridge, and the legacy app-data stays
+intact. `CHANGELOG.md` and `docs/generated/` are never hand-edited.
+
+| Target        | Artifact / entry                                                 | Checks to run                                                                                                                                                                                                                                                         | Linux status (this environment)                           | Windows status                     |
+| ------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------- |
+| Debian/Ubuntu | `Zuro_<version>_amd64.deb`                                       | `dpkg-deb -I`, `dpkg-deb -c` for `/usr/bin/zuro`, `/usr/bin/indigo-server`, `/usr/lib/Zuro/...`, `/usr/share/applications/Zuro.desktop`; `ldd` sidecar (no `not found`/bundled `libstdc++`); packaged sidecar smoke; install/uninstall; save/export/model/recognition | rebuilt and inspected; see ACT-07 evidence below          | n/a                                |
+| Fedora/RHEL   | `Zuro-<version>-1.x86_64.rpm`                                    | `rpm -qpi`, `rpm -qpl`, `rpm -qpR`; same payload, desktop entry, binary, dependency and uninstall checks as the `.deb`                                                                                                                                                | rebuilt and inspected; see ACT-07 evidence below          | n/a                                |
+| AppImage      | `zuro_<version>_amd64.AppImage`                                  | `scripts/verify-appimage.sh`; extract and inspect `usr/bin/zuro`, icon, `dev.spalax.zuro.desktop`, `Name=Zuro`; launch smoke where display allows; confirm no WebKit/Imago/OpenCV payload leakage                                                                     | rebuilt and static checks run; recall headless GUI limits | n/a                                |
+| Arch          | `PKGBUILD` (`pkgname=zuro`)                                      | static review: `target/release/zuro`, `/usr/lib/zuro`, `dev.spalax.zuro.desktop`, `Name=Zuro`, `Exec=/usr/lib/zuro/zuro`, `Icon=zuro`, repository URL/license preserved                                                                                               | metadata checked; `makepkg` not available on this host    | n/a                                |
+| Windows NSIS  | `Zuro_<version>_x64-setup.exe` (CI artifact `zuro-windows-nsis`) | CI `windows` job (`.github/actions/windows-build`) builds the installer, sidecar smoke, and uploads `zuro-windows-nsis`; packaged installer install/first-run/save/export/model/recognition/uninstall must be verified on Windows                                     | **pending — Windows-only**, cannot run on this Linux host | **pending** on a Windows host / CI |
+
+The full interactive packaged smoke (install, first-run migration, save/export,
+model flow, recognition, uninstall) is recorded with exact commands and
+observed output in the ACT-07 close evidence; anything that cannot run in a
+headless Linux environment is listed as pending above rather than marked done.
+
+#### ACT-07 packaging smoke evidence (2026-12-21, Linux)
+
+- `bash scripts/build-image.sh --no-cache` rebuilt the Debian 12
+  `chemistry-builder` image (the previous image shipped `libimago`/OpenCV and
+  the packaging guard correctly refused it).
+- `bash scripts/build-packages.sh` built, repacked and copied:
+  - `build/packages/Zuro_0.1.8_amd64.deb` — 29,552,138 bytes;
+  - `build/packages/Zuro-0.1.8-1.x86_64.rpm` — 29,686,279 bytes;
+  - `build/packages/zuro_0.1.8_amd64.AppImage` — 27,871,736 bytes.
+- Debian control: `Package: zuro`, `Version: 0.1.8`, `Maintainer: Zuro
+Contributors`, Ketcher (Apache 2.0, EPAM Systems) and Indigo attribution in
+  the long description, `Depends: libgl1, libstdc++6, libwebkit2gtk-4.1-0,
+libgtk-3-0`.
+- RPM metadata: `Name: zuro`, `Version: 0.1.8`, `Release: 1`,
+  `License: Apache-2.0`, same Ketcher/Indigo description.
+- Both packages install `/usr/bin/zuro`, `/usr/bin/indigo-server`,
+  `/usr/lib/Zuro/lib/linux-x86_64/{libindigo.so,libindigo-renderer.so,
+libonnxruntime.so -> libonnxruntime.so.1 -> libonnxruntime.so.1.31.0}`,
+  `/usr/share/applications/Zuro.desktop` (`Name=Zuro`, `Exec=zuro`,
+  `Icon=zuro`) and `zuro.png` icons. No `libimago`, OpenCV, `.onnx`, `models/`,
+  `manifest.json`, bundled `libstdc++` or `libgcc_s` was found in either
+  payload.
+- `ldd` on `/usr/bin/zuro` resolves host GTK/WebKit/libstdc++; `ldd` on the
+  packaged `indigo-server` with `LD_LIBRARY_PATH=/usr/lib/Zuro/lib/linux-x86_64`
+  resolves `libindigo` and `libindigo-renderer` from the package, with no
+  `not found`.
+- Install/uninstall smoke in temporary roots passed for both formats
+  (`dpkg --root ... -i/-r` and `rpm --root ... --nodeps -i/-e`), confirming
+  the binary, desktop entry and `libonnxruntime.so.1.31.0` install and are
+  removed cleanly.
+- Packaged sidecar smoke with an empty model root (extracted `.deb` and
+  AppImage payloads): `/v2/health` and `/v2/info` returned `200` with
+  `version: 0.1.8`, `indigo_version` `1.49.0.0-g92d2821...` and
+  `imago_versions: []`; `/v2/models` returned `ready: false`,
+  `manifest_present: false`, `installed_bytes: 0`, `total_bytes: 323987190`,
+  `download.state: "idle"`.
+- Packaged sidecar with the repository model root and packaged ORT library:
+  `/v2/models` returned `ready: true`, `installed_bytes: 323987190`,
+  `download.state: "ready"`; `/v2/info` advertised `imago_versions:
+["local-ocsr"]`; `POST /v2/imago/uploads` with `caffeine.png` polled to
+  `state: "SUCCESS"` with a V2000 molfile (`14 15`, `M  END`).
+- AppImage extraction: `usr/bin/zuro`, `usr/bin/indigo-server`,
+  `usr/lib/zuro/lib/linux-x86_64/*`, `zuro.png`, `.DirIcon`,
+  `dev.spalax.zuro.desktop` (`Name=Zuro`, `Exec=zuro`, `Icon=zuro`) and
+  `AppRun` executing `usr/bin/zuro`; the packaged AppImage sidecar also
+  answered `/v2/health` with `version: 0.1.8`.
+- **Known pre-existing develop gap:** `scripts/verify-appimage.sh` stops with
+  `AppRun.env is missing from the AppDir` because this 1.x develop branch still
+  builds the minimal `make-appimage.sh` AppDir while the verifier was ported
+  from `main` for the self-contained appimage-builder layout (merge `6dd038b`
+  left the 0.x AppImage path on develop). The static checks it did run were
+  `[ OK ] runtime is statically linked` and `[ OK ] Wayland client stack left to
+the host`. Porting the self-contained AppImage path belongs to the US-11/US-104
+  follow-up on 1.x, not to the rebrand.
+- **Pending (cannot run in this headless Linux environment):**
+  - Windows NSIS rebuild, installer install/uninstall and packaged GUI smoke
+    (`windows` CI job / `.github/actions/windows-build` artifact
+    `zuro-windows-nsis`).
+  - Packaged GUI interactive pass: first launch, legacy `dev.spalax.ChemistryDraw`
+    first-run migration, Save/Save As `.ket` and Export dialogs, model setup
+    dialog download/verify and recognition from the canvas (the packaged
+    sidecar recognition path above is verified; the WebView dialogs and canvas
+    are not).
+  - Arch `PKGBUILD` build (`makepkg` is not installed on this host); its static
+    metadata is covered by `scripts/lib/zuro-packaging.test.mjs`.
 
 ---
 

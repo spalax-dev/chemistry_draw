@@ -112,7 +112,7 @@ function runGuardWithAllowlist(source, dirs) {
 }
 
 function makeTempDir(files) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "chemistry-draw-native-libs-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "zuro-native-libs-"));
   for (const file of files) {
     writeFileSync(path.join(dir, file), "not a real library");
   }
@@ -280,7 +280,7 @@ test("the allowlist accepts a bundle identical to the builder image", () => {
 });
 
 test("the guard warns about a missing directory but passes a clean one", () => {
-  const parent = mkdtempSync(path.join(os.tmpdir(), "chemistry-draw-native-libs-"));
+  const parent = mkdtempSync(path.join(os.tmpdir(), "zuro-native-libs-"));
   const missing = path.join(parent, "does-not-exist");
   const clean = makeTempDir(["libindigo.so"]);
   try {

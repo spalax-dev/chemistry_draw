@@ -1,10 +1,10 @@
 # Maintainer: Spalax-dev <jorge@spalax.dev>
 # Contributor: Spalax-dev
 
-pkgname=chemistry-draw
+pkgname=zuro
 pkgver=0.1.0
 pkgrel=1
-pkgdesc="Desktop chemical structure editor — Ketcher wrapper with native Indigo backend"
+pkgdesc="Zuro chemical structure editor — unofficial Ketcher wrapper with native Indigo backend"
 arch=('x86_64')
 url="https://github.com/spalax-dev/chemistry_draw"
 license=('Apache-2.0')
@@ -46,7 +46,7 @@ build() {
     pnpm build
 
     # Build Tauri app
-    cargo build --release -p chemistry-draw
+    cargo build --release -p zuro
 }
 
 package() {
@@ -54,7 +54,7 @@ package() {
 
     local dest="${pkgdir}/usr/lib/${pkgname}"
 
-    install -Dm755 "target/release/chemistry-draw" "${dest}/chemistry-draw"
+    install -Dm755 "target/release/zuro" "${dest}/zuro"
     install -Dm755 "target/release/indigo-server" "${dest}/indigo-server"
     install -Dm644 "target/release/indigo-server-x86_64-unknown-linux-gnu" "${dest}/indigo-server-x86_64-unknown-linux-gnu"
 
@@ -66,13 +66,13 @@ package() {
     install -Dm644 "src-tauri/icons/icon.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/${pkgname}.png"
 
     mkdir -p "${pkgdir}/usr/share/applications"
-    cat > "${pkgdir}/usr/share/applications/${pkgname}.desktop" <<EOF
+    cat > "${pkgdir}/usr/share/applications/dev.spalax.zuro.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Chemistry Draw
+Name=Zuro
 Comment=${pkgdesc}
-Exec=/usr/lib/${pkgname}/chemistry-draw
-Icon=${pkgname}
+Exec=/usr/lib/zuro/zuro
+Icon=zuro
 Categories=Education;Chemistry;Science;
 Terminal=false
 EOF
