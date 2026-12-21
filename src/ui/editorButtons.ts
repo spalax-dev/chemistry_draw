@@ -8,7 +8,9 @@ import type { ButtonsConfig } from "ketcher-react";
  *
  * `recognize` is deliberately **not** hidden: the app uses Ketcher's built-in
  * Recognize Molecule dialog for the local ONNX/OCSR flow. The unused Imago
- * version selector inside that dialog is hidden by `src/overrides.css`.
+ * version selector inside that dialog is hidden by `src/ui/overrides.css`.
+ * Ketcher's compiled teal accent palette is mapped onto the Ultramar CSS
+ * variables in the same stylesheet (ADR 0016, `docs/conventions.md` §6.2).
  *
  * The cast is required because Ketcher's `ButtonName` union omits `save`, while
  * its runtime reads `options.buttons.save.hidden` (`isHidden`) and

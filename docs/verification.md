@@ -98,10 +98,10 @@ Windows changes are validated by the `windows` job in
 
 The release model root is the Tauri app data directory:
 
-| Platform | Model root                                                                    |
-| -------- | ----------------------------------------------------------------------------- |
-| Linux    | `~/.local/share/dev.spalax.ChemistryDraw/models` (`$XDG_DATA_HOME` respected) |
-| Windows  | `%APPDATA%\dev.spalax.ChemistryDraw\models`                                   |
+| Platform | Model root                                                           |
+| -------- | -------------------------------------------------------------------- |
+| Linux    | `~/.local/share/dev.spalax.zuro/models` (`$XDG_DATA_HOME` respected) |
+| Windows  | `%APPDATA%\dev.spalax.zuro\models`                                   |
 
 `CHEMISTRY_MODELS_DIR` overrides it and the host logs `model root = ...` at
 startup. The release host creates the app-data model root before spawning the
@@ -339,9 +339,9 @@ gated/manual smoke.
 
    ```bash
    V=0.1.7
-   DEB=build/packages/chemistry-draw_${V}_amd64.deb
-   RPM=build/packages/chemistry-draw-${V}-1.x86_64.rpm
-   APPIMAGE=build/packages/chemistry-draw_${V}_amd64.AppImage
+   DEB=build/packages/zuro_${V}_amd64.deb
+   RPM=build/packages/zuro-${V}-1.x86_64.rpm
+   APPIMAGE=build/packages/zuro_${V}_amd64.AppImage
 
    mkdir -p build/appimage
    APPIMAGE=$(realpath "$APPIMAGE")
@@ -378,7 +378,7 @@ gated/manual smoke.
 
    ```bash
    CLEAN=$(mktemp -d)
-   export LD_LIBRARY_PATH=$PWD/build/appimage/squashfs-root/usr/lib/chemistry-draw/lib/linux-x86_64
+   export LD_LIBRARY_PATH=$PWD/build/appimage/squashfs-root/usr/lib/zuro/lib/linux-x86_64
    INDIGO_PORT=19321 INDIGO_NO_PARENT_WATCHDOG=1 \
      CHEMISTRY_MODELS_DIR=$CLEAN \
      ./build/appimage/squashfs-root/usr/bin/indigo-server &
@@ -442,7 +442,7 @@ gated/manual smoke.
    CLEAN_DATA=$(mktemp -d)
    XDG_DATA_HOME=$CLEAN_DATA ./build/appimage/squashfs-root/AppRun
    # or: XDG_DATA_HOME=$CLEAN_DATA \
-   #   ./build/packages/chemistry-draw_0.1.7_amd64.AppImage
+   #   ./build/packages/zuro_0.1.7_amd64.AppImage
    ```
 
    1. **First launch.** The **Models** dialog opens automatically after the
@@ -450,13 +450,13 @@ gated/manual smoke.
       lists both families and sizes, shows `Not installed` and `idle`, and no
       artifact request is made; there is no **Licenses and source** block or
       source URL. Recognize is disabled (`/v2/info` is `[]`).
-      `$CLEAN_DATA/dev.spalax.ChemistryDraw/` exists and `models/` is empty.
+      `$CLEAN_DATA/dev.spalax.zuro/` exists and `models/` is empty.
    2. **Later and reopen.** **Later** closes it; the app draws, runs Layout and
       saves a `.ket` file. **Models** reopens the same state and the dialog does
       not reopen by itself.
    3. **Download → ready.** Draw a structure, click **Download**: progress is
       polled in the dialog; at the end it is ready with 323,987,190 installed
-      bytes and `$CLEAN_DATA/dev.spalax.ChemistryDraw/models/manifest.json`,
+      bytes and `$CLEAN_DATA/dev.spalax.zuro/models/manifest.json`,
       and the **Models** control disappears from the toolbar.
       **Recognize enables without a restart**: the structure, selection and
       undo history are intact (no remount). Use **Recognize Molecule** with
@@ -490,9 +490,31 @@ gated/manual smoke.
 
 ### Logs
 
-- `~/.local/share/dev.spalax.ChemistryDraw/logs/chemistry-draw.log` exists.
+- `~/.local/share/dev.spalax.zuro/logs/zuro.log` exists.
 - It contains `[frontend] session start` and `[indigo-server]` lines.
 - Panics include a file:line location.
+
+### Zuro identity and legacy migration (US-002)
+
+The product is Zuro (`dev.spalax.zuro`) with the Trazo logo and Ultramar accent
+palette (`#4338CA`); the window title, backstage top bar and About section show
+Zuro, and the package/binary/desktop entry are named `zuro`.
+
+- **First-run migration.** With only a legacy `dev.spalax.ChemistryDraw`
+  directory present (recovery snapshots under `recovery/tabs/` and the model
+  store under `models/`, including `manifest.json`), launch Zuro with a fresh
+  `XDG_DATA_HOME`: the files appear under `dev.spalax.zuro`, the legacy
+  directory stays intact, the tab set restores and the installed models are
+  ready without re-downloading. A second launch copies nothing new and does not
+  overwrite existing files; a cleared legacy snapshot is not resurrected and
+  `previews/` are not migrated. A missing, partial or corrupt legacy source is
+  skipped, and a migration I/O failure is logged without blocking startup.
+- **Recent list.** A fresh `zuro.recent` key is written for new entries; when it
+  is absent, an existing `chemistry-draw.recent` list is read once and promoted
+  to `zuro.recent` while the legacy key stays untouched.
+- **Logs.** `<appDataDir>/logs/zuro.log` is created under
+  `~/.local/share/dev.spalax.zuro` on Linux (or the OS app-data convention on
+  other platforms).
 
 ### Chemistry behaviour
 
@@ -965,8 +987,8 @@ Run against the desktop build (`task run`) with the developer console open.
 > restart"; the recovery steps below describe the 0.x baseline.
 
 Run against the desktop build (`task run`), not the browser, except where the
-fallback is stated. `<appDataDir>` is `~/.local/share/dev.spalax.ChemistryDraw`
-on Linux and `%APPDATA%\dev.spalax.ChemistryDraw` on Windows.
+fallback is stated. `<appDataDir>` is `~/.local/share/dev.spalax.zuro`
+on Linux and `%APPDATA%\dev.spalax.zuro` on Windows.
 
 1. **Save an unsaved document.** Draw a structure, press `Ctrl+S`. A Save As
    dialog appears with `untitled.ket`. Choose a directory: the file exists,
@@ -1060,7 +1082,7 @@ Run against the desktop build (`task run`) unless a step says browser.
    and inherit their colour; the app never paints a fixed icon colour.
    - **Default:** each glyph is the same grey as Ketcher's own icons
      (`#333333`), with no lighter, darker or thicker icon among the buttons.
-   - **Hover:** hovering a button turns its glyph Ketcher's teal (`#167782`)
+   - **Hover:** hovering a button turns its glyph Ultramar (`#4338CA`)
      together with the button; moving away restores the grey.
    - **Active:** pressing a button shows the same active-state colour as a
      native icon pressed at the same time.
@@ -1105,7 +1127,7 @@ Run against the desktop build (`task run`) unless a step says browser.
 
 - AppImage extracts to a minimal AppDir: only our libraries, no GTK/WebKit/
   Wayland.
-- `.deb`/`.rpm` install into `/usr/bin` and `/usr/lib/chemistry-draw`.
+- `.deb`/`.rpm` install into `/usr/bin` and `/usr/lib/zuro`.
 - No `libstdc++`/`libgcc_s` inside any artifact.
 - No bundled `libfontconfig*`, `libfreetype*`, `libexpat*`, `libpng*` or
   `libbrotli*` inside any artifact: the distribution provides them.
@@ -1117,9 +1139,9 @@ Run against the desktop build (`task run`) unless a step says browser.
 
   ```bash
   V=0.1.6
-  DEB=build/packages/chemistry-draw_${V}_amd64.deb
-  RPM=build/packages/chemistry-draw-${V}-1.x86_64.rpm
-  APPIMAGE=build/packages/chemistry-draw_${V}_amd64.AppImage
+  DEB=build/packages/zuro_${V}_amd64.deb
+  RPM=build/packages/zuro-${V}-1.x86_64.rpm
+  APPIMAGE=build/packages/zuro_${V}_amd64.AppImage
 
   # Non-vacuity: the payload really contains the sidecar.
   ar p "$DEB" data.tar.gz | tar -tz | grep usr/bin/indigo-server >/dev/null
@@ -1169,7 +1191,7 @@ output, exit 0); a stale builder image fails there before bundling. `ldd` and
 `readelf -d` on the packaged sidecar show no ONNX Runtime:
 
 ```bash
-export LD_LIBRARY_PATH=$PWD/build/appimage/squashfs-root/usr/lib/chemistry-draw/lib/linux-x86_64
+export LD_LIBRARY_PATH=$PWD/build/appimage/squashfs-root/usr/lib/zuro/lib/linux-x86_64
 ldd build/appimage/squashfs-root/usr/bin/indigo-server | grep -c libonnxruntime      # 0
 readelf -d build/appimage/squashfs-root/usr/bin/indigo-server | grep -i onnxruntime  # nothing
 ```
@@ -1180,7 +1202,7 @@ the packaged directory through `LD_LIBRARY_PATH` (the release host points
 `ORT_DYLIB_PATH` at the same directory).
 
 ```bash
-LD_LIBRARY_PATH=$PWD/build/appimage/squashfs-root/usr/lib/chemistry-draw/lib/linux-x86_64 \
+LD_LIBRARY_PATH=$PWD/build/appimage/squashfs-root/usr/lib/zuro/lib/linux-x86_64 \
   CHEMISTRY_MODELS_DIR=$PWD/models \
   ./build/appimage/squashfs-root/usr/bin/indigo-server &
 curl -s -o /tmp/classify.json -w '%{http_code}\n' \

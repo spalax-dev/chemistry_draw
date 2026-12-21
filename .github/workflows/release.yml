@@ -117,7 +117,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
-          name: chemistry-draw-packages
+          name: zuro-packages
           path: build/packages/*
           if-no-files-found: error
 
@@ -153,6 +153,6 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
-          name: chemistry-draw-windows-nsis
+          name: zuro-windows-nsis
           path: target/release/bundle/nsis/*.exe
           if-no-files-found: error

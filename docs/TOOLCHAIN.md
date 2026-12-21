@@ -379,13 +379,13 @@ What the recipe bundles:
   `WebKitNetworkProcess` and `WebKitGPUProcess`. Debian's WebKit is built
   without developer mode, so it ignores `WEBKIT_EXEC_PATH` and uses the
   compiled helper directory. The recipe rewrites that string in the bundled
-  `libwebkit2gtk-4.1.so.0` to `/tmp/chemistry-draw-webkit`, and the launcher
+  `libwebkit2gtk-4.1.so.0` to `/tmp/zuro-webkit`, and the launcher
   points that path at the AppDir. `WEBKIT_EXEC_PATH` is still exported for
   builds/distros that honor it. The helpers keep their absolute
   `/lib64/ld-linux-x86-64.so.2` (they are excluded from appimage-builder's
   relative-loader patching) because WebKit spawns them from an arbitrary cwd;
   they run on the documented glibc 2.36+ floor.
-- The launcher owns a fixed `/tmp/chemistry-draw-webkit` symlink and refuses to
+- The launcher owns a fixed `/tmp/zuro-webkit` symlink and refuses to
   reuse one owned by another user, because a shared fixed path is the only
   relocation point a compiled-in WebKit path can use. A second concurrent
   AppImage mount by the same user replaces the symlink; WebKit spawns its

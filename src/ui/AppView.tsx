@@ -22,6 +22,7 @@ import {
 } from "./dialogs/DocumentDialogs";
 import { ModelSetupDialog } from "./dialogs/ModelSetupDialog";
 import { EDITOR_BUTTONS } from "./editorButtons";
+import { PALETTE_CSS } from "./paletteCss";
 import { CUSTOM_BUTTONS, TOOLBAR_ICON_STYLES } from "./toolbarIcons";
 import { FileMenu } from "./menu/FileMenu";
 import { TabStrip } from "./tabs/TabStrip";
@@ -95,6 +96,7 @@ export function AppView({ shell }: AppViewProps) {
 
   return (
     <>
+      <style>{PALETTE_CSS}</style>
       <style>{TOOLBAR_ICON_STYLES}</style>
       <div
         style={{

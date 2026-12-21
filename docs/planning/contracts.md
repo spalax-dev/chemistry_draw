@@ -1,13 +1,14 @@
 # Contracts
 
-> The promises between the parts of Chemistry Draw. If two components are built
-> or changed independently, their contract lives here.
+> The promises between the parts of Zuro. If two components are built or changed
+> independently, their contract lives here.
 > [`docs/architecture.md`](../architecture.md) is the detailed reference; this
 > document is the human-readable contract map.
 >
 > **Reconstructed from the code and the existing docs on 2026-11-21.** Updated
-> for the US-01 port of the `main` 0.1.8 backstage/file workflow (ADR 0009); the
-> sidecar and model contracts are unchanged.
+> for the US-01 port of the `main` 0.1.8 backstage/file workflow (ADR 0009) and
+> for the US-002 Zuro identity contract (ADR 0016); the sidecar and model
+> contracts are unchanged apart from the identity migration and storage keys.
 >
 > Sources: `docs/architecture.md` §5 (backstage, tabs, documents), §6 (API
 > surface), §7 (ONNX and models) and §8–§9 (native libraries and packaging);
@@ -18,20 +19,21 @@
 
 ## 1. Contract inventory
 
-| Contract                   | Producer                       | Consumer                         | Transport                                    | Version             |
-| -------------------------- | ------------------------------ | -------------------------------- | -------------------------------------------- | ------------------- |
-| Sidecar HTTP API           | `indigo-server`                | Ketcher webview; support tooling | HTTP/1.1 on `127.0.0.1:<port>`               | `/v2`               |
-| Model catalog and manifest | Sidecar (compiled + generated) | Sidecar registry; setup UI       | Embedded JSON + `<model root>/manifest.json` | schema 1            |
-| Ketcher job protocol       | Sidecar (shim)                 | Ketcher `RemoteStructService`    | HTTP POST + poll (`/v2/imago/uploads`)       | Ketcher 3.21        |
-| Tauri IPC commands         | Tauri host                     | Ketcher webview                  | `invoke` over Tauri IPC                      | Tauri v2            |
-| Host ↔ sidecar process     | Tauri host                     | `indigo-server`                  | Spawn, environment, stdout, stdin            | —                   |
-| Sidecar ↔ Indigo           | `libindigo` / renderer         | `ffi/`                           | C ABI                                        | Indigo platform pin |
-| Sidecar ↔ ONNX Runtime     | ONNX Runtime 1.31.0            | `service/ml/` through `ort`      | Dynamic library load (`ORT_DYLIB_PATH`)      | `api-31`            |
-| Model download             | Hugging Face                   | Sidecar downloader               | HTTPS GET with `Range`                       | pinned by catalog   |
-| Document format            | Ketcher                        | User, fs plugin, tabs            | `.ket` (UTF-8 JSON), one per tab             | Ketcher-owned       |
-| Tab workspace              | Ketcher webview                | User; File menu; backstage       | Tab strip + one mounted editor               | 1.x                 |
-| Recovery snapshots         | Ketcher webview                | Next launch                      | `<appDataDir>/recovery/tabs/` files          | 1.x                 |
-| Recent documents list      | Ketcher webview                | File menu; backstage Open        | `localStorage` JSON array                    | —                   |
+| Contract                   | Producer                       | Consumer                         | Transport                                                                       | Version             |
+| -------------------------- | ------------------------------ | -------------------------------- | ------------------------------------------------------------------------------- | ------------------- |
+| Sidecar HTTP API           | `indigo-server`                | Ketcher webview; support tooling | HTTP/1.1 on `127.0.0.1:<port>`                                                  | `/v2`               |
+| Model catalog and manifest | Sidecar (compiled + generated) | Sidecar registry; setup UI       | Embedded JSON + `<model root>/manifest.json`                                    | schema 1            |
+| Ketcher job protocol       | Sidecar (shim)                 | Ketcher `RemoteStructService`    | HTTP POST + poll (`/v2/imago/uploads`)                                          | Ketcher 3.21        |
+| Tauri IPC commands         | Tauri host                     | Ketcher webview                  | `invoke` over Tauri IPC                                                         | Tauri v2            |
+| Host ↔ sidecar process     | Tauri host                     | `indigo-server`                  | Spawn, environment, stdout, stdin                                               | —                   |
+| Sidecar ↔ Indigo           | `libindigo` / renderer         | `ffi/`                           | C ABI                                                                           | Indigo platform pin |
+| Sidecar ↔ ONNX Runtime     | ONNX Runtime 1.31.0            | `service/ml/` through `ort`      | Dynamic library load (`ORT_DYLIB_PATH`)                                         | `api-31`            |
+| Model download             | Hugging Face                   | Sidecar downloader               | HTTPS GET with `Range`                                                          | pinned by catalog   |
+| Document format            | Ketcher                        | User, fs plugin, tabs            | `.ket` (UTF-8 JSON), one per tab                                                | Ketcher-owned       |
+| Tab workspace              | Ketcher webview                | User; File menu; backstage       | Tab strip + one mounted editor                                                  | 1.x                 |
+| Recovery snapshots         | Ketcher webview                | Next launch                      | `<appDataDir>/recovery/tabs/` files under `dev.spalax.zuro`                     | 1.x                 |
+| Recent documents list      | Ketcher webview                | File menu; backstage Open        | `localStorage["zuro.recent"]` JSON array                                        | —                   |
+| App-data identity          | Tauri host + webview           | Next launch; model store         | `<app_data>` for `dev.spalax.zuro`; legacy `dev.spalax.ChemistryDraw` migration | ADR 0016            |
 
 A contract without a consumer is not a contract; delete it.
 
@@ -343,9 +345,11 @@ Pinned models and artifacts:
 
 Every artifact URL is
 `https://huggingface.co/spalax-dev/chemistry-draw-ocsr/resolve/main/<path>`; the
-total is 323,987,190 B (309.0 MiB). `CHEMISTRY_MODEL_CATALOG` is a support
-override and is never set by a release build; an unreadable/invalid override is
-an actionable `500` on the model routes while Indigo keeps serving.
+total is 323,987,190 B (309.0 MiB). The repository name is intentionally
+preserved by the Zuro rebrand (ADR 0016): pinned URLs, sizes and hashes do not
+change. `CHEMISTRY_MODEL_CATALOG` is a support override and is never set by a
+release build; an unreadable/invalid override is an actionable `500` on the
+model routes while Indigo keeps serving.
 
 ### 4.2 Manifest
 
@@ -440,7 +444,15 @@ ADR 0009. The rules that must not be broken are:
 - **Recovery snapshots are per tab:** `<appDataDir>/recovery/tabs/<id>.ket`
   (structure), `<id>.json` (`{ name, path, savedAt, dirty }`, written last) and
   `index.json` (`{ order, activeId }`, written last after structural changes).
-  A `.ket` without matching metadata is never restored.
+  A `.ket` without matching metadata is never restored. `<appDataDir>` is the
+  `dev.spalax.zuro` app-data directory.
+- **Legacy app-data migration (ADR 0016):** before model-root resolution on
+  first run, the Tauri host copies the legacy `dev.spalax.ChemistryDraw`
+  `recovery/tabs/` snapshots and model store (artifacts and `manifest.json`)
+  into the `dev.spalax.zuro` directory. The copy is non-destructive (legacy
+  stays intact) and idempotent; existing new files win, missing/partial legacy
+  data is skipped, cleared snapshots are not resurrected, and failure is logged
+  and non-fatal with a retry on the next launch. Previews are not migrated.
 - Autosave schedules only the active tab (about 2 s debounce plus a 30 s
   interval), never while clean, never clears `dirty` and never touches `path`.
   A tab switch flushes the outgoing tab immediately. Save/Open/New rewrite the
@@ -484,11 +496,18 @@ ADR 0009. The rules that must not be broken are:
   New, Export and Models as a second entry point to the same tab-aware commands;
   Models opens the real setup dialog. Errors use the in-app `ErrorDialog` and
   `NoticeDialog`, never a native message box.
-- **Recent documents:** `localStorage["chemistry-draw.recent"]`, absolute `.ket`
-  paths, newest first, deduplicated and capped at 10. Recorded on a successful
-  Open…, Save and Save As; a missing entry is pruned with an in-app error and
-  never creates a tab. Unavailable or full storage degrades to an in-memory list
-  for the session (or no list when unavailable).
+- **Recent documents:** `localStorage["zuro.recent"]`, absolute `.ket` paths,
+  newest first, deduplicated and capped at 10. If the new key is absent, the
+  legacy `chemistry-draw.recent` list is read as a fallback and promoted to
+  `zuro.recent`; writes always use the new key and the legacy key is left
+  untouched. Recorded on a successful Open…, Save and Save As; a missing entry
+  is pruned with an in-app error and never creates a tab. Unavailable or full
+  storage degrades to an in-memory list for the session (or no list when
+  unavailable).
+- **Identity and About:** the product name is **Zuro** (`package.json`,
+  window title, packaging); About reads `package.json` and `/v2/info` and keeps
+  Ketcher (EPAM, Apache 2.0), Indigo and model provenance attribution.
+  External model URLs and GitHub repository URLs stay unchanged (ADR 0016).
 - The aliased `file-saver` routes a `.ket` blob to document save and every other
   extension to the export dialog, leaving the tab's `path` and `format`
   untouched.
@@ -517,11 +536,11 @@ surface is exactly the file pickers: `dialog:allow-open` and
 `dialog:default` set, because the app owns its dialogs (ADR 0010,
 `docs/conventions.md` §6).
 
-| Scope         | Grants                                | Why                                                                                            |
-| ------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `$APPDATA/**` | the app data directory                | Per-tab snapshots (`recovery/tabs/`) and previews are written without a dialog                 |
-| `$HOME/**`    | the user's home directory recursively | A document reopened in a later session, or restored from a snapshot, is saved without a dialog |
-| runtime       | one picked file/directory             | Dialog `open`/`save` grants that path for the session                                          |
+| Scope         | Grants                                   | Why                                                                                                                                  |
+| ------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `$APPDATA/**` | the `dev.spalax.zuro` app-data directory | Per-tab snapshots (`recovery/tabs/`) and previews are written without a dialog; legacy migration runs in the host before the webview |
+| `$HOME/**`    | the user's home directory recursively    | A document reopened in a later session, or restored from a snapshot, is saved without a dialog                                       |
+| runtime       | one picked file/directory                | Dialog `open`/`save` grants that path for the session                                                                                |
 
 The fs commands are listed explicitly (`readTextFile`, `writeTextFile`,
 `readFile`, `writeFile`, `mkdir`, `rename`, `remove`, `stat`, `exists`). Scope
@@ -530,14 +549,14 @@ justification in `docs/architecture.md` §5.6.1 and the capability contract test
 
 ### 6.3 Host ↔ sidecar process
 
-| Channel     | Contract                                                                                                                                                                                                                                                                                                 |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Spawn       | Tauri shell sidecar `indigo-server`; the host picks a free preferred port (default 9321) before spawning                                                                                                                                                                                                 |
-| Environment | `INDIGO_PORT`; `CHEMISTRY_MODELS_DIR` (an explicit host value wins, otherwise debug `<repo>/models` and release `<app_data>/models`); `ORT_DYLIB_PATH` (debug `.ort/<platform>/` when present, otherwise the bundled copy; release bundled only); `LD_LIBRARY_PATH` (Linux) / prepended `PATH` (Windows) |
-| Stdout      | The line `INDIGO_PORT=<actual>` is parsed and stored; the rest is forwarded to the log with ANSI stripped                                                                                                                                                                                                |
-| Stderr      | Forwarded to the log at warn level                                                                                                                                                                                                                                                                       |
-| Exit        | `Terminated` drops the child handle; the host kills the child on app exit                                                                                                                                                                                                                                |
-| Watchdog    | The sidecar exits on stdin EOF (host died) and, on Unix, on a parent-PID change. `INDIGO_NO_PARENT_WATCHDOG=1` disables it                                                                                                                                                                               |
+| Channel     | Contract                                                                                                                                                                                                                                                                                                                                                               |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spawn       | Tauri shell sidecar `indigo-server`; the host picks a free preferred port (default 9321) before spawning                                                                                                                                                                                                                                                               |
+| Environment | `INDIGO_PORT`; `CHEMISTRY_MODELS_DIR` (an explicit host value wins, otherwise debug `<repo>/models` and release `<app_data>/models` under `dev.spalax.zuro`, after the legacy first-run migration); `ORT_DYLIB_PATH` (debug `.ort/<platform>/` when present, otherwise the bundled copy; release bundled only); `LD_LIBRARY_PATH` (Linux) / prepended `PATH` (Windows) |
+| Stdout      | The line `INDIGO_PORT=<actual>` is parsed and stored; the rest is forwarded to the log with ANSI stripped                                                                                                                                                                                                                                                              |
+| Stderr      | Forwarded to the log at warn level                                                                                                                                                                                                                                                                                                                                     |
+| Exit        | `Terminated` drops the child handle; the host kills the child on app exit                                                                                                                                                                                                                                                                                              |
+| Watchdog    | The sidecar exits on stdin EOF (host died) and, on Unix, on a parent-PID change. `INDIGO_NO_PARENT_WATCHDOG=1` disables it                                                                                                                                                                                                                                             |
 
 The host must never link or call Indigo/ONNX. The sidecar must keep serving
 Indigo when no model or runtime is installed.
@@ -564,11 +583,18 @@ Indigo when no model or runtime is installed.
   `docs/architecture.md`, plus the contract tests and manual checks.
 - Ketcher compatibility is version-bound: a Ketcher upgrade must re-check the
   `imago/uploads` protocol, the option-store adapter, the toolbar hooks, the tab
-  switching API (`getKet`/`setMolecule`/`changeEvent`), the template providers
-  and the patch contract before the dependency moves.
+  switching API (`getKet`/`setMolecule`/`changeEvent`), the template providers,
+  the patch contract and the app-owned palette override (the Ultramar variables
+  and the Ketcher teal-accent mappings in `src/ui/overrides.css`) before the
+  dependency moves.
 - The backstage/tab workflow is a 1.x UI contract. New UI must keep the real
   Models dialog reachable and must not expose two command surfaces for the same
   file action: the File menu owns New/Open/Import/Save/Save As/Export.
+- Identity changes (name, bundle identifier, app-data path, storage keys, logo
+  or palette) are breaking: they need an ADR, a migration path for existing
+  user data and a `BREAKING CHANGE` marker in the release notes (ADR 0016).
+  The Ketcher accent override lives in app CSS/variables only; never edit
+  `node_modules/` or a vendored Ketcher bundle for the palette.
 
 ## 8. Ownership and review
 
@@ -587,6 +613,11 @@ Indigo when no model or runtime is installed.
   against `src-tauri/src/lib.rs` and the packaged clean-install check.
 - **Ketcher patch:** owned by whoever bumps Ketcher; each hunk cites its upstream
   origin and removal plan (`docs/planning/adr/0005-ketcher-parametrizeurl-patch.md`).
+- **Product identity and design tokens:** owned by the Zuro identity contract
+  (`docs/planning/adr/0016-zuro-identity-contract.md`); a change is reviewed
+  against `src/ui/tokens.ts`, `src/ui/paletteCss.ts`, `src/ui/overrides.css`,
+  the About sources, the legacy app-data migration and the recent-list
+  fallback.
 
 ## 9. Open questions
 

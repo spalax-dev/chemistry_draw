@@ -1,7 +1,7 @@
 # Commit policy
 
 > Conventional Commits are mandatory, but the **type must reflect who is
-> affected**. Releases and the changelog are for people using Chemistry Draw,
+> affected**. Releases and the changelog are for people using Zuro,
 > not for repository plumbing.
 
 Release automation (release-please) is configured so that **only `feat` and
@@ -13,7 +13,7 @@ and misleads users.
 
 | Type                                   | Use when                                                                                                 | Examples                                                                          |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `feat`                                 | A new **user-visible or shipped** capability in Chemistry Draw                                           | editor/sidecar behavior, supported format, packaging that changes what users get  |
+| `feat`                                 | A new **user-visible or shipped** capability in Zuro                                                     | editor/sidecar behavior, supported format, packaging that changes what users get  |
 | `fix`                                  | A bug fix in **product behavior** (app, sidecar, native integration, shipped packaging/runtime behavior) | rendering bug, wrong conversion, sidecar crash, bundled lib issue affecting users |
 | `feat!` / `fix!` or `BREAKING CHANGE:` | A breaking change for users of the product                                                               | removed/changed behavior, incompatible config/format/contract users rely on       |
 
@@ -34,7 +34,7 @@ scripts unless the change actually alters shipped product behavior.
 
 ## Quick rule
 
-Before using `fix:` or `feat:`, ask: **“Would a Chemistry Draw user care about
+Before using `fix:` or `feat:`, ask: **“Would a Zuro user care about
 this in the changelog?”** If the answer is no, it is not a `fix`/`feat`.
 
 ## Changelog and releases

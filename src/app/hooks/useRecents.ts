@@ -113,7 +113,7 @@ export function useRecents({
         if (!cancelled) setRecentRows(rows);
       })
       .catch((error) => {
-        console.warn("[chemistry-draw] could not load the recent structures:", error);
+        console.warn("[zuro] could not load the recent structures:", error);
         if (!cancelled) setRecentRows([]);
       })
       .finally(() => {

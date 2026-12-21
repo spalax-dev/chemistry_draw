@@ -47,6 +47,7 @@ static ENVIRONMENT: OnceLock<EnvironmentResult> = OnceLock::new();
 
 /// Returns the process-wide ONNX Runtime environment, creating it on first use.
 ///
+/// The environment is named `zuro` after the product, with telemetry disabled.
 /// A failed load is cached too: retrying cannot fix a missing
 /// `libonnxruntime`, and every caller gets the same actionable message.
 pub fn environment() -> Result<ort::environment::Environment> {
@@ -66,7 +67,7 @@ pub fn environment() -> Result<ort::environment::Environment> {
             })?;
 
             builder
-                .with_name("chemistry-draw")
+                .with_name("zuro")
                 .with_telemetry(false)
                 .build()
                 .map_err(|error| {

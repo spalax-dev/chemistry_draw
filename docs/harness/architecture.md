@@ -1,6 +1,6 @@
 # Harness Architecture
 
-> How verification and work tracking are wired in Chemistry Draw. The product
+> How verification and work tracking are wired in Zuro. The product
 > architecture is in `docs/planning/architecture.md`.
 
 ---
@@ -24,7 +24,7 @@ relationship. A story selected today produces activities today.
 
 ```json
 {
-  "project": "Chemistry Draw",
+  "project": "Zuro",
   "stage": "planning",
   "startedAt": null,
   "approvedBy": null
@@ -112,7 +112,7 @@ proves the work.
 
 ## 6. Quality gates
 
-Chemistry Draw has independent signal from:
+Zuro has independent signal from:
 
 - **Prettier + rustfmt** for formatting;
 - **ESLint + Clippy + ShellCheck** for static rules and docblocks;

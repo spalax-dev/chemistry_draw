@@ -1,4 +1,4 @@
-//! Tauri host for Chemistry Draw.
+//! Tauri host for Zuro (ADR 0016).
 //!
 //! Owns the desktop application lifecycle only; it does no chemistry. It
 //! registers the logging, opener, dialog, filesystem and shell plugins, picks a
@@ -6,6 +6,16 @@
 //! forwards the sidecar's stdout/stderr into the shared log, and kills the
 //! sidecar when the app exits so its port is released. A missing sidecar is
 //! reported, never fatal: setup logs the failure and the window still opens.
+//!
+//! Log lines and the rotated log file use the Zuro identity. Ketcher/Indigo and
+//! model attribution stay as credited; the model catalog URLs and external
+//! repository links are intentionally unchanged by the rebrand.
+//!
+//! Setup first runs the non-destructive legacy app-data migration (ADR 0016,
+//! [`app_data_migration`]) before resolving the model root or starting the
+//! sidecar.
+
+pub mod app_data_migration;
 
 #[allow(unused_imports)]
 use std::sync::{Arc, Mutex};
@@ -113,9 +123,9 @@ fn pick_free_port(preferred: u16) -> u16 {
 fn kill_sidecar(process: &SidecarProcess) {
     let child = process.0.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(child) = child {
-        log::info!("[chemistry-draw] stopping indigo-server");
+        log::info!("[zuro] stopping indigo-server");
         if let Err(e) = child.kill() {
-            log::error!("[chemistry-draw] could not stop indigo-server: {e}");
+            log::error!("[zuro] could not stop indigo-server: {e}");
         }
     }
 }
@@ -165,7 +175,7 @@ pub fn run() {
                 .targets([
                     Target::new(TargetKind::Stdout),
                     Target::new(TargetKind::LogDir {
-                        file_name: Some("chemistry-draw".into()),
+                        file_name: Some("zuro".into()),
                     }),
                 ])
                 .level(log::LevelFilter::Info)
@@ -181,11 +191,24 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![indigo_port, log_dir])
         .setup(|app| {
             log::info!(
-                "[chemistry-draw] starting version {}",
+                "[zuro] starting version {}",
                 app.package_info().version
             );
             if let Ok(dir) = app.path().app_log_dir() {
-                log::info!("[chemistry-draw] logs directory: {}", dir.display());
+                log::info!("[zuro] logs directory: {}", dir.display());
+            }
+            // First-run legacy app-data migration runs before model-root
+            // resolution and before the frontend can read recovery snapshots.
+            match app.path().app_data_dir() {
+                Ok(data_dir) => {
+                    app_data_migration::migrate_legacy_app_data(&data_dir);
+                }
+                Err(error) => {
+                    log::warn!(
+                        "[zuro] could not resolve the app data directory for legacy \
+                         migration: {error}"
+                    );
+                }
             }
             let preferred_port: u16 = std::env::var("INDIGO_PORT")
                 .ok()
@@ -221,7 +244,7 @@ pub fn run() {
                     .to_string_lossy()
                     .to_string()
             };
-            log::info!("[chemistry-draw] native library path = {lib_path}");
+            log::info!("[zuro] native library path = {lib_path}");
 
             // A missing sidecar is reported, never fatal: log it and keep the
             // window open so the frontend can show the engine-unavailable
@@ -230,7 +253,7 @@ pub fn run() {
                 Ok(cmd) => Some(cmd.env("INDIGO_PORT", port.to_string())),
                 Err(e) => {
                     log::error!(
-                        "[chemistry-draw] could not create the indigo-server sidecar command; \
+                        "[zuro] could not create the indigo-server sidecar command; \
                          starting without the engine: {e}"
                     );
                     None
@@ -249,7 +272,7 @@ pub fn run() {
                         Ok(path) => sidecar_cmd.env("PATH", path),
                         Err(e) => {
                             log::warn!(
-                                "[chemistry-draw] could not prepend the native library path to PATH: {e}"
+                                "[zuro] could not prepend the native library path to PATH: {e}"
                             );
                             sidecar_cmd
                         }
@@ -272,12 +295,12 @@ pub fn run() {
 
                     match ort_dylib {
                         Some(path) => {
-                            log::info!("[chemistry-draw] ONNX Runtime dylib = {}", path.display());
+                            log::info!("[zuro] ONNX Runtime dylib = {}", path.display());
                             sidecar_cmd.env("ORT_DYLIB_PATH", path.to_string_lossy().to_string())
                         }
                         None => {
                             log::warn!(
-                                "[chemistry-draw] ONNX Runtime not found in {}; the classifier will answer 503",
+                                "[zuro] ONNX Runtime not found in {}; the classifier will answer 503",
                                 std::path::Path::new(&lib_path).display()
                             );
                             sidecar_cmd
@@ -302,7 +325,7 @@ pub fn run() {
 
                     match models_dir {
                         Some(path) => {
-                            log::info!("[chemistry-draw] model root = {}", path.display());
+                            log::info!("[zuro] model root = {}", path.display());
                             sidecar_cmd.env("CHEMISTRY_MODELS_DIR", path.to_string_lossy().to_string())
                         }
                         None => sidecar_cmd,
@@ -318,7 +341,7 @@ pub fn run() {
                                 let path = data.join("models");
                                 if let Err(error) = std::fs::create_dir_all(&path) {
                                     log::warn!(
-                                        "[chemistry-draw] could not create the model root {}: {error}",
+                                        "[zuro] could not create the model root {}: {error}",
                                         path.display()
                                     );
                                 }
@@ -326,7 +349,7 @@ pub fn run() {
                             }
                             Err(error) => {
                                 log::warn!(
-                                    "[chemistry-draw] could not resolve the app data directory for \
+                                    "[zuro] could not resolve the app data directory for \
                                      models: {error}; the sidecar will use its default model root"
                                 );
                                 None
@@ -336,7 +359,7 @@ pub fn run() {
 
                     match models_dir {
                         Some(path) => {
-                            log::info!("[chemistry-draw] model root = {}", path.display());
+                            log::info!("[zuro] model root = {}", path.display());
                             sidecar_cmd.env("CHEMISTRY_MODELS_DIR", path.to_string_lossy().to_string())
                         }
                         None => sidecar_cmd,
@@ -361,7 +384,7 @@ pub fn run() {
                                                     *current = actual;
                                                 }
                                                 log::info!(
-                                                    "[chemistry-draw] indigo-server port = {actual}"
+                                                    "[zuro] indigo-server port = {actual}"
                                                 );
                                             }
                                         }
@@ -373,7 +396,7 @@ pub fn run() {
                                     }
                                     CommandEvent::Terminated(payload) => {
                                         log::error!(
-                                            "[chemistry-draw] indigo-server exited with {:?}",
+                                            "[zuro] indigo-server exited with {:?}",
                                             payload.code
                                         );
                                         // Drop the stale handle so we don't try to kill
@@ -386,7 +409,7 @@ pub fn run() {
                             }
                         }
                         Err(e) => {
-                            log::error!("[chemistry-draw] sidecar spawn failed: {e}");
+                            log::error!("[zuro] sidecar spawn failed: {e}");
                         }
                     }
                 });

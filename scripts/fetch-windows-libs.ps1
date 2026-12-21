@@ -146,7 +146,7 @@ $libTool = Get-MsvcTool -Name "lib"
 $resolvedOutDir = [System.IO.Path]::GetFullPath($OutDir)
 New-Item -ItemType Directory -Path $resolvedOutDir -Force | Out-Null
 
-$workDir = Join-Path ([System.IO.Path]::GetTempPath()) ("chemistry-draw-indigo-" + [guid]::NewGuid().ToString("N"))
+$workDir = Join-Path ([System.IO.Path]::GetTempPath()) ("zuro-indigo-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $workDir -Force | Out-Null
 $zipPath = Join-Path $workDir "indigo-libs-windows-x86_64.zip"
 

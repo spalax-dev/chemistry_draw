@@ -14,7 +14,7 @@
 ## 1. Purpose and scope
 
 Phase D starts with a **model-parity pilot**: run the frozen `pilot300` split
-through the Chemistry Draw sidecar and check that the two shipped models
+through the Zuro sidecar and check that the two shipped models
 reproduce the decimer-onnx-toolchain's frozen predictions on the **same IDs**.
 The pilot answers one question:
 

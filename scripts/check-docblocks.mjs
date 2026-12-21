@@ -35,7 +35,7 @@ const SKIP_DIRS = new Set(["node_modules", "target", "dist", "build", "lib", "ge
 const TS_FILE_SKIP = [/\.(test|spec)\.tsx?$/, /\.d\.ts$/];
 
 const BASELINE_HEADER = `# Docblock baseline — legacy debt, do not grow.
-# Owner: Chemistry Draw maintainers (see docs/harness/docstring-debt.md).
+# Owner: Zuro maintainers (see docs/harness/docstring-debt.md).
 # Regenerate after documenting symbols: node scripts/check-docblocks.mjs --write-baseline
 # Format: one undocumented exported symbol or undocumented file per line.
 `;

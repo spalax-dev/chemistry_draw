@@ -1,7 +1,8 @@
 @startuml
-title Backstage and document tabs — launch → open → switch → save → close
+title Zuro — Backstage and document tabs: launch → open → switch → save → close
 
 actor "User" as user
+participant "Tauri host\n(first-run migration)" as host
 participant "App.tsx" as app
 participant "Backstage\n(ui/Backstage)" as backstage
 participant "TabStrip / FileMenu" as strip
@@ -11,13 +12,15 @@ participant "Tauri fs plugin" as fs
 participant "localStorage" as ls
 
 == Launch ==
+host -> host: before model-root resolution, copy legacy dev.spalax.ChemistryDraw recovery/tabs snapshots and model store into dev.spalax.zuro (non-destructive, idempotent; legacy intact)
 app -> app: render the backstage from the first frame
-app -> store: readTabSet() -> index.json, each tab's .json and .ket
+app -> store: readTabSet() from <appDataDir>/recovery/tabs -> index.json, each tab's .json and .ket
 store --> app: tabs, names, paths, dirty flags, activeId
 app -> ketcher: mount the one editor and restore the active tab
 note right of app
   Readiness never dismisses the backstage.
   A missing or corrupt snapshot drops that tab.
+  appDataDir is the dev.spalax.zuro app-data root.
 end note
 
 == Start a document from Welcome ==
@@ -34,7 +37,7 @@ else Open… (.ket)
   fs --> app: .ket text
   app -> ketcher: setMolecule(text) behind the loading flag
   app -> app: tab = { path, name: base(path), dirty: false }
-  app -> ls: record the recent path
+  app -> ls: record the recent path under zuro.recent (reads legacy chemistry-draw.recent as fallback)
 else Import… (mol/smi/inchi/sdf/rxn)
   app -> fs: readTextFile(path)
   fs --> app: structure text
@@ -67,7 +70,7 @@ app -> ketcher: getKet()
 app -> fs: write the .ket text
 app -> app: dirty = false; adopt the path on Save As
 app -> store: rewrite the tab's clean snapshot
-app -> ls: record the recent path
+app -> ls: record the recent path under zuro.recent (legacy fallback)
 note right of app
   Export never touches path or format;
   it writes a separate Molfile/SMILES/InChI/SVG/PNG file.

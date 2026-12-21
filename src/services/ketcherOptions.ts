@@ -37,8 +37,11 @@
  * shapes and the no-op action used to refresh `actionState`; the
  * `render.clientArea` → `canvas` → `.Ketcher-root` lookup; the multi-language
  * build (the tarball supplies the language selector and the
- * `ketcher-language` storage key, so no app code reads it); and the
- * `imago_versions` capability copy that the Models dialog relies on.
+ * `ketcher-language` storage key, so no app code reads it); the
+ * `imago_versions` capability copy that the Models dialog relies on; and the
+ * app-owned palette override (`src/ui/paletteCss.ts` + `src/ui/overrides.css`)
+ * that maps Ketcher's compiled teal accent literals onto the Ultramar variables
+ * (ADR 0016, `docs/conventions.md` §6.2).
  */
 
 import {
@@ -280,7 +283,7 @@ export function initKetcherServerMode(ketcher: Ketcher | null): boolean {
   const applied = applyKetcherAppOptions(ketcher, { server: true });
   if (!applied) {
     console.warn(
-      "[chemistry-draw] could not enable Ketcher server mode; server-backed controls stay disabled.",
+      "[zuro] could not enable Ketcher server mode; server-backed controls stay disabled.",
     );
   }
   return applied;
@@ -542,7 +545,7 @@ function loadLibraryTemplates(): Promise<LibraryTemplate[]> {
         if (entries.length > 0) libraryCache = entries;
       } catch (error) {
         // Not cached, so a later open retries once the providers are usable.
-        console.warn("[chemistry-draw] could not read the structure library:", error);
+        console.warn("[zuro] could not read the structure library:", error);
         entries = [];
       }
       libraryBuild = null;

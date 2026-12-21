@@ -97,6 +97,9 @@ Vitest suite and the temporary browser flow in `docs/testing.md` §6.2.
   - the language selector: the multi-language build guard, the locale list
     (English and Simplified Chinese) and the persisted
     `localStorage["ketcher-language"]`;
+  - the app-owned palette override: the Ultramar variables derived from
+    `src/ui/tokens.ts`/`paletteCss.ts` and the Ketcher teal-accent mappings in
+    `src/ui/overrides.css` (ADR 0016, `docs/conventions.md` §6.2);
   - the Ketcher peer ranges, the Node floor and the `/v2/imago/uploads`
     protocol.
 

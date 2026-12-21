@@ -1,16 +1,23 @@
-# Chemistry Draw — Overview
+# Zuro — Overview
 
 > The foundation document for the 1.x line. Everything else in `docs/planning/`
 > builds on this.
 
 ## 1. What it is
 
-Chemistry Draw is an **offline-first desktop chemical structure editor**: a Tauri
+Zuro is an **offline-first desktop chemical structure editor**: a Tauri
 v2 shell around EPAM's Ketcher React editor, backed by a native Rust sidecar that
 serves the Indigo v2 HTTP API from EPAM's C++ libraries. It exists so that a
 chemist, teacher or student can draw molecules, reactions and macromolecules,
 save a real document and turn a picture of a structure into an editable molecule
 **without an account, a cloud service or a network connection**.
+
+The final product identity is **Zuro** (US-002, ADR 0016): the Trazo logo in
+Ultramar `#4338CA`, the Ultramar design tokens, the bundle identifier
+`dev.spalax.zuro` and app data under that identifier. A first-run,
+non-destructive migration moves legacy `dev.spalax.ChemistryDraw` recovery
+snapshots and the model cache into the new app-data directory; the legacy
+directory stays intact.
 
 It is an unofficial community packaging of Ketcher (Apache 2.0), not an EPAM
 product. The app bundles no Imago and no OpenCV: recognition is a local ONNX
@@ -24,10 +31,10 @@ between the parts are in [`contracts.md`](contracts.md).
 
 ## 2. Audience
 
-Chemistry Draw is a local desktop tool for people who draw or correct chemical
-structures. It has **no accounts, user profiles, login, telemetry or server-side
-identity**; there is nothing to sign in to. The installer category and README are
-the only audience evidence, and no further user segmentation is assumed.
+Zuro is a local desktop tool for people who draw or correct chemical structures.
+It has **no accounts, user profiles, login, telemetry or server-side identity**;
+there is nothing to sign in to. The installer category and README are the only
+audience evidence, and no further user segmentation is assumed.
 
 ## 3. Goals
 
@@ -76,8 +83,8 @@ The foundation is successful when:
 
 ## 6. The two lines
 
-Chemistry Draw maintains two lines. They are both real, they are not the same
-product generation, and they must not be cross-merged by accident.
+Zuro maintains two lines. They are both real, they are not the same product
+generation, and they must not be cross-merged by accident.
 
 | Line      | Version | Role                                               | Content                                                                                                                                                                                         |
 | --------- | ------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -102,6 +109,9 @@ boundary is explicit, not so its architecture is documented here.
 
 | Term               | Meaning                                                                                                                                |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Zuro               | Final product identity: name, Trazo logo, Ultramar tokens, identifier `dev.spalax.zuro` (ADR 0016)                                     |
+| Trazo              | Approved Zuro logo: a rounded continuous stroke ending in a detached dot, Ultramar `#4338CA`                                           |
+| Legacy app-data    | The `dev.spalax.ChemistryDraw` directory, copied non-destructively into `dev.spalax.zuro` on first run and left intact                 |
 | Ketcher            | EPAM's React chemical editor (`ketcher-react` / `ketcher-core`), embedded in the webview and patched at install time                   |
 | Indigo             | EPAM's C++ cheminformatics toolkit, used through a C FFI in the sidecar                                                                |
 | Sidecar            | `indigo-server`, the Rust/axum process that serves `/v2/*` on `127.0.0.1`                                                              |
@@ -117,15 +127,13 @@ boundary is explicit, not so its architecture is documented here.
 
 ## 8. Open questions
 
-- The final product identity (name, icon, bundle identifier, app-data path) is
-  **US-05, part of 1.x**. It is sequenced after the functional product is
-  complete and before the official launch, and is independent of model delivery
-  (no model change). If the identity/app-data path changes, that is a separate
-  packaging decision.
+- **Final identity is settled by US-002 (ADR 0016):** the product is **Zuro**
+  with the Trazo logo, Ultramar tokens, bundle identifier `dev.spalax.zuro` and
+  a first-run non-destructive migration from `dev.spalax.ChemistryDraw`. The
+  change is breaking and is marked in the commit and release notes.
 - macOS is **out of scope** (no package or CI); Android is a possible future
   target, not planned.
 - **US-01 settles the update from `main`**: the 0.1.8 baseline, backstage/file
   workflow, layout and release policy land on 1.x under ADR 0009, without Imago
   and without re-cutting 0.x. The remaining launch question is **when and how to
-  retire the 0.x line**, not what 1.x inherits; **US-05 rebrands the completed
-  product** and the launch stays 1.0.0.
+  retire the 0.x line**, not what 1.x inherits; the launch stays 1.0.0.

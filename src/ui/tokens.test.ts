@@ -104,3 +104,58 @@ describe("Dialog — single source of styling", () => {
     expect(DIALOG_SOURCE).not.toMatch(/\brgba?\s*\(/);
   });
 });
+
+describe("tokens — Zuro Ultramar palette (ADR 0016)", () => {
+  it("uses the approved Ultramar accent ramp and wash", () => {
+    expect(tokens.color.accent).toBe("#4338CA");
+    expect(tokens.color.accentHover).toBe("#3730A3");
+    expect(tokens.color.accentActive).toBe("#312E81");
+    expect(tokens.color.accentLight).toBe("#6366F1");
+    expect(tokens.color.accentLightHover).toBe("#818CF8");
+    expect(tokens.color.accentWash).toBe("rgba(67,56,202,0.10)");
+  });
+
+  it("uses the Ultramar success green and its wash", () => {
+    expect(tokens.color.success).toBe("#15803D");
+    expect(tokens.color.successWash).toBe("rgba(21,128,61,0.08)");
+  });
+
+  it("keeps error, warning and every neutral unchanged", () => {
+    expect(tokens.color.error).toBe("#ff4a4a");
+    expect(tokens.color.errorWash).toBe("rgba(255,74,74,0.08)");
+    expect(tokens.color.warning).toBe("#b26b00");
+    expect(tokens.color.warningWash).toBe("rgba(178,107,0,0.08)");
+    expect(tokens.color.text).toBe("#333");
+    expect(tokens.color.textSecondary).toBe("#585858");
+    expect(tokens.color.muted).toBe("#7c7c7f");
+    expect(tokens.color.border).toBe("#cad3dd");
+    expect(tokens.color.surface).toBe("#ffffff");
+    expect(tokens.color.surfaceSubtle).toBe("#eff2f5");
+    expect(tokens.color.surfacePreview).toBe("#fafbfc");
+    expect(tokens.color.page).toBe("#f5f5f5");
+    expect(tokens.color.overlay).toBe("rgba(94,94,94,0.2)");
+    expect(tokens.color.overlayHidden).toBe("rgba(94,94,94,0.01)");
+  });
+
+  it("keeps the tab hover on the accent hover and the dirty marker on the accent", () => {
+    expect(tokens.tab.hover).toBe(tokens.color.accentHover);
+    expect(tokens.tab.hover).toBe("#3730A3");
+    expect(tokens.tab.dirty).toBe(tokens.color.accent);
+    expect(tokens.tab.dirty).toBe("#4338CA");
+  });
+
+  it("carries no Ketcher teal accent literal", () => {
+    const serialized = JSON.stringify(tokens).toLowerCase();
+    for (const teal of [
+      "#167782",
+      "#188794",
+      "#00838f",
+      "#005662",
+      "#4fb3bf",
+      "#43b5c0",
+      "rgba(22,119,130",
+    ]) {
+      expect(serialized, teal).not.toContain(teal);
+    }
+  });
+});

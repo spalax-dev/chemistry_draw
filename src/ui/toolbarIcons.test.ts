@@ -5,10 +5,10 @@ import { CUSTOM_BUTTONS, TOOLBAR_ICON_STYLES, TRANSPARENT_ICON } from "./toolbar
 const ALTS = ["Save", "New", "Export", "Models"] as const;
 
 const EXPECTED_BUTTONS = [
-  { id: "chemistry-draw:save", title: "Save" },
-  { id: "chemistry-draw:new", title: "New" },
-  { id: "chemistry-draw:export", title: "Export" },
-  { id: "chemistry-draw:models", title: "Models" },
+  { id: "zuro:save", title: "Save" },
+  { id: "zuro:new", title: "New" },
+  { id: "zuro:export", title: "Export" },
+  { id: "zuro:models", title: "Models" },
 ];
 
 const selectorFor = (alt: (typeof ALTS)[number]): string => `img[alt="${alt}"]`;
@@ -58,6 +58,11 @@ describe("CUSTOM_BUTTONS", () => {
       TRANSPARENT_ICON,
       TRANSPARENT_ICON,
     ]);
+  });
+
+  it("uses the zuro command namespace for every id", () => {
+    expect(CUSTOM_BUTTONS.every((button) => button.id.startsWith("zuro:"))).toBe(true);
+    expect(CUSTOM_BUTTONS.some((button) => button.id.startsWith("chemistry-draw:"))).toBe(false);
   });
 });
 

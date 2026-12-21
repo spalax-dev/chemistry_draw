@@ -34,7 +34,7 @@ Rules:
 
 ## Branch model (mandatory)
 
-Chemistry Draw has two maintained lines; choose the target line before creating
+Zuro has two maintained lines; choose the target line before creating
 any branch. Work in the main checkout, without `git worktree`:
 
 - **`main` — 0.x maintenance/support.** The line users run today: bug fixes,
@@ -159,7 +159,7 @@ it works. The host libraries produce identical output without the warnings.
   `ORT_VERSION=1.31.0` as the fetchers (bump them together; the packaging
   contract test fails on drift). RPM metadata other than the implicit
   capabilities is copied verbatim; rpmbuild regenerates provides/requires, which
-  canonicalizes `chemistry-draw(x86_64)` to `(x86-64)` and re-emits `rpmlib(...)`
+  canonicalizes `zuro(x86_64)` to `(x86-64)` and re-emits `rpmlib(...)`
   with `<=` (see the script header for why). The AppImage AppDir is assembled
   directly with `cp -a`, so its chain is preserved.
 - Packaging refuses forbidden native libs:
@@ -248,9 +248,9 @@ test explicitly (older generations may stay in `build/packages/`):
 
 ```bash
 V=0.1.7
-DEB=build/packages/chemistry-draw_${V}_amd64.deb
-RPM=build/packages/chemistry-draw-${V}-1.x86_64.rpm
-APPIMAGE=build/packages/chemistry-draw_${V}_amd64.AppImage
+DEB=build/packages/zuro_${V}_amd64.deb
+RPM=build/packages/zuro-${V}-1.x86_64.rpm
+APPIMAGE=build/packages/zuro_${V}_amd64.AppImage
 
 ar p "$DEB" data.tar.gz | tar -tz | grep usr/bin/indigo-server
 rpm -qlp "$RPM" | grep usr/bin/indigo-server
@@ -269,7 +269,7 @@ bundled runtime chain must load on its own:
 
 ```bash
 CLEAN=$(mktemp -d)
-export LD_LIBRARY_PATH=$PWD/build/appimage/squashfs-root/usr/lib/chemistry-draw/lib/linux-x86_64
+export LD_LIBRARY_PATH=$PWD/build/appimage/squashfs-root/usr/lib/zuro/lib/linux-x86_64
 INDIGO_PORT=19321 INDIGO_NO_PARENT_WATCHDOG=1 \
   CHEMISTRY_MODELS_DIR=$CLEAN ./build/appimage/squashfs-root/usr/bin/indigo-server &
 
@@ -287,10 +287,10 @@ CLEAN_DATA=$(mktemp -d)
 XDG_DATA_HOME=$CLEAN_DATA ./build/appimage/squashfs-root/AppRun
 ```
 
-The host creates `$CLEAN_DATA/dev.spalax.ChemistryDraw/models`; the **Models**
+The host creates `$CLEAN_DATA/dev.spalax.zuro/models`; the **Models**
 dialog auto-opens, Download fills that root, and Recognize enables without a
 restart. On Windows the path is
-`%APPDATA%\dev.spalax.ChemistryDraw\models`, and the CI job covers the empty
+`%APPDATA%\dev.spalax.zuro\models`, and the CI job covers the empty
 `/v2/models` and `/v2/info` `[]` smoke (it never downloads the models).
 
 ## Build outputs
@@ -314,8 +314,8 @@ repository root:
 
 ```bash
 mkdir -p build/appimage
-(cd build/appimage && /path/to/chemistry-draw_*.AppImage --appimage-extract)
-# or: unsquashfs -d build/appimage/squashfs-root /path/to/chemistry-draw_*.AppImage
+(cd build/appimage && /path/to/zuro_*.AppImage --appimage-extract)
+# or: unsquashfs -d build/appimage/squashfs-root /path/to/zuro_*.AppImage
 ```
 
 ## Windows 10/11 (x86_64)
@@ -394,7 +394,7 @@ ldd target/debug/indigo-server 2>/dev/null | grep -c "libonnxruntime" # must pri
 Both the Rust host and the frontend write to a rotating log file, so a bug
 report can be diagnosed without rebuilding or attaching a debugger.
 
-- **Location** (Linux): `~/.local/share/dev.spalax.ChemistryDraw/logs/chemistry-draw.log`
+- **Location** (Linux): `~/.local/share/dev.spalax.zuro/logs/zuro.log`
   (Tauri's per-app log directory; on other platforms it follows the OS
   convention).
 - **Rotation**: 2 MB per file, the last 5 files are kept.

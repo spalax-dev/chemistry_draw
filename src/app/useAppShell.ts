@@ -104,7 +104,7 @@ export function useAppShell() {
     if (title === null) return;
     getCurrentWindow()
       .setTitle(title)
-      .catch((error) => console.warn("[chemistry-draw] could not set the window title:", error));
+      .catch((error) => console.warn("[zuro] could not set the window title:", error));
   }, [tabSet]);
 
   const {

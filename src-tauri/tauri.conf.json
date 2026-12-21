@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "chemistry-draw",
+  "productName": "Zuro",
   "version": "0.1.8",
-  "identifier": "dev.spalax.ChemistryDraw",
+  "identifier": "dev.spalax.zuro",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Chemistry Draw",
+        "title": "Zuro",
         "width": 1280,
         "height": 800,
         "minWidth": 900,
@@ -33,7 +33,7 @@
     ],
     "category": "Education",
     "shortDescription": "Desktop chemical structure editor",
-    "longDescription": "Chemistry Draw is an unofficial desktop wrapper of Ketcher (Apache 2.0, EPAM Systems). Draw molecules, reactions and macromolecules offline.\n\nBuilt with Tauri (Rust + React/TypeScript) on top of native Indigo cheminformatics.",
+    "longDescription": "Zuro is an unofficial desktop wrapper of Ketcher (Apache 2.0, EPAM Systems). Draw molecules, reactions and macromolecules offline.\n\nBuilt with Tauri (Rust + React/TypeScript) on top of native Indigo cheminformatics.",
     "licenseFile": "../LICENSE"
   }
 }

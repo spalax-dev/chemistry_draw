@@ -7,20 +7,27 @@
 >
 > **Reconstructed from the code on 2026-11-21.** Updated for the US-01 port of
 > the `main` 0.1.8 backstage/file workflow (ADR 0009), for the Ketcher
-> 3.21.0/Indigo 1.49.0 policy in US-07 (ADR 0011) and for the US-02 performance
-> policy (ADR 0013); the 1.x ML surface is unchanged. The US-01 port lands
-> through its ACT-02–ACT-05, and the detailed
+> 3.21.0/Indigo 1.49.0 policy in US-07 (ADR 0011), for the US-02 performance
+> policy (ADR 0013) and for the Zuro identity contract in US-002 (ADR 0016);
+> the 1.x ML surface is unchanged. The US-01 port lands through its
+> ACT-02–ACT-05 and the rebrand through ACT-02–ACT-07; the detailed
 > [`docs/architecture.md`](../architecture.md) is reconciled as each surface
 > lands. Diagrams live in `docs/planning/c4/` and the flows in
 > `docs/planning/sequences/`.
 
 ## 1. System context
 
-Chemistry Draw is a single-user desktop application. It is used by a chemist,
-teacher, student or occasional user and depends on four external things: the
-desktop OS runtime (WebView2 on Windows, WebKitGTK on Linux), the host's font and
-image libraries, the native Indigo libraries built or fetched at packaging time,
-and the Hugging Face model repository used only for the opt-in download.
+Zuro is a single-user desktop application. It is used by a chemist, teacher,
+student or occasional user and depends on four external things: the desktop OS
+runtime (WebView2 on Windows, WebKitGTK on Linux), the host's font and image
+libraries, the native Indigo libraries built or fetched at packaging time, and
+the Hugging Face model repository used only for the opt-in download.
+
+The product is Zuro (bundle identifier `dev.spalax.zuro`) with the Trazo logo
+and the Ultramar tokens (ADR 0016). It remains an unofficial community
+packaging of Ketcher (EPAM, Apache 2.0), not an EPAM product. The Hugging Face
+repository (`spalax-dev/chemistry-draw-ocsr`) and the GitHub repository URLs are
+intentionally unchanged by the rebrand.
 
 Diagram: `docs/planning/c4/context.puml`.
 
@@ -39,13 +46,13 @@ loopback port chosen by the host on every launch.
 
 Diagram: `docs/planning/c4/container.puml`.
 
-| Container               | Technology                                                        | Responsibility                                                                                                                                                |
-| ----------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ketcher webview         | React 18, TypeScript, Vite 6, `ketcher-react`/`ketcher-core` 3.21 | Backstage, editor tabs, File menu, recent structures, document workflow, in-app dialogs, model setup UI, error mapping                                        |
-| Tauri host              | Rust, Tauri v2                                                    | Window lifecycle, free-port selection, sidecar spawn/supervision, environment, log forwarding, two IPC commands                                               |
-| `indigo-server` sidecar | Rust, axum 0.7, tokio 1                                           | `/v2` HTTP API: Indigo operations, filter, OCSR, model delivery, Ketcher job shim, health                                                                     |
-| Model store             | Filesystem under `<app_data>/models`                              | `manifest.json` plus the classifier, encoder, decoder and vocabulary artifacts                                                                                |
-| User documents          | Filesystem                                                        | `.ket` documents, exported Molfile/SMILES/InChI/SVG/PNG, per-tab recovery snapshots under `<app_data>/recovery/tabs` and previews under `<app_data>/previews` |
+| Container               | Technology                                                        | Responsibility                                                                                                                                                                                                |
+| ----------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ketcher webview         | React 18, TypeScript, Vite 6, `ketcher-react`/`ketcher-core` 3.21 | Backstage, editor tabs, File menu, recent structures, document workflow, in-app dialogs, model setup UI, error mapping                                                                                        |
+| Tauri host              | Rust, Tauri v2                                                    | Window lifecycle, free-port selection, sidecar spawn/supervision, environment, log forwarding, two IPC commands                                                                                               |
+| `indigo-server` sidecar | Rust, axum 0.7, tokio 1                                           | `/v2` HTTP API: Indigo operations, filter, OCSR, model delivery, Ketcher job shim, health                                                                                                                     |
+| Model store             | Filesystem under `<app_data>/models`                              | `manifest.json` plus the classifier, encoder, decoder and vocabulary artifacts; `<app_data>` is the per-user app-data directory for `dev.spalax.zuro`                                                         |
+| User documents          | Filesystem                                                        | `.ket` documents, exported Molfile/SMILES/InChI/SVG/PNG, per-tab recovery snapshots under `<app_data>/recovery/tabs` and previews under `<app_data>/previews`, both under the `dev.spalax.zuro` app-data root |
 
 Rules:
 
@@ -113,18 +120,28 @@ There is no database and no migration framework. All state is files:
 - **Documents:** one `.ket` per tab, several tabs per window. A path belongs to
   at most one tab. Save writes `.ket` only; Export writes a separate file and
   never changes the tab's path or format (`docs/architecture.md` §5.2–5.3).
+- **App-data root:** the per-user OS app-data directory for the bundle
+  identifier `dev.spalax.zuro`: Linux `$XDG_DATA_HOME/dev.spalax.zuro` (default
+  `~/.local/share/dev.spalax.zuro`), Windows `%APPDATA%\dev.spalax.zuro` and
+  macOS `~/Library/Application Support/dev.spalax.zuro`. Recovery snapshots,
+  previews and the release model store live under it.
 - **Recovery snapshots:** `<appDataDir>/recovery/tabs/<id>.ket` plus
   `<id>.json` as that tab's commit record, and `index.json` for the order and
   active id. A `.ket` without matching metadata is never restored
   (`docs/architecture.md` §5.5).
-- **Recent list:** `localStorage["chemistry-draw.recent"]`, an array of absolute
-  `.ket` paths, newest first, deduplicated and capped at 10. It is UI state, not
-  a document: removing an entry never touches a file or a tab.
+- **Recent list:** `localStorage["zuro.recent"]`, an array of absolute `.ket`
+  paths, newest first, deduplicated and capped at 10. When `zuro.recent` is
+  absent, the adapter reads the legacy `chemistry-draw.recent` key as a
+  fallback and promotes it to `zuro.recent`; writes always use the new key and
+  the legacy key is left untouched. It is UI state, not a document: removing an
+  entry never touches a file or a tab.
 - **Previews:** `<appDataDir>/previews/<sha256(molfile)>.svg`, the Indigo render
-  used by the recent-structures thumbnails; the content hash is the key.
+  used by the recent-structures thumbnails; the content hash is the key. They
+  are a regenerable cache and are not migrated from the legacy directory.
 - **Model store:** `<model root>/manifest.json` and the artifact directories
-  named by the bundled catalog. The manifest is written last, through a
-  temporary file and an atomic rename, after every artifact verifies
+  named by the bundled catalog; in a release build the model root is
+  `<app_data>/models` under `dev.spalax.zuro`. The manifest is written last,
+  through a temporary file and an atomic rename, after every artifact verifies
   (`docs/architecture.md` §7, "Generated manifest").
 - **Logs:** rotating file in the app log directory, 2 MB × 5, plus stdout. The
   sidecar's output is forwarded line by line with ANSI stripped.
@@ -142,6 +159,15 @@ Schema and migration policy:
 - `manifest.json` keeps `schema: 1`. Unknown fields are ignored; adding a model
   key does not change the schema. A schema change is an ADR plus a loader
   change.
+- **Zuro identity migration (ADR 0016):** before model-root resolution on first
+  run, the Tauri host copies the legacy `dev.spalax.ChemistryDraw` app-data
+  into `dev.spalax.zuro` non-destructively and idempotently: the
+  `recovery/tabs/` snapshots (`index.json`, per-tab metadata and `.ket`) and
+  the model store (artifacts and `manifest.json`). The legacy directory stays
+  intact. Existing files in the new directory take precedence; a missing,
+  partial or corrupt legacy source is skipped; a snapshot cleared in the legacy
+  state is not resurrected. A migration failure is logged and non-fatal (the
+  app starts with the new directory and retries next launch).
 - No production data exists in tests: sidecar tests build fixtures and dummy
   artifacts; model-gated tests use the developer's `models/` directory.
 
@@ -161,7 +187,8 @@ action; a home button at the left of the tab strip reopens it. Welcome offers
 Blank canvas, Import structure…, Open project…, four cards sampled from Ketcher's
 real Structure Library (with Indigo-rendered previews) and the Recent structures
 table. Open shows the same table with Remove plus the open tabs. About reads
-`package.json` and `/v2/info`. The Models rail entry never shows a fake model
+`package.json` and `/v2/info` and presents the Zuro identity with Ketcher,
+Indigo and model attribution. The Models rail entry never shows a fake model
 list: its button calls the App's `onOpenModels` and raises the real
 `ModelSetupDialog` above the overlay while the backstage stays behind it. 1.x
 keeps the real Models dialog and toolbar entry as the model setup surface
@@ -268,8 +295,12 @@ place, so Recognize enables without a remount or canvas loss.
 
 ### 5.4 Startup
 
-The host chooses an unused preferred port, spawns the sidecar with `INDIGO_PORT`,
-`CHEMISTRY_MODELS_DIR`, `ORT_DYLIB_PATH` and the platform library path, and
+Before resolving the model root, the host runs the first-run non-destructive
+migration from legacy `dev.spalax.ChemistryDraw` into the
+`dev.spalax.zuro` app-data directory (recovery snapshots and model store, ADR
+0016). The host then chooses an unused preferred port, spawns the sidecar with
+`INDIGO_PORT`, `CHEMISTRY_MODELS_DIR` (release: `<app_data>/models` under
+`dev.spalax.zuro`), `ORT_DYLIB_PATH` and the platform library path, and
 watches stdout for `INDIGO_PORT=<actual>`; the webview polls `GET /v2/info`
 until it answers and then mounts/updates Ketcher. The backstage renders from the
 first frame, replacing the loading splash, while the provider resolves and the
@@ -281,17 +312,20 @@ without a clean shutdown.
 
 ## 6. Cross-cutting concerns
 
-| Concern        | Decision                                                                                                                                                                                                                                                                        |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Configuration  | Environment variables only: `INDIGO_PORT`, `CHEMISTRY_MODELS_DIR`, `CHEMISTRY_MODEL_CATALOG` (support override), `ORT_DYLIB_PATH`, `TAURI_DEV_HOST`                                                                                                                             |
-| Secrets        | None. The app has no credentials; model downloads are anonymous HTTPS                                                                                                                                                                                                           |
-| Logging        | `tauri-plugin-log` rotating file plus forwarded sidecar output; no file contents, images or documents in logs                                                                                                                                                                   |
-| Error taxonomy | `AppError` → `{ "error": "..." }`; 400/404/409/413/422/500/503. The 413 from `DefaultBodyLimit` is the documented plain-text exception                                                                                                                                          |
-| Security       | Loopback-only HTTP with CORS enabled for the webview; Tauri capabilities are the single source of filesystem scope; no cloud surface                                                                                                                                            |
-| Privacy        | No telemetry. Only the opt-in model download contacts the network, and only model artifacts are fetched                                                                                                                                                                         |
-| Performance    | CPU-only inference, lazy cached sessions, one intra-op thread. Authoritative reference-VM capture (`perf/baseline.json`): `filter.classify` p50 61.176 ms/p95 71.104 ms; `ocsr.warm.recognize` p50 1791.688 ms/p95 2026.948 ms. Gate in `docs/harness/perf.md` (§6.1, ADR 0013) |
-| Observability  | `GET /v2/health` (uptime, PID, port, Indigo, ONNX Runtime API generation, model ids present) and `GET /v2/models` for support and the UI                                                                                                                                        |
-| Compatibility  | glibc ≥ 2.36, webkit2gtk 4.1, Windows 10/11 with WebView2. Indigo is platform-pinned; ONNX Runtime is 1.31.0 on both platforms                                                                                                                                                  |
+| Concern        | Decision                                                                                                                                                                                                                                                                                             |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Configuration  | Environment variables only: `INDIGO_PORT`, `CHEMISTRY_MODELS_DIR`, `CHEMISTRY_MODEL_CATALOG` (support override), `ORT_DYLIB_PATH`, `TAURI_DEV_HOST`                                                                                                                                                  |
+| Secrets        | None. The app has no credentials; model downloads are anonymous HTTPS                                                                                                                                                                                                                                |
+| Logging        | `tauri-plugin-log` rotating file plus forwarded sidecar output; no file contents, images or documents in logs                                                                                                                                                                                        |
+| Error taxonomy | `AppError` → `{ "error": "..." }`; 400/404/409/413/422/500/503. The 413 from `DefaultBodyLimit` is the documented plain-text exception                                                                                                                                                               |
+| Security       | Loopback-only HTTP with CORS enabled for the webview; Tauri capabilities are the single source of filesystem scope; no cloud surface                                                                                                                                                                 |
+| Privacy        | No telemetry. Only the opt-in model download contacts the network, and only model artifacts are fetched                                                                                                                                                                                              |
+| Performance    | CPU-only inference, lazy cached sessions, one intra-op thread. Authoritative reference-VM capture (`perf/baseline.json`): `filter.classify` p50 61.176 ms/p95 71.104 ms; `ocsr.warm.recognize` p50 1791.688 ms/p95 2026.948 ms. Gate in `docs/harness/perf.md` (§6.1, ADR 0013)                      |
+| Observability  | `GET /v2/health` (uptime, PID, port, Indigo, ONNX Runtime API generation, model ids present) and `GET /v2/models` for support and the UI                                                                                                                                                             |
+| Compatibility  | glibc ≥ 2.36, webkit2gtk 4.1, Windows 10/11 with WebView2. Indigo is platform-pinned; ONNX Runtime is 1.31.0 on both platforms                                                                                                                                                                       |
+| Identity       | Product name **Zuro**, bundle identifier `dev.spalax.zuro`, Trazo logo (Ultramar `#4338CA`), app-data under the identifier, `zuro.recent` recent key with legacy fallback; legacy `dev.spalax.ChemistryDraw` migrated non-destructively on first run. Model and repository URLs unchanged (ADR 0016) |
+| Design tokens  | Ultramar accent ramp (`#4338CA` / `#3730A3` / `#312E81`, light `#6366F1` / `#818CF8`, wash `rgba(67,56,202,0.10)`), success `#15803D`; error/warning/neutrals and atom/bond/canvas/export colours unchanged. Ketcher teal accent overridden in app CSS/variables only (ADR 0016)                     |
+| Attribution    | Unofficial community packaging of Ketcher (EPAM, Apache 2.0); Indigo and model provenance credited; Hugging Face `spalax-dev/chemistry-draw-ocsr` and GitHub URLs preserved                                                                                                                          |
 
 ### 6.1 Performance measurement and gate
 
@@ -348,6 +382,7 @@ shape this architecture are:
 | [0011](adr/0011-adopt-ketcher-321-on-1x.md)            | Adopt Ketcher 3.21.0 and Indigo 1.49.0 on the 1.x line                    |
 | [0013](adr/0013-performance-baseline-and-gate.md)      | Measure performance on the reference VM and gate it pre-release           |
 | [0014](adr/0014-threshold-calibration.md)              | Calibrate thresholds; OCSR confidence is informational                    |
+| [0016](adr/0016-zuro-identity-contract.md)             | Adopt the Zuro identity contract                                          |
 
 If a story changes the architecture, it must update this document and add an ADR
 in the same activity.

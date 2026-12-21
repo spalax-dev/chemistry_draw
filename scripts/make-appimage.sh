@@ -18,51 +18,51 @@ set -euo pipefail
 
 OUT_DIR="${1:-build/packages}"
 VERSION="${VERSION:-$(node -p "require('./src-tauri/tauri.conf.json').version")}"
-APPDIR="${APPDIR:-/tmp/ChemistryDraw.AppDir}"
+APPDIR="${APPDIR:-/tmp/Zuro.AppDir}"
 APPIMAGETOOL="${APPIMAGETOOL:-appimagetool}"
 
-echo "==> Assembling AppDir for chemistry-draw $VERSION"
+echo "==> Assembling AppDir for zuro $VERSION"
 
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" \
-         "$APPDIR/usr/lib/chemistry-draw/lib/linux-x86_64" \
+         "$APPDIR/usr/lib/zuro/lib/linux-x86_64" \
          "$APPDIR/usr/share/applications" \
          "$APPDIR/usr/share/icons/hicolor/256x256/apps"
 
-install -m755 target/release/chemistry-draw "$APPDIR/usr/bin/"
+install -m755 target/release/zuro "$APPDIR/usr/bin/"
 install -m755 target/release/indigo-server "$APPDIR/usr/bin/"
 
 cp -a src-tauri/lib/linux-x86_64/. \
-      "$APPDIR/usr/lib/chemistry-draw/lib/linux-x86_64/"
+      "$APPDIR/usr/lib/zuro/lib/linux-x86_64/"
 
 ICON=src-tauri/icons/128x128@2x.png
-install -m644 "$ICON" "$APPDIR/usr/share/icons/hicolor/256x256/apps/chemistry-draw.png"
-install -m644 "$ICON" "$APPDIR/chemistry-draw.png"
+install -m644 "$ICON" "$APPDIR/usr/share/icons/hicolor/256x256/apps/zuro.png"
+install -m644 "$ICON" "$APPDIR/zuro.png"
 
-cat > "$APPDIR/chemistry-draw.desktop" <<'DESKTOP'
+cat > "$APPDIR/dev.spalax.zuro.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
-Name=Chemistry Draw
-Comment=Desktop chemical structure editor
-Exec=chemistry-draw
-Icon=chemistry-draw
+Name=Zuro
+Comment=Zuro chemical structure editor — unofficial Ketcher wrapper
+Exec=zuro
+Icon=zuro
 Categories=Education;Science;
 Terminal=false
 DESKTOP
-install -m644 "$APPDIR/chemistry-draw.desktop" \
-          "$APPDIR/usr/share/applications/chemistry-draw.desktop"
+install -m644 "$APPDIR/dev.spalax.zuro.desktop" \
+          "$APPDIR/usr/share/applications/dev.spalax.zuro.desktop"
 
 # The AppImage runtime sets $APPDIR/$APPIMAGE; Tauri derives the resource dir
 # from it and the app sets LD_LIBRARY_PATH for the sidecar itself.
 cat > "$APPDIR/AppRun" <<'APPRUN'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
-exec "$HERE/usr/bin/chemistry-draw" "$@"
+exec "$HERE/usr/bin/zuro" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"
 
 mkdir -p "$OUT_DIR"
-OUT="$OUT_DIR/chemistry-draw_${VERSION}_amd64.AppImage"
+OUT="$OUT_DIR/zuro_${VERSION}_amd64.AppImage"
 rm -f "$OUT"
 
 echo "==> Running appimagetool"

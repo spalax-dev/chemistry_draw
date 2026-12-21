@@ -14,13 +14,30 @@ reviewer. `node scripts/harness.mjs` enforces the activity order, claims and
 
 ## 1. Project Overview
 
-Chemistry Draw is an **offline-first desktop chemical structure editor**: a
+Zuro is an **offline-first desktop chemical structure editor**: a
 [Tauri v2](https://v2.tauri.app/) shell around the [Ketcher](https://github.com/epam/ketcher)
 React editor (Apache 2.0, EPAM Systems).
 
 Instead of Ketcher's WASM backend, the app ships a **native REST sidecar** that
 implements the Indigo v2 HTTP API on top of EPAM's C++ libraries. This is a
 community packaging: it is not an official EPAM product.
+
+**Identity (ADR 0016).** The product is **Zuro**, bundle identifier
+`dev.spalax.zuro`, with the **Trazo** logo and the **Ultramar** design tokens
+(accent `#4338CA`). App data lives under the per-user app-data directory for
+`dev.spalax.zuro` (Linux `$XDG_DATA_HOME/dev.spalax.zuro`, default
+`~/.local/share/dev.spalax.zuro`; Windows `%APPDATA%\dev.spalax.zuro`; macOS
+`~/Library/Application Support/dev.spalax.zuro`), and logs are written to
+`<appDataDir>/logs/zuro.log`. On first run the Tauri host copies legacy
+`dev.spalax.ChemistryDraw` recovery snapshots (`recovery/tabs/`) and the model
+store into the new directory non-destructively and idempotently; the legacy
+directory stays intact, existing new files win, and a failure is logged and
+non-fatal. Recent documents use `localStorage["zuro.recent"]` with a one-time
+fallback read of legacy `chemistry-draw.recent`. Ketcher (EPAM, Apache 2.0),
+Indigo and the model provenance stay credited; the Hugging Face model URL
+(`spalax-dev/chemistry-draw-ocsr`) and the GitHub repository URLs stay
+unchanged. The `zuro` package/binary, `zuro:<command>` internal ids and the
+About section carry the same identity.
 
 | Piece             | Technology                                                                                    |
 | ----------------- | --------------------------------------------------------------------------------------------- |
@@ -149,7 +166,7 @@ Pattern rules:
 
 ## 5. Document model and file workflow
 
-Chemistry Draw behaves like a word processor: **one document per window**,
+Zuro behaves like a word processor: **one document per window**,
 identified by its path, and `.ket` is the only format Save ever writes.
 
 ### 5.1 Document state
@@ -331,11 +348,11 @@ webview may touch; the Rust host adds no scope at runtime. Tauri matches a
 `fs:scope` entry against **absolute paths or a `$VAR` root**, so a bare `**`
 matches nothing useful and leaves absolute app and user paths forbidden.
 
-| Entry          | Grants                                                                                    | Why                                                                                                                                        |
-| -------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `$APPDATA/**`  | `<appDataDir>/**` — Linux `~/.local/share/<identifier>`, Windows `%APPDATA%\<identifier>` | Autosave writes `<appDataDir>/recovery/autosave.ket` and `.json` with no dialog, so it can never be granted at runtime                     |
-| `$HOME/**`     | the user's home directory, recursively                                                    | A document opened in an earlier session, or restored from a snapshot, is saved again without a dialog, so its path is never dialog-granted |
-| runtime grants | one picked file or directory                                                              | `plugin-dialog`'s `open` / `save` commands call `allow_file` / `allow_directory` on the fs scope, granting that path for the session       |
+| Entry          | Grants                                                                                          | Why                                                                                                                                        |
+| -------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `$APPDATA/**`  | `<appDataDir>/**` — Linux `~/.local/share/dev.spalax.zuro`, Windows `%APPDATA%\dev.spalax.zuro` | Autosave writes `<appDataDir>/recovery/autosave.ket` and `.json` with no dialog, so it can never be granted at runtime                     |
+| `$HOME/**`     | the user's home directory, recursively                                                          | A document opened in an earlier session, or restored from a snapshot, is saved again without a dialog, so its path is never dialog-granted |
+| runtime grants | one picked file or directory                                                                    | `plugin-dialog`'s `open` / `save` commands call `allow_file` / `allow_directory` on the fs scope, granting that path for the session       |
 
 `$APPDATA` resolves to Tauri's `app_data_dir()`, i.e. `data_dir()/<identifier>` —
 exactly the recovery root. Files picked through a dialog are added to the scope
@@ -364,12 +381,12 @@ over the canvas.
 `customButtons: Array<{ id: string; imageLink: string; title: string }>`
 (`ketcher-react` `CustomButtons.d.ts`). The app registers four:
 
-| `id`                    | `title` | Action                                                                                            |
-| ----------------------- | ------- | ------------------------------------------------------------------------------------------------- |
-| `chemistry-draw:save`   | Save    | Save the document (§5.2); Save As when `path` is `null`                                           |
-| `chemistry-draw:new`    | New     | replace the document under the dirty guard (§5.3) and clear the snapshot                          |
-| `chemistry-draw:export` | Export  | open the in-app format dialog; never changes `path` or `format`                                   |
-| `chemistry-draw:models` | Models  | open the in-app model setup dialog; shown only while setup needs attention (§7, "Model setup UI") |
+| `id`          | `title` | Action                                                                                            |
+| ------------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `zuro:save`   | Save    | Save the document (§5.2); Save As when `path` is `null`                                           |
+| `zuro:new`    | New     | replace the document under the dirty guard (§5.3) and clear the snapshot                          |
+| `zuro:export` | Export  | open the in-app format dialog; never changes `path` or `format`                                   |
+| `zuro:models` | Models  | open the in-app model setup dialog; shown only while setup needs attention (§7, "Model setup UI") |
 
 A click calls `ketcher.sendCustomAction(id)`, which emits
 `CUSTOM_BUTTON_PRESSED` with the id on `ketcher.eventBus`; `App.tsx` subscribes
@@ -382,7 +399,7 @@ Ketcher derives from the title (`img[alt="Save"]`, `img[alt="New"]`,
 `img[alt="Export"]`, `img[alt="Models"]`, scoped to `.Ketcher-root`) and
 generated once in `src/ui/toolbarIcons.ts`. Because an `<img>` cannot inherit `currentColor`, the
 mask is what lets each glyph take the button colour: `#333333` by default,
-`#167782` on hover and the active-state colour on press, at Ketcher's native
+Ultramar `#4338CA` on hover and the active-state colour on press, at Ketcher's native
 28/32/40 px button metrics with the icon filling the content box. Ketcher's
 source is untouched and no native button is selected by a DOM query
 (`docs/conventions.md` §6.5.1).
@@ -750,11 +767,11 @@ supports install, repair and forward update, not rollback.
 The release host uses the Tauri app data directory and creates it before
 spawning the sidecar:
 
-| Platform | Model root                                                                                                 |
-| -------- | ---------------------------------------------------------------------------------------------------------- |
-| Linux    | `$XDG_DATA_HOME/dev.spalax.ChemistryDraw/models`, default `~/.local/share/dev.spalax.ChemistryDraw/models` |
-| Windows  | `%APPDATA%\dev.spalax.ChemistryDraw\models`                                                                |
-| macOS    | `~/Library/Application Support/dev.spalax.ChemistryDraw/models`                                            |
+| Platform | Model root                                                                               |
+| -------- | ---------------------------------------------------------------------------------------- |
+| Linux    | `$XDG_DATA_HOME/dev.spalax.zuro/models`, default `~/.local/share/dev.spalax.zuro/models` |
+| Windows  | `%APPDATA%\dev.spalax.zuro\models`                                                       |
+| macOS    | `~/Library/Application Support/dev.spalax.zuro/models`                                   |
 
 - **Release:** the host passes the absolute `<app_data>/models` as
   `CHEMISTRY_MODELS_DIR` and creates the directory. An explicit
@@ -987,7 +1004,7 @@ surface is the same in-app, Ketcher-styled `Dialog` / `Button` pair used by the
 document workflow. It opens above the still-mounted editor; the canvas is never
 replaced, reloaded or unmounted.
 
-**Models control, not a permanent entry.** `chemistry-draw:models` (title
+**Models control, not a permanent entry.** `zuro:models` (title
 `Models`) is the fourth registered `customButtons` entry, with the same
 transparent `imageLink` plus masked outline glyph as Save, New and Export
 (§5.7), but it is a **conditional control**: it is shown only while the model
@@ -1846,7 +1863,7 @@ canvas loss; §7 "Model setup UI").
 Ketcher's built-in dialog still renders an "Imago version" selector, so
 `src/overrides.css` (imported by `App.tsx` after the Ketcher stylesheet) hides
 the label with `label[class*="imagoVersion"] { display: none !important; }`.
-The selector is meaningless here: Chemistry Draw serves one local OCSR model,
+The selector is meaningless here: Zuro serves one local OCSR model,
 so there is no version choice; the label and the optional `?version=` query are
 Ketcher protocol artifacts, not an Imago dependency. Ketcher defaults the value
 to `imagoVersions[1]`, which is `undefined` for the single synthetic entry, so

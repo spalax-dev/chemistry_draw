@@ -127,7 +127,7 @@ export async function saveAs(
       await registration.handle(blobOrUrl, name);
     } catch (error) {
       if (registration.onError) registration.onError(error);
-      else console.error("[chemistry-draw] could not save the file:", error);
+      else console.error("[zuro] could not save the file:", error);
     }
     return;
   }

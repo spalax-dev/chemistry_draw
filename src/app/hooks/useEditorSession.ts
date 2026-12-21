@@ -82,7 +82,7 @@ export function useEditorSession(): UseEditorSessionResult {
     let cancelled = false;
     resolveApiBase().then(({ apiBase, info, available }) => {
       if (cancelled) return;
-      console.info("[chemistry-draw] Indigo API:", apiBase);
+      console.info("[zuro] Indigo API:", apiBase);
       setApiBase(apiBase);
       setProvider(new StaleSafeStructServiceProvider(apiBase));
       setIndigoInfo(info);

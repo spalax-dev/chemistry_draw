@@ -1,5 +1,5 @@
 @startuml
-title Ketcher → sidecar chemistry request
+title Zuro — Ketcher → sidecar chemistry request
 
 participant "Ketcher\n(RemoteStructServiceProvider)" as K
 participant "indigo-server\ntransport/" as T
@@ -24,5 +24,6 @@ end
 note over T,F
   Layers point one way: transport → service → ffi.
   No request reaches the network.
+  Product identity (Zuro) does not change this contract.
 end note
 @enduml

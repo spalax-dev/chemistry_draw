@@ -130,7 +130,7 @@ export function loadLibraryTemplates(): Promise<LibraryTemplate[]> {
         if (entries.length > 0) libraryCache = entries;
       } catch (error) {
         // Not cached, so a later open retries once the providers are usable.
-        console.warn("[chemistry-draw] could not read the structure library:", error);
+        console.warn("[zuro] could not read the structure library:", error);
         entries = [];
       }
       libraryBuild = null;

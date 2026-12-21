@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify the self-contained Chemistry Draw AppImage.
+# Verify the self-contained Zuro AppImage.
 #
 # The AppImage must start without libwebkit2gtk on the host: it bundles the
 # WebKitGTK 4.1 stack (library + helper processes) built on the Debian 12 base.
@@ -126,11 +126,11 @@ else
 fi
 
 # --- 3. ldd: no unresolved shared library --------------------------------
-# usr/bin/chemistry-draw is the real Tauri ELF. The sidecars are ELF binaries
+# usr/bin/zuro is the real Tauri ELF. The sidecars are ELF binaries
 # behind small shell wrappers (usr/bin/indigo-server -> indigo-server.bin), so
 # check the .bin files and the wrappers separately.
 NATIVE_BINARIES=(
-  "usr/bin/chemistry-draw"
+  "usr/bin/zuro"
   "usr/bin/indigo-server.bin"
   "usr/bin/imago-worker.bin"
   "usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess"

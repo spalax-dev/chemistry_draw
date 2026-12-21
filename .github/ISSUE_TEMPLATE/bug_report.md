@@ -26,7 +26,7 @@ assignees: ""
 
 ## Environment
 
-- Chemistry Draw version:
+- Zuro version:
 - OS (Linux distro / Windows version):
 - Package type (`.deb`, `.rpm`, `.AppImage`, NSIS installer, built from source):
 
