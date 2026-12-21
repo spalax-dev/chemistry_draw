@@ -54,7 +54,7 @@ script:
     ROOT="$(cd "$SOURCE_DIR/../.." && pwd)"
     APPDIR="$TARGET_APPDIR"
     mkdir -p "$APPDIR/usr/bin" \
-             "$APPDIR/usr/lib/zuro/lib/linux-x86_64" \
+             "$APPDIR/usr/lib/Zuro/lib/linux-x86_64" \
              "$APPDIR/usr/share/applications" \
              "$APPDIR/usr/share/icons/hicolor/256x256/apps"
     install -m755 "$ROOT/target/release/zuro" "$APPDIR/usr/bin/"
@@ -68,14 +68,14 @@ script:
       cat > "$APPDIR/usr/bin/$sidecar" <<SIDECAR
     #!/bin/sh
     APPDIR="\${APPDIR:-\$(CDPATH= cd -- "\$(dirname -- "\$0")/../.." && pwd)}"
-    export LD_LIBRARY_PATH="\$APPDIR/usr/lib/x86_64-linux-gnu:\$APPDIR/usr/lib/zuro/lib/linux-x86_64\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH="\$APPDIR/usr/lib/x86_64-linux-gnu:\$APPDIR/usr/lib/Zuro/lib/linux-x86_64\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
     unset LD_PRELOAD
     exec "\$APPDIR/usr/bin/$sidecar.bin" "\$@"
     SIDECAR
       chmod 755 "$APPDIR/usr/bin/$sidecar"
     done
     cp -a "$ROOT/src-tauri/lib/linux-x86_64/." \
-          "$APPDIR/usr/lib/zuro/lib/linux-x86_64/"
+          "$APPDIR/usr/lib/Zuro/lib/linux-x86_64/"
     cat > "$APPDIR/usr/bin/zuro-launcher" <<'LAUNCHER'
     #!/bin/sh
     # AppRun execs this launcher instead of the Tauri binary. WebKit helpers are

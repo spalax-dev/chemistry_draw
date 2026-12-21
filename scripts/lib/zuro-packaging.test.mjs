@@ -1,7 +1,7 @@
 // Contract tests for the Zuro packaging identity (US-002, ADR 0016).
 //
 // The product ships as Zuro under `dev.spalax.zuro`: package/binary `zuro`,
-// desktop entry `dev.spalax.zuro.desktop`, and `/usr/lib/zuro`. Repository and
+// desktop entry `dev.spalax.zuro.desktop`, and `/usr/lib/Zuro`. Repository and
 // model URLs, licenses and Ketcher/Indigo/model attribution stay unchanged.
 // These tests read the real packaging files; they never build a package or
 // launch the app.
@@ -40,7 +40,7 @@ test("PKGBUILD packages Zuro while preserving repository and license attribution
   assert.match(
     pkgbuild,
     /local dest="\$\{pkgdir\}\/usr\/lib\/\$\{pkgname\}"/,
-    "the payload lives under /usr/lib/zuro",
+    "the payload lives under /usr/lib/Zuro",
   );
   assert.match(
     pkgbuild,
@@ -51,7 +51,7 @@ test("PKGBUILD packages Zuro while preserving repository and license attribution
   assert.match(
     pkgbuild,
     /^Exec=\/usr\/lib\/zuro\/zuro$/m,
-    "the desktop Exec points at /usr/lib/zuro/zuro",
+    "the desktop Exec points at /usr/lib/Zuro/zuro",
   );
   assert.match(pkgbuild, /^Icon=zuro$/m, "the desktop icon is zuro");
   assert.doesNotMatch(pkgbuild, LEGACY_IDENTITY, "PKGBUILD must not keep the old identity");
@@ -61,7 +61,7 @@ test("make-appimage.sh assembles a Zuro AppDir and artifact", () => {
   const script = read("scripts/make-appimage.sh");
 
   assert.match(script, /target\/release\/zuro/, "the Tauri binary is target/release/zuro");
-  assert.match(script, /\/usr\/lib\/zuro\/lib\/linux-x86_64/, "libraries live under /usr/lib/zuro");
+  assert.match(script, /\/usr\/lib\/Zuro\/lib\/linux-x86_64/, "libraries live under /usr/lib/Zuro");
   assert.match(script, /\/usr\/share\/applications\/dev\.spalax\.zuro\.desktop/);
   assert.match(script, /^Name=Zuro$/m);
   assert.match(script, /^Exec=zuro$/m);
@@ -82,7 +82,7 @@ test("AppImageBuilder.yml declares the Zuro identity and output name", () => {
   assert.match(recipe, /Exec=zuro/);
   assert.match(recipe, /Icon=zuro/);
   assert.match(recipe, /file_name: "build\/packages\/zuro_\{\{ VERSION \}\}_amd64\.AppImage"/);
-  assert.match(recipe, /\/usr\/lib\/zuro\/lib\/linux-x86_64/);
+  assert.match(recipe, /\/usr\/lib\/Zuro\/lib\/linux-x86_64/);
   assert.match(recipe, /\/tmp\/zuro-webkit/);
   assert.doesNotMatch(recipe, LEGACY_IDENTITY);
 });

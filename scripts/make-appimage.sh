@@ -25,7 +25,7 @@ echo "==> Assembling AppDir for zuro $VERSION"
 
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" \
-         "$APPDIR/usr/lib/zuro/lib/linux-x86_64" \
+         "$APPDIR/usr/lib/Zuro/lib/linux-x86_64" \
          "$APPDIR/usr/share/applications" \
          "$APPDIR/usr/share/icons/hicolor/256x256/apps"
 
@@ -33,7 +33,7 @@ install -m755 target/release/zuro "$APPDIR/usr/bin/"
 install -m755 target/release/indigo-server "$APPDIR/usr/bin/"
 
 cp -a src-tauri/lib/linux-x86_64/. \
-      "$APPDIR/usr/lib/zuro/lib/linux-x86_64/"
+      "$APPDIR/usr/lib/Zuro/lib/linux-x86_64/"
 
 ICON=src-tauri/icons/128x128@2x.png
 install -m644 "$ICON" "$APPDIR/usr/share/icons/hicolor/256x256/apps/zuro.png"

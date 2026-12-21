@@ -823,7 +823,7 @@ libfuse2 on the host)` line means the runtime was not the pinned static one.
   helpers and the X11/Wayland client libraries from the Debian 12 base, and
   leaves the GPU driver stack to the host.
 - `.deb`/`.rpm` install into `/usr/bin` and `/usr/lib/Zuro` (Tauri's
-  product-name resource directory); the AppImage uses `/usr/lib/zuro`.
+  product-name resource directory); the AppImage uses `/usr/lib/Zuro`.
 - No `libstdc++`/`libgcc_s` inside any artifact.
 - No bundled `libfontconfig*`, `libfreetype*`, `libexpat*`, `libpng*` or
   `libbrotli*` inside any artifact: the distribution provides them.
@@ -855,7 +855,7 @@ intact. `CHANGELOG.md` and `docs/generated/` are never hand-edited.
 | Debian/Ubuntu | `Zuro_<version>_amd64.deb`                                       | `dpkg-deb -I`, `dpkg-deb -c` for `/usr/bin/zuro`, `/usr/bin/indigo-server`, `/usr/lib/Zuro/...`, `/usr/share/applications/Zuro.desktop`; `ldd` sidecar (no `not found`/bundled `libstdc++`); packaged sidecar smoke; install/uninstall; save/export/model/recognition | rebuilt and inspected; see ACT-07 evidence below          | n/a                                |
 | Fedora/RHEL   | `Zuro-<version>-1.x86_64.rpm`                                    | `rpm -qpi`, `rpm -qpl`, `rpm -qpR`; same payload, desktop entry, binary, dependency and uninstall checks as the `.deb`                                                                                                                                                | rebuilt and inspected; see ACT-07 evidence below          | n/a                                |
 | AppImage      | `zuro_<version>_amd64.AppImage`                                  | `scripts/verify-appimage.sh`; extract and inspect `usr/bin/zuro`, icon, `dev.spalax.zuro.desktop`, `Name=Zuro`; launch smoke where display allows; confirm no WebKit/Imago/OpenCV payload leakage                                                                     | rebuilt and static checks run; recall headless GUI limits | n/a                                |
-| Arch          | `PKGBUILD` (`pkgname=zuro`)                                      | static review: `target/release/zuro`, `/usr/lib/zuro`, `dev.spalax.zuro.desktop`, `Name=Zuro`, `Exec=/usr/lib/zuro/zuro`, `Icon=zuro`, repository URL/license preserved                                                                                               | metadata checked; `makepkg` not available on this host    | n/a                                |
+| Arch          | `PKGBUILD` (`pkgname=zuro`)                                      | static review: `target/release/zuro`, `/usr/lib/Zuro`, `dev.spalax.zuro.desktop`, `Name=Zuro`, `Exec=/usr/lib/Zuro/zuro`, `Icon=zuro`, repository URL/license preserved                                                                                               | metadata checked; `makepkg` not available on this host    | n/a                                |
 | Windows NSIS  | `Zuro_<version>_x64-setup.exe` (CI artifact `zuro-windows-nsis`) | CI `windows` job (`.github/actions/windows-build`) builds the installer, sidecar smoke, and uploads `zuro-windows-nsis`; packaged installer install/first-run/save/export/model/recognition/uninstall must be verified on Windows                                     | **pending — Windows-only**, cannot run on this Linux host | **pending** on a Windows host / CI |
 
 The full interactive packaged smoke (install, first-run migration, save/export,
