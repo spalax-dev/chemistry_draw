@@ -383,7 +383,7 @@ describe("backstage default Welcome reset", () => {
 });
 
 /**
- * The top bar carries only the logo and the `Chemistry Draw` title; the rail's
+ * The top bar carries only the logo and the `Zuro` title; the rail's
  * **Back to editor** is the only way out (`docs/architecture.md` §5.11). There
  * is no DOM test runner, so the absence is checked against the source slice of
  * the `<header>`.

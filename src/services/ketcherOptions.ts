@@ -283,7 +283,7 @@ export function initKetcherServerMode(ketcher: Ketcher | null): boolean {
   const applied = applyKetcherAppOptions(ketcher, { server: true });
   if (!applied) {
     console.warn(
-      "[chemistry-draw] could not enable Ketcher server mode; server-backed controls stay disabled.",
+      "[zuro] could not enable Ketcher server mode; server-backed controls stay disabled.",
     );
   }
   return applied;
@@ -545,7 +545,7 @@ function loadLibraryTemplates(): Promise<LibraryTemplate[]> {
         if (entries.length > 0) libraryCache = entries;
       } catch (error) {
         // Not cached, so a later open retries once the providers are usable.
-        console.warn("[chemistry-draw] could not read the structure library:", error);
+        console.warn("[zuro] could not read the structure library:", error);
         entries = [];
       }
       libraryBuild = null;

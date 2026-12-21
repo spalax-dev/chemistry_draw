@@ -226,7 +226,7 @@ export function createBackstageController(deps: BackstageControllerDeps): Backst
           try {
             await deps.loadTabIntoEditor(activeTab(deps.getTabSet()));
           } catch (restoreError) {
-            console.error("[chemistry-draw] could not restore the editor:", restoreError);
+            console.error("[zuro] could not restore the editor:", restoreError);
           }
         }
         deps.showError(`${RESTORE_ERROR_TEMPLATE} ${template.name}: ${describeError(error)}`);

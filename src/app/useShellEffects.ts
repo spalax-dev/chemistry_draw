@@ -134,7 +134,7 @@ export function useShellEffects({
         try {
           await loadTabIntoEditor(activeTab(set));
         } catch (error) {
-          console.warn("[chemistry-draw] could not restore the active tab:", error);
+          console.warn("[zuro] could not restore the active tab:", error);
           if (cancelled) return;
 
           const droppedId = set.activeId;
@@ -143,7 +143,7 @@ export function useShellEffects({
           try {
             await loadTabIntoEditor(activeTab(fallback));
           } catch (inner) {
-            console.warn("[chemistry-draw] could not load the fallback tab:", inner);
+            console.warn("[zuro] could not load the fallback tab:", inner);
           }
           await clearTabSnapshot(droppedId).catch(() => undefined);
           setTabs(tabsRef.current);
@@ -152,7 +152,7 @@ export function useShellEffects({
         await writeTabIndex(
           tabsRef.current.tabs.map((tab) => tab.id),
           tabsRef.current.activeId,
-        ).catch((error) => console.warn("[chemistry-draw] could not write the tab index:", error));
+        ).catch((error) => console.warn("[zuro] could not write the tab index:", error));
       } finally {
         if (!cancelled) {
           loadingRef.current = false;
@@ -212,7 +212,7 @@ export function useShellEffects({
           if (cancelled) stop();
           else unlisten = stop;
         })
-        .catch((error) => console.warn("[chemistry-draw] close guard unavailable:", error));
+        .catch((error) => console.warn("[zuro] close guard unavailable:", error));
     }
 
     return () => {

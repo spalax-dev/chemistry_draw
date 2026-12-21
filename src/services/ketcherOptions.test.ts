@@ -223,7 +223,7 @@ describe("initKetcherServerMode", () => {
 
     expect(initKetcherServerMode(ketcherRootedAt(null))).toBe(false);
     expect(warn).toHaveBeenCalledWith(
-      "[chemistry-draw] could not enable Ketcher server mode; server-backed controls stay disabled.",
+      "[zuro] could not enable Ketcher server mode; server-backed controls stay disabled.",
     );
   });
 });

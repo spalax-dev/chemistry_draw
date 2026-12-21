@@ -230,8 +230,8 @@ function railFooterSource(): string {
 }
 
 describe("backstage brand line", () => {
-  it("renders the Chemistry Draw title", () => {
-    expect(headerSource()).toContain("Chemistry Draw");
+  it("renders the Zuro title", () => {
+    expect(headerSource()).toContain("Zuro");
   });
 
   it("keeps no separate Backstage muted span", () => {

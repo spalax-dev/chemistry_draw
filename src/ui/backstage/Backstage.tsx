@@ -3,12 +3,12 @@
  * `docs/conventions.md` §6.8).
  *
  * It is one full-window `role="dialog"` above the tab strip and Ketcher, not a
- * route or a second editor. The rail is a `nav` of real buttons with roving
- * focus; focus moves in on open, stays inside while open and returns to the
- * trigger on close. Escape closes it; the rail's Back to editor is the only
- * top-level exit control (the Welcome pane offers Back to editor for an open
- * document). Sections are presentational; `App` owns every command and data
- * source.
+ * route or a second editor. The top bar carries the product title `Zuro` next
+ * to the logo. The rail is a `nav` of real buttons with roving focus; focus
+ * moves in on open, stays inside while open and returns to the trigger on
+ * close. Escape closes it; the rail's Back to editor is the only top-level
+ * exit control (the Welcome pane offers Back to editor for an open document).
+ * Sections are presentational; `App` owns every command and data source.
  */
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
@@ -452,7 +452,7 @@ export function Backstage({
         </span>
         <div style={BRAND}>
           <h1 id={titleId} style={TITLE}>
-            Chemistry Draw
+            Zuro
           </h1>
         </div>
       </header>

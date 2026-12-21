@@ -247,9 +247,8 @@ export function ModelSetupDialog({
       }
     >
       <p style={PARAGRAPH}>
-        Image recognition models let Chemistry Draw turn a picture into a structure. The download is
-        optional and only starts when you choose it. Images, documents and drawings never leave this
-        machine.
+        Image recognition models let Zuro turn a picture into a structure. The download is optional
+        and only starts when you choose it. Images, documents and drawings never leave this machine.
       </p>
 
       {attentionNotice ? (
@@ -471,7 +470,7 @@ export function useModelSetup({
 
       if (!applyKetcherAppOptions(ketcher, { server: true, imagoVersions: versions })) {
         console.warn(
-          "[chemistry-draw] could not update the Ketcher option store; " +
+          "[zuro] could not update the Ketcher option store; " +
             "the Recognize control may need a restart.",
         );
         return;
@@ -507,7 +506,7 @@ export function useModelSetup({
           : [];
         applyImagoVersions(versions);
       } catch (error) {
-        console.warn("[chemistry-draw] could not refresh the recognition capability:", error);
+        console.warn("[zuro] could not refresh the recognition capability:", error);
       }
     },
     [applyImagoVersions],
@@ -550,7 +549,7 @@ export function useModelSetup({
         if (controller.signal.aborted) return null;
         if (options.requireOpen && !modelsOpenRef.current) return null;
         if (options.silent) {
-          console.warn("[chemistry-draw] could not read the model status:", error);
+          console.warn("[zuro] could not read the model status:", error);
         } else {
           setModelError(errorMessage(error));
         }

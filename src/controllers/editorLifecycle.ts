@@ -167,7 +167,7 @@ export function createEditorLifecycle(deps: EditorLifecycleDeps): EditorLifecycl
         next.activeId,
       );
     } catch (error) {
-      console.warn("[chemistry-draw] autosave failed:", error);
+      console.warn("[zuro] autosave failed:", error);
     }
   };
 
