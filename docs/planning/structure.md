@@ -5,8 +5,8 @@
 >
 > **Reconstructed from the working tree on 2026-11-21** (branch `develop`).
 > Updated with the US-01 backstage/file-workflow and 0.1.8 baseline targets
-> (ADR 0009) and the US-002 Zuro identity sources (ADR 0016). Paths are relative
-> to the repository root.
+> (ADR 0009), the US-002 Zuro identity sources (ADR 0016) and the US-001
+> Playwright test layout (ADR 0017). Paths are relative to the repository root.
 
 ## 1. Tree
 
@@ -28,6 +28,7 @@
 ├── tsconfig.node.json            Vite config type-check
 ├── vite.config.ts                React, node polyfills, file-saver alias
 ├── vitest.config.ts              node environment, src/**/*.test.ts
+├── playwright.config.ts          Playwright: Vite dev server, Chromium, mocked boundaries
 ├── eslint.config.js
 ├── .prettierrc.json / .prettierignore
 ├── .opencode/                    agent roles and the harness-guard plugin
@@ -67,6 +68,9 @@
 │   │   ├── backstage/            Welcome/Open/Models/About sections, cards, table
 │   │   └── ...                   Dialog, Button, DocumentDialogs, ModelSetupDialog (+ hook)
 │   └── *.test.ts                 Vitest suites, next to their module
+├── e2e/                          Playwright UI integration tests (Vite dev server)
+│   ├── support/                  mocked Tauri IPC and sidecar /v2 fixtures
+│   └── *.spec.ts                 file workflow, backstage, Models, recognition
 ├── src-tauri/
 │   ├── src/
 │   │   ├── main.rs               binary entry
@@ -119,7 +123,7 @@
 │       ├── contracts.md
 │       ├── c4/                   context, container, component
 │       ├── sequences/            recognition, model setup, backstage/file workflow
-│       └── adr/                  decisions 0001-0016
+│       └── adr/                  decisions 0001-0017
 ├── .harness/scripts/             harness engine, lib, spec, bootstrap, CLIs
 ├── scripts/                      packaging, native-lib tooling
 │   ├── docsgen.sh                TypeDoc + rustdoc
@@ -153,6 +157,7 @@
 | `src-tauri/sidecar/src/service/ml/` | ONNX sessions, registry, catalog, downloader, preprocessing              | HTTP handlers, `unsafe`                          |
 | `src-tauri/sidecar/src/ffi/`        | `extern "C"` bindings, the only `unsafe` code                            | HTTP or ML logic                                 |
 | `src-tauri/sidecar/src/tests/`      | sidecar integration tests, one module per domain                         | fixtures outside `fixtures/`                     |
+| `e2e/`                              | Playwright UI integration specs and mocked boundary support (ADR 0017)   | production code, packaged-app or real-model runs |
 | `scripts/`                          | harness, packaging, native-lib tooling, Node contract tests              | product logic, inline CI-only scripts            |
 | `docs/planning/`                    | foundation documents and diagrams (hand written)                         | feature changelogs, generated output             |
 | `src-tauri/icons/`                  | Trazo app icon set (PNG sizes, `icon.ico`, `icon.icns`, Windows logos)   | runtime-generated or ignored assets              |
@@ -242,7 +247,9 @@ transport/  →  service/  →  ffi/
 
 1. Update this document and `docs/planning/architecture.md` in the same activity.
 2. Add the test in the documented location: `src/<module>.test.ts` for a pure
-   helper, `src-tauri/sidecar/src/tests/<domain>.rs` for a sidecar behaviour.
+   helper, `src-tauri/sidecar/src/tests/<domain>.rs` for a sidecar behaviour and
+   `e2e/<flow>.spec.ts` for a browser UI integration flow (Playwright with
+   mocked Tauri/sidecar boundaries in `e2e/support/`).
 3. Implement in the documented home.
 4. Update `docs/planning/contracts.md` when the change touches a boundary.
 5. Run the activity gate.
