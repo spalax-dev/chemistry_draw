@@ -296,15 +296,25 @@ fn fake_clock(start_ms: u64) -> (Arc<AtomicU64>, SearchClock) {
     (millis, clock)
 }
 
-async fn closed_loopback_base_url() -> String {
+/// Base URL whose loopback listener accepts and immediately closes connections.
+///
+/// A closed port fails fast on Unix but can sit until the request timeout on
+/// Windows, which would classify the failure as `timeout` instead of
+/// `unavailable`. Accepting then dropping the socket produces a prompt,
+/// non-timeout transport error on every platform.
+async fn aborted_connection_base_url() -> String {
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
         .await
-        .expect("the closed-port probe must bind");
+        .expect("the aborted-connection probe must bind");
     let port = listener
         .local_addr()
-        .expect("the closed-port probe must have an address")
+        .expect("the aborted-connection probe must have an address")
         .port();
-    drop(listener);
+    tokio::spawn(async move {
+        if let Ok((socket, _)) = listener.accept().await {
+            drop(socket);
+        }
+    });
     format!("http://127.0.0.1:{port}/rest/pug/")
 }
 
@@ -895,11 +905,11 @@ async fn test_search_timeout_maps_503_timeout_within_bound() {
 
 #[tokio::test]
 async fn test_search_unavailable_maps_503_and_keeps_existing_routes_working() {
-    let base_url = closed_loopback_base_url().await;
+    let base_url = aborted_connection_base_url().await;
     let (_, clock) = fake_clock(0);
     let service = service_with(
         base_url,
-        Duration::from_secs(1),
+        Duration::from_secs(5),
         Duration::from_secs(1),
         Some(clock),
     );
