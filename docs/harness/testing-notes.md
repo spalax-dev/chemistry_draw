@@ -379,6 +379,37 @@ on a second open, a missing-file row, no `.ket` change), the Open list without
 previews, focus trap, every section's real data source, Ketcher's toolbar
 settings dialog, About matching `/v2/info`, and the removed Stitch content).
 
+### 5.3 Playwright integration tests
+
+The committed Playwright suite (`e2e/`, ADR 0017) is the browser-level UI
+integration gate. It is separate from Vitest: Vitest stays pure helpers/source
+contracts, and Playwright owns rendered flows.
+
+- **Runner and boundary:** Playwright drives the Vite dev server (`pnpm dev`) in
+  Chromium, not the packaged Tauri app. `e2e/support/` mocks Tauri IPC
+  (dialogs, fs, window, log, opener and the sidecar port) and sidecar `/v2/*`
+  HTTP with deterministic fixtures shaped like `docs/planning/contracts.md`
+  §3/§6. No production-only test branches.
+- **Fixture contract:** model setup and recognition states are deterministic
+  fixtures: model missing, downloading, verifying, ready, verify-corrupt,
+  recognition success, `below_threshold`, failure/503 and offline/timeout. The
+  suite never downloads models, contacts Hugging Face, launches a real sidecar
+  or runs ONNX inference.
+- **Coverage:** file workflow (new/open/save/export and close guard), backstage
+  (Welcome/Open/Models/About navigation and recent/template surfaces), Models
+  dialog states and the recognition states above.
+- **CI vs manual:** Ubuntu CI installs Chromium explicitly and runs
+  `pnpm test:e2e` without adding packaged-app or real-model checks.
+  Packaged-app checks (installer, first-run, real sidecar, real model download/
+  verify/repair/recognition, uninstall) and one real-model smoke stay manual or
+  gated so heavier checks never slow every CI run. Windows and Linux VM
+  validation is user-run manual validation with evidence recorded in
+  `docs/harness/manual-checklist.md`; GitHub-hosted Windows CI already builds
+  the NSIS installer.
+- **Determinism:** use locator conditions and assertion polling, never arbitrary
+  sleeps; no test depends on the developer's machine, network or time of day.
+  Update the mocks and fixtures in the same activity as any contract they mirror.
+
 ---
 
 ## 6. Assertion quality
@@ -426,4 +457,9 @@ LD_LIBRARY_PATH=$PWD/src-tauri/lib/linux-x86_64 cargo test -p indigo-server
 # One test
 LD_LIBRARY_PATH=$PWD/src-tauri/lib/linux-x86_64 \
   cargo test -p indigo-server info_endpoint_returns_version
+
+# Browser UI integration (Vite dev server + mocked Tauri/sidecar; no real model)
+pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm exec playwright test e2e/smoke.spec.ts
 ```

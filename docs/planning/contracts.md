@@ -7,8 +7,9 @@
 >
 > **Reconstructed from the code and the existing docs on 2026-11-21.** Updated
 > for the US-01 port of the `main` 0.1.8 backstage/file workflow (ADR 0009) and
-> for the US-002 Zuro identity contract (ADR 0016); the sidecar and model
-> contracts are unchanged apart from the identity migration and storage keys.
+> for the US-002 Zuro identity contract (ADR 0016) and for the US-001
+> Playwright test boundary (ADR 0017); the sidecar and model contracts are
+> unchanged apart from the identity migration and storage keys.
 >
 > Sources: `docs/architecture.md` §5 (backstage, tabs, documents), §6 (API
 > surface), §7 (ONNX and models) and §8–§9 (native libraries and packaging);
@@ -34,6 +35,7 @@
 | Recovery snapshots         | Ketcher webview                | Next launch                      | `<appDataDir>/recovery/tabs/` files under `dev.spalax.zuro`                     | 1.x                 |
 | Recent documents list      | Ketcher webview                | File menu; backstage Open        | `localStorage["zuro.recent"]` JSON array                                        | —                   |
 | App-data identity          | Tauri host + webview           | Next launch; model store         | `<app_data>` for `dev.spalax.zuro`; legacy `dev.spalax.ChemistryDraw` migration | ADR 0016            |
+| Playwright test boundary   | `e2e/support/` mocks           | Zuro webview under Vite dev      | Mocked Tauri IPC + intercepted `/v2/*` HTTP                                     | ADR 0017            |
 
 A contract without a consumer is not a contract; delete it.
 
@@ -569,6 +571,33 @@ Indigo when no model or runtime is installed.
 - **ONNX Runtime:** loaded dynamically through `ort`'s `load-dynamic`; no
   link-time dependency and no `OrtGetApiBase` symbol in the binary. CPU only, one
   intra-op thread, sessions created lazily and cached for the process lifetime.
+
+### 6.5 Playwright test boundary
+
+The committed Playwright suite (ADR 0017) is a test seam, not a production
+contract. It runs the React webview under the Vite dev server (`pnpm dev`) in
+Chromium and asserts UI integration flows; it never launches the packaged Tauri
+app, a real sidecar, the user's filesystem or the network.
+
+- **Mocked boundaries:** `e2e/support/` replaces only the webview boundary:
+  Tauri IPC (dialog `open`/`save`, fs `readTextFile`/`writeTextFile`/`readFile`/
+  `writeFile`/`mkdir`/`rename`/`remove`/`stat`/`exists`, window destroy/title,
+  log, opener and the `indigo_port` host command) and `/v2/*` HTTP route
+  interception. Production code contains no test-only branches.
+- **Fixture contract:** mocked `/v2/info`, `/v2/health`, `/v2/models`,
+  `/v2/imago/uploads` and recognition responses use the documented shapes in §3
+  and §4. Model and recognition states are deterministic fixtures: model
+  missing, downloading, verifying, ready, verify-corrupt, recognition success,
+  `below_threshold`, failure/503 and offline/timeout. Automated tests never
+  download models, contact Hugging Face or run ONNX inference.
+- **Drift rule:** when a contract in §3 or §6 changes, the affected e2e mock and
+  fixture change in the same activity. The real boundary remains covered by the
+  sidecar suite, packaging contract tests and the manual/packaged checks.
+- **Scope split:** the file workflow, backstage, Models dialog and the
+  recognition states above are automated. Packaged-app checks (installer,
+  first-run, real sidecar, real model download/verify/repair/recognition,
+  uninstall) and one real-model smoke stay manual or gated; Windows and Linux VM
+  validation is user-run with evidence in `docs/harness/manual-checklist.md`.
 
 ## 7. Compatibility rules
 

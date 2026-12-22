@@ -74,6 +74,32 @@ Windows changes are validated by the `windows` job in
 19. `cargo check -p indigo-server --all-targets --target x86_64-pc-windows-msvc`
     catches `cfg(windows)` mistakes without linking the DLLs.
 
+### 1.1 Playwright integration tests and the validation split (US-001)
+
+The rendered UI flows (file workflow, backstage, Models dialog and recognition
+states) have a committed Playwright suite in `e2e/` (ADR 0017). It drives the
+Vite dev server (`pnpm dev`) in Chromium with mocked Tauri IPC and sidecar
+`/v2/*` HTTP fixtures; it never launches the packaged Tauri app, a real sidecar,
+a real model download or ONNX inference.
+
+```bash
+pnpm exec playwright install chromium          # once per machine/CI
+pnpm test:e2e                                  # canonical headless suite
+pnpm exec playwright test e2e/<spec>.spec.ts   # one spec
+```
+
+- **Automated Ubuntu CI:** installs Chromium explicitly and runs `pnpm test:e2e`
+  without adding packaged-app or real-model checks. The `windows` CI job keeps
+  building the NSIS installer (`zuro-windows-nsis`) and its sidecar smoke.
+- **Manual or gated:** packaged-app checks (installer, first-run, real sidecar,
+  real model download/verify/repair/recognition and uninstall) and the one
+  real-model smoke stay out of the default suite and out of `pnpm test:e2e`.
+- **User-run VM validation:** Windows and Linux VM validation is manual
+  validation with its evidence recorded in `docs/harness/manual-checklist.md`
+  ("Zuro US-001 VM validation (Windows and Linux)"). The checklist's evidence
+  table stays pending until the user supplies the platform, runner, date,
+  package, result and findings; it is required evidence before story approval.
+
 ---
 
 ## 2. Manual verification steps
@@ -1340,6 +1366,12 @@ Verify before closing (the gates and the user approval are described in
 - [ ] Sidecar tests green (`cargo test -p indigo-server`)
 - [ ] Activity order, claims, `touches` and story approval follow
       `docs/harness/verification.md`
+- [ ] Playwright integration suite is green (`pnpm exec playwright install chromium`
+      once, then `pnpm test:e2e`); packaging and real-model checks stay manual or
+      gated and out of the default suite
+- [ ] Windows and Linux VM validation evidence is recorded in
+      `docs/harness/manual-checklist.md` ("Zuro US-001 VM validation (Windows and
+      Linux)") with no pending rows before story approval
 - [ ] New behaviour has a test that would fail without the change
 - [ ] Model delivery is verified: empty-root status, opt-in
       download/resume/cancel/verify, generated schema-1 manifest, app-data root,

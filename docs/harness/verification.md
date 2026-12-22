@@ -172,6 +172,32 @@ Concrete commands behind the gates (unchanged by the engine move):
 - The branch model still applies to parallelism: a batch names its base line
   and never mixes `main` and `develop` work.
 
+### 7.1 Playwright browser suite and VM validation (US-001)
+
+The committed Playwright suite (ADR 0017) drives the Vite dev server in
+Chromium with mocked Tauri IPC and sidecar `/v2/*` fixtures. Install Chromium
+once per machine or CI, then run the suite:
+
+```bash
+pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm exec playwright test e2e/<spec>.spec.ts   # one spec
+```
+
+- **Ubuntu CI (automated):** installs Chromium explicitly and runs
+  `pnpm test:e2e`; it does not add packaged-app or real-model checks. The
+  existing Windows CI job keeps building the NSIS installer
+  (`zuro-windows-nsis`).
+- **Manual or gated:** packaged-app checks (installer, first-run, real sidecar,
+  real model download/verify/repair/recognition, uninstall) and the one
+  real-model smoke stay manual or gated so heavier checks never slow every CI
+  run.
+- **VM evidence required:** Windows and Linux VM validation is user-run; its
+  evidence must be recorded in `docs/harness/manual-checklist.md` ("Zuro US-001
+  VM validation (Windows and Linux)") with the platform/runner/date/package/
+  result/findings table filled before story approval. Pending markers are not
+  cleared by unit, Playwright or CI results.
+
 ---
 
 ## 8. Costs and anti-patterns

@@ -117,8 +117,8 @@ Automated evidence collected for the E1 upgrade:
 | Contracts        | The `e1-ketcher` and `e1-indigo` contract tests are mutation-checked: exact versions, tarball/build flag, narrowed patch, Indigo tag/SHA, sidecar version and app init                                                          |
 | Harness          | `node .harness/scripts/harness.mjs` 14/14; 68 policy/contract, 451 Vitest, 88 sidecar tests                                                                                                                                     |
 
-The packaged GUI pass (installer, language switching, Recognize) is a manual
-step in §2, "Ketcher 3.21.0 upgrade and language selector (E1)", step 10.
+The packaged GUI pass (installer, language switching, image recognition) is a
+manual step in §2, "Ketcher 3.21.0 upgrade and language selector (E1)", step 10.
 
 ---
 
@@ -147,12 +147,14 @@ step in §2, "Ketcher 3.21.0 upgrade and language selector (E1)", step 10.
 - `ldd src-tauri/lib/linux-x86_64/libindigo-renderer.so` resolves
   `libfontconfig.so.1` from the host (e.g. `/lib64/` on Fedora,
   `/usr/lib/x86_64-linux-gnu/` on Debian), not from the bundled directory.
-- Recognize Molecule (local ONNX filter → OCSR behind the `/v2/imago/uploads`
+- Image recognition (Ketcher's native **Open** dialog → **Open from image**
+  file drop; local ONNX filter → OCSR behind the `/v2/imago/uploads`
   compatibility shim, on every platform): with the models installed, upload →
   poll reaches `SUCCESS` or a clear error. On a clean install `/v2/info`
-  advertises no `imago_versions`, so the control is disabled until the models
-  are installed; the shim route is registered on Windows too, and no Imago
-  worker or library is shipped.
+  advertises no `imago_versions`, so the image-recognition file drop is
+  disabled (`Image Recognition service is not available`) until the models are
+  installed; the shim route is registered on Windows too, and no Imago worker
+  or library is shipped.
 
 ### Ketcher render robustness
 
@@ -206,12 +208,13 @@ that build. The packaged step repeats 2-8 on the installed artifacts.
    a saved tab. There is no console error about the `app` option, no
    `could not enable Ketcher server mode` line, and the canvas is never wiped
    after `onInit` (selection and undo history survive the first paint).
-   Server-backed controls — **Recognize Molecule** (with the local models
-   installed, on every platform) and the Indigo operations — are enabled and
-   work. The File menu, tabs, autosave and the backstage Recent structures table
-   keep their 0.x behaviour.
-4. **Explicit-port Recognize.** Draw nothing, open **Recognize Molecule**, choose the committed
-   test fixture `src-tauri/sidecar/fixtures/caffeine.png` (24,609 B). In the webview's Network panel the
+   Server-backed controls — the native **Open** dialog's **Open from image**
+   path (with the local models installed, on every platform) and the Indigo
+   operations — are enabled and work. The File menu, tabs, autosave and the
+   backstage Recent structures table keep their 0.x behaviour.
+4. **Explicit-port image recognition.** Draw nothing, open Ketcher's native
+   **Open** dialog and select **Open from image**, choosing the committed test
+   fixture `src-tauri/sidecar/fixtures/caffeine.png` (24,609 B). In the webview's Network panel the
    poll URL is `http://127.0.0.1:<port>/v2/imago/uploads/<id>` with the real
    port; there is no `127.0.0.1undefined`, no `TypeError: Load failed`, and the
    preview/Add to Canvas flow works. Repeat with the window at a different
@@ -230,9 +233,9 @@ that build. The packaged step repeats 2-8 on the installed artifacts.
    `简体中文`, and no manual step is needed. Switch back to English; the stored
    value becomes `"en"` and the next launch is English.
 8. **No Indigo regression.** With Chinese selected, run Layout and Clean and
-   Recognize once: they still hit the same explicit-port `apiPath` and succeed.
-   The language choice does not alter `/v2/info`, `resolveApiBase()` or the
-   struct-service provider.
+   image recognition once: they still hit the same explicit-port `apiPath` and
+   succeed. The language choice does not alter `/v2/info`, `resolveApiBase()`
+   or the struct-service provider.
 9. **Render robustness remains upstream.** Repeat "Ketcher render robustness"
    above: 3.21.0 carries the ReBond guard, so the stale half-bond case must not
    flood the console even though the local patch no longer contains those hunks.
@@ -247,7 +250,7 @@ that build. The packaged step repeats 2-8 on the installed artifacts.
           English and 简体中文 (`zh-CN`); switching applies without a reload.
     - [x] **Verified by the user on 2026-11-22.** Restart the packaged app: the 简体中文 choice persists
           (`ketcher-language` in `localStorage`).
-    - [x] **Verified by the user on 2026-11-22.** Recognize on the committed test fixture
+    - [x] **Verified by the user on 2026-11-22.** Image recognition (native **Open** dialog → **Open from image**) on the committed test fixture
           `src-tauri/sidecar/fixtures/caffeine.png` (24,609 B) returns the
           structure, with the poll URL keeping the real explicit port.
     - [x] **Verified by the user on 2026-11-22.** `curl -s http://127.0.0.1:<port>/v2/info` reports
@@ -929,6 +932,361 @@ the host`. Porting the self-contained AppImage path belongs to the US-11/US-104
   - Arch `PKGBUILD` build (`makepkg` is not installed on this host); its static
     metadata is covered by `scripts/lib/zuro-packaging.test.mjs`.
 
+### Zuro US-001 VM validation (Windows and Linux)
+
+> User-run packaged-app validation, not an automated gate. The committed
+> Playwright suite covers the rendered flows against the Vite dev server with
+> mocked Tauri IPC and sidecar responses; it does not replace this pass. Run the
+> checklist on a clean profile on each platform, record the observed result in
+> the evidence table below, and file every failed step as a backlog story or fix
+> it before story approval.
+
+#### Automated validation evidence (ACT-03 Playwright, ACT-04 CI)
+
+The automated results below are repeatable local/CI evidence; they do not
+replace the user-run VM rows and never clear a pending VM marker.
+
+| Check                          | Result                                                      | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------ | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ACT-03 Playwright suite        | **passed** — 46 tests, run twice; about 2.2 minutes per run | `pnpm test:e2e` (Vite dev server in Chromium) covers the file workflow (new/open/save/export and close guard), backstage (Welcome/Open/Models/About navigation and recent/template surfaces), Models dialog states (missing/downloading/verifying/ready/verify-corrupt/repair) and recognition states (success, below threshold, failure/503, offline/timeout, 400 upload). Boundaries are mocked Tauri IPC and sidecar `/v2/*` HTTP with committed fixtures; no real model download, network call, sidecar process or ONNX inference.       |
+| ACT-04 CI                      | **configured** — GitHub Actions run pending                 | The Ubuntu `ci` job installs Playwright Chromium (`pnpm exec playwright install --with-deps chromium`) and runs `pnpm test:e2e`, uploading `build/playwright-report`, `build/playwright-results` and `build/playwright-junit.xml` on failure. The Windows `windows` job still builds and uploads the NSIS installer (`zuro-windows-nsis`) unchanged. Packaged-app, real-model and VM checks remain manual or gated. Local workflow validation and contract tests passed; the actual GitHub CI run for branch `us-001-validation` is pending. |
+| ACT-03 `below_threshold` state | **covered by fixture**                                      | The rendered UI never calls `/v2/ocsr/recognize`; the `below_threshold` user-visible state is covered through the `/v2/imago/uploads` `low_confidence` FAILURE fixture. The direct `200` `/v2/ocsr/recognize` route with `below_threshold: true` stays covered by sidecar backend tests.                                                                                                                                                                                                                                                     |
+
+The Windows installer is built by the GitHub Actions `windows` job and uploaded
+as the `zuro-windows-nsis` artifact (`target/release/bundle/nsis/*.exe`, the
+`Zuro_<version>_x64-setup.exe` installer). That job validates the NSIS build and
+the sidecar smoke only; it is not the VM acceptance run. Build the Linux packages
+with `task packages` (`.deb`, `.rpm` and AppImage under `build/packages/`) or use
+the matching release artifacts.
+
+App-data directory: `~/.local/share/dev.spalax.zuro` on Linux (honours
+`$XDG_DATA_HOME`) and `%APPDATA%\dev.spalax.zuro` on Windows. The legacy source
+for migration is the sibling `dev.spalax.ChemistryDraw` directory.
+
+1. **Install package.**
+   - **Windows:** run `Zuro_<version>_x64-setup.exe`; record any SmartScreen or
+     UAC prompt and confirm the install completes and the Zuro entry launches the
+     app.
+   - **Linux:** install the `.deb` (`sudo apt install ./Zuro_<version>_amd64.deb`)
+     or `.rpm` (`sudo dnf install ./Zuro-<version>-1.x86_64.rpm`), or run the
+     AppImage after `chmod +x zuro_<version>_amd64.AppImage`. Confirm `zuro` and
+     `indigo-server` are installed and the desktop entry launches the app.
+   - Reinstall or repair is not required for this pass; note the installer
+     version and artifact name for the evidence table.
+2. **First run (clean profile).** With neither app-data directory present,
+   launch Zuro. On the empty model root the Models setup dialog opens once
+   (`Image classifier`, `Structure recognition`, `Not installed`, total
+   `323987190` B) and no download starts (`GET /v2/models` reports
+   `download.state: "idle"`). Click **Later**: the dialog closes and does not
+   reopen by itself. The backstage opens on **Welcome** and the rail lists
+   Welcome, Open, Models and About. **About** shows the Zuro version matching the
+   package, Ketcher `3.21.0`, Indigo `1.49.0` and the real sidecar port, with
+   Runtime `Desktop (Tauri)`. No native alert or second OS window appears, and
+   `<appDataDir>/logs/zuro.log` exists.
+3. **Drawing and Indigo operations.** Draw a small molecule (for example
+   benzene), run Layout and Clean, and undo/redo: the structure stays valid and
+   the editor responds. Save it as a `.ket` document (Save and Save As), then
+   use **New**, **Open…** and **Import…** with a `.ket` and a structure file
+   (`.mol`/`.smi`). **Export** each format (Molfile V2000/V3000, SMILES, InChI,
+   SVG, PNG): every file is non-empty and opens in an independent viewer, while
+   the tab title and `.ket` path do not change and a following Save still writes
+   the `.ket` file.
+4. **Model download, verify and repair.** On the clean root, open the Models
+   dialog and click **Download**. Confirm the state, bytes of `323987190`, an
+   integer percent and the current artifact path advance; at the end the status
+   is ready, `<appDataDir>/models/manifest.json` exists, and image recognition
+   in Ketcher's **Open** dialog becomes enabled without a restart (the drawn
+   structure and undo history survive). The
+   Models toolbar control disappears on a healthy install. Click **Verify**: it
+   reports all files match. Corrupt one artifact in place with same-size bytes
+   (for example `models/ocsr-handdrawn-fp32/vocab.json`, 5,316 B): Verify reports
+   the corrupt file and offers **Repair**; closing with **Later** and reopening
+   from **Models** (or the backstage Models pane) still shows Repair. Repair
+   fetches only the bad artifact and ends ready; Verify reports ok again. With a
+   fresh root, also start a download, **Cancel** it (the `.part` remains and
+   **Resume** continues without restarting) and check the Models control stays
+   reachable while the install is not ready.
+5. **Recognition success and failure.** With the models installed, use
+   Ketcher's native **Open** dialog → **Open from image** with
+   `src-tauri/sidecar/fixtures/caffeine.png` (copy it onto the VM): the preview
+   appears, **Add to Canvas** inserts the structure with 2D coordinates, its
+   molfile is V2000 and the structure matches caffeine
+   (`CN1C=NC2=C1C(=O)N(C)C(=O)N2C`). Repeat with `chinese_character.jpg` or
+   `random_scatter_plot_64933.png`: the job fails and the in-app **Structure
+   problem** dialog appears with a single **Close**; no native OS alert, second
+   window or raw JSON appears. Also confirm the **Open from image** file drop is
+   disabled on the clean root (`/v2/info` advertises `imago_versions: []`,
+   showing `Image Recognition service is not available`) while Indigo
+   operations still work.
+6. **Offline and error paths.** Disconnect networking. On a fresh root, open the
+   Models dialog and click **Download**: the error stays in the dialog's
+   `role="alert"` region (naming the URL and asking to check the network) with
+   **Retry** and **Later**; no native alert appears and the app stays usable.
+   Confirm drawing, Layout and Clean still work offline and, with the models
+   already installed, local recognition still succeeds offline. Record any error
+   message or crash verbatim.
+7. **Uninstall.** Windows: uninstall Zuro from **Settings → Apps** (or the NSIS
+   uninstaller). Linux: remove the package (`sudo apt remove zuro` /
+   `sudo dnf remove zuro`) or delete the AppImage and its desktop entry. Confirm
+   the `zuro`/`indigo-server` binaries and desktop entry are gone. Record whether
+   `<appDataDir>` (models, logs, recovery) was removed or kept and clean it
+   manually when needed.
+8. **Legacy app-data migration.** On a separate clean profile, remove
+   `dev.spalax.zuro` (if present) and prepare the legacy sibling directory
+   `dev.spalax.ChemistryDraw` with `recovery/tabs/` snapshots (`index.json`, the
+   indexed `<id>.json` and `<id>.ket` files) and the `models/` store (including
+   `manifest.json`), plus `previews/` if convenient. Launch Zuro: the recovery
+   files appear under `dev.spalax.zuro`, the legacy directory is left intact, the
+   tab set restores, and the models are ready without a new download
+   (`GET /v2/models` is ready, image recognition enabled). A second launch
+   copies nothing new and does not overwrite existing files; a cleared legacy snapshot is not
+   resurrected and `previews/` is not migrated. Also confirm an existing
+   `chemistry-draw.recent` local-storage list is read once into `zuro.recent`
+   while the legacy key stays untouched. A missing, partial or corrupt legacy
+   source is skipped and the app still starts.
+
+**VM evidence table.** The user records each run here; ACT-06 copies the final
+rows into the story-close evidence. A row stays **pending — user-run** until the
+user supplies the date, package and observed result. Findings must name the step
+and be filed as a story or fixed; do not clear a pending marker from a unit,
+Playwright or CI result.
+
+Placeholders: replace `pending` in Date with the run date (`YYYY-MM-DD`),
+replace `<version>` in Package with the exact installed artifact version,
+replace **pending — user-run** in Result with the observed outcome, and replace
+`pending — <details>` in Findings with each failed step (or `none`).
+
+| Platform                 | Runner                                      | Date                     | Package                                                          | Result                                                                                                                                                                                                                                                                                                             | Findings                                                                                                       |
+| ------------------------ | ------------------------------------------- | ------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Windows 11 x64 VM        | Assistant on user VM (Windows 11, quickemu) | 2026-12-21               | `Zuro_0.1.8_x64-setup.exe` (`zuro-windows-nsis` run 50907843958) | **passed with findings** — install, first run, models download/verify/corrupt-repair, recognition success/failure, drawing/Layout/Clean, Save As, PNG export, offline download/local recognition, uninstall and legacy migration (first/second launch) passed; Defender and missing MSVC runtime findings recorded | US-010, US-013, US-014; not repeated on Windows: fresh-root cancel/resume and `chemistry-draw.recent` fallback |
+| Linux VM (Debian/Ubuntu) | Assistant on user VM (Debian 13)            | 2026-12-21               | `Zuro_0.1.8_amd64.deb`                                           | **passed with findings** — install, first run, download/verify/repair, cancel/resume, recognition, offline, uninstall and migration passed; step 3 exports and step 5 Add-to-Canvas caveats recorded                                                                                                               | US-010, US-011, US-012 (details below)                                                                         |
+| Linux VM (Fedora/RHEL)   | User (Linux VM)                             | pending — `<YYYY-MM-DD>` | `Zuro-<version>-1.x86_64.rpm` — pending                          | **pending — user-run** (not run on the Debian VM)                                                                                                                                                                                                                                                                  | pending — `<details>`                                                                                          |
+| Linux VM (AppImage)      | Assistant on user VM (Debian 13)            | 2026-12-21               | `zuro_0.1.8_amd64.AppImage`                                      | **passed with note** — clean-root gating, download/cancel/resume and Indigo verified with `--appimage-extract-and-run` (FUSE unavailable in headless Xvfb/SSH)                                                                                                                                                     | none beyond shared US-010/US-011; AppImage extraction note recorded                                            |
+
+**Debian 13 (x86_64) VM run notes — 2026-12-21.** Headless quickemu VM,
+installed `.deb` `Zuro_0.1.8_amd64.deb` (package version 0.1.8), `indigo-server`
+bundled by the package.
+
+- **Step 1 install:** `dpkg -i` installed `zuro 0.1.8`; `/usr/bin/zuro`,
+  `/usr/bin/indigo-server` and `/usr/share/applications/Zuro.desktop` present.
+- **Step 2 first run:** clean `dev.spalax.zuro` profile opened the Models dialog
+  once with both families `Not installed`, total `323987190` B, and
+  `GET /v2/models` `download.state: "idle"` (no auto-download). **Later** closed
+  it without reopening. Welcome rail listed Welcome/Open/Models/About. About
+  showed `0.1.8`, Ketcher `3.21.0`, React `18.3.1`, Indigo
+  `1.49.0.0-g92d2821-x86_64-linux-gnu-12.2.0`, port `9321`, Linux x86_64,
+  Desktop (Tauri); `<appDataDir>/logs/zuro.log` existed; no native alert/second
+  window.
+- **Step 3 drawing and Indigo:** benzene template drawn, Layout and Clean ran
+  (Indigo `/v2/indigo/layout` and `/v2/indigo/clean`), undo/redo worked; Save As
+  wrote `benzene.ket` (2.5 KB) and updated the tab title/dirty state; Save
+  rewrote it; New, Open `.ket`, Import `.mol` and Import `.smi` all worked.
+  Exports: Molfile V2000 (`V2000` header), SMILES, SVG (valid XML/rendered) and
+  PNG (208×181 RGBA) were correct; **V3000 exported a V2000 molfile** and
+  **InChI exported a V2000 molfile (not InChI)** — see US-010. Tab title and
+  `.ket` path stayed unchanged after exports.
+- **Step 4 models:** Download advanced bytes/percent/current artifact to
+  `323987190` B, wrote `models/manifest.json`, and Verify reported all four
+  artifacts `ok`; image recognition became enabled without restart. A same-size
+  corruption of `vocab.json` (5,316 B) made Verify report `Repair needed` (API
+  named the corrupt artifact and hash; the dialog did not list the filename —
+  see US-012); Repair persisted across close/reopen and ended ready; Verify
+  reported `ok`. On a fresh root, Cancel kept
+  `image-classifier-fp16/classifier.fp16.onnx.part` (612,694 B) and `Resume`
+  completed ready without restart. The Models toolbar control was hidden on the
+  healthy install and visible on the unhealthy clean root.
+- **Step 5 recognition:** with caffeine.png the preview rendered caffeine;
+  **Add to Canvas** followed by a canvas click placed 14 atoms/15 bonds with 2D
+  coordinates, caffeine SMILES `CN1C(=O)C2=C(N=CN2C)N(C)C1=O`, and a V2000
+  molfile exported with 14 atoms/15 bonds. **Add to Canvas alone leaves a paste
+  preview and a following Save/Export produced an empty document until the
+  canvas was clicked; clicking Add while the preview was still loading showed
+  `Error: undefined is not an object (evaluating 'sgroups')`** — see US-011.
+  `chinese_character.jpg` failed to `Error` dialog body
+  `Structure problem: No chemical structure was detected in this image. Try a
+clear image of one drawn molecule, or draw the structure in the editor.` with
+  one Close, no native alert/second window/raw JSON. On a clean root
+  `GET /v2/info` advertised `imago_versions: []`, the Open-from-image tile was
+  disabled with `Image Recognition service is not available`, and Indigo
+  conversion still worked.
+- **Step 6 offline:** with the default route removed, clean-root Download showed
+  the in-dialog `role="alert"` message naming the URL and asking to check the
+  network with Retry/Later (no native alert); drawing, Layout and Clean worked;
+  local recognition of caffeine.png succeeded offline with installed models.
+- **Step 7 uninstall:** `apt-get remove -y zuro` removed the package;
+  `/usr/bin/zuro`, `/usr/bin/indigo-server`, `Zuro.desktop` and icons gone;
+  `~/.local/share/dev.spalax.zuro` and the legacy directory remained (app-data
+  kept).
+- **Step 8 migration:** seeded legacy `dev.spalax.ChemistryDraw` with two valid
+  recovery tabs, one broken index entry, the models store and a previews file,
+  plus seeded `chemistry-draw.recent` in localStorage. First launch logged
+  `migrated 10 item(s)` (5 model files + 5 recovery files), skipped the broken
+  tab and `previews/`, restored the tab set (active `benzene`), models were ready
+  without download, legacy file hashes were unchanged, and the recent list
+  appeared with `zuro.recent` promoted while `chemistry-draw.recent` stayed
+  untouched. Second launch left a modified current metadata sentinel in place,
+  did not resurrect a tab removed from the legacy index, and models stayed
+  ready.
+- **AppImage:** launched `zuro_0.1.8_amd64.AppImage --appimage-extract-and-run`
+  on the Debian VM headless session (FUSE unavailable); with models/legacy
+  hidden the clean root advertised `imago_versions: []`, disabled Open-from-image
+  with `Image Recognition service is not available`, and Indigo conversion
+  still worked. Download, Cancel (`.part` kept) and Resume (ready without
+  restart) also passed on the AppImage session. The extracted-directory cache
+  had to be cleared after forced process kills; normal FUSE launch was not
+  exercised in this headless session.
+
+**Windows 11 x64 (quickemu) VM run notes — 2026-12-21.** VM account `Quickemu`
+(admin); installer was the `zuro-windows-nsis` artifact from CI run
+`50907843958`, `Zuro_0.1.8_x64-setup.exe`
+(SHA256 `7d913e7da7565963d2c3e8a82869115b1f2c4658a0eed682c3ab178424575644`,
+matched inside the VM).
+
+- **Step 1 install:** executing the installer was blocked by Windows Defender
+  (`Trojan:Win32/Bearfoos.A!ml`, ThreatID `2147731250`) and the file was
+  quarantined. With the test VM's Defender allow action set for that threat and
+  the file re-downloaded, `Zuro_0.1.8_x64-setup.exe /S` installed successfully
+  under `%LOCALAPPDATA%\Zuro` (`zuro.exe`, `indigo-server.exe`, `lib/`,
+  `uninstall.exe`), created `Zuro.lnk` on the Desktop and Start Menu, and wrote
+  the HKCU uninstall entry. The test-only Defender exclusion/allow state was
+  removed/restored after validation; see US-014.
+- **Step 2 first run:** clean `%APPDATA%\dev.spalax.zuro` profile opened the
+  Models dialog once (`Not installed`, total `323987190` B, `download.state:
+"idle"`); **Later** closed it. About showed `0.1.8`, Ketcher `3.21.0`,
+  React `18.3.1`, Indigo
+  `1.49.0.0-g92d28219c-x86_64-win-msvc-1951`, port `9321`, Platform `Windows`,
+  Runtime `Desktop (Tauri)`. Log file existed at
+  `%LOCALAPPDATA%\dev.spalax.zuro\logs\zuro.log`.
+- **Step 4 models:** Download reached `323987190` B with
+  `%APPDATA%\dev.spalax.zuro\models\manifest.json`; Verify reported all four
+  artifacts `ok`. On the pristine image `ocsr_preload` failed with
+  `LoadLibraryExW failed` for `lib\windows-x86_64\onnxruntime.dll`
+  (`LoadLibraryExW` last error 126). The installer ships `msvcp140.dll` but
+  `onnxruntime.dll` also imports `MSVCP140_1.dll`, which a clean Windows 11 image
+  lacks. Installing the Visual C++ x64 redistributable made
+  `C:\Windows\System32\msvcp140_1.dll` available; after restarting Zuro, Verify
+  returned `ocsr_preload: { status: "loaded" }` and image recognition worked.
+  See US-013. Corrupting `vocab.json` in place with same-size bytes made Verify
+  show `Repair needed` and offer Repair; closing with Later and reopening from
+  the Models pane kept Repair; Repair ended ready and API Verify reported `ok`
+  with `ocsr_preload: loaded`. The fresh-root Cancel/Resume check was not
+  repeated on Windows (passed on Debian).
+- **Step 3/5 drawing, exports and recognition:** Layout and Clean ran through the
+  real Windows sidecar (`/v2/indigo/layout`, `/v2/indigo/clean`) and undo/redo
+  responded. With `caffeine.png`, the preview rendered caffeine; Add to Canvas
+  plus a canvas click placed the structure, Save As wrote `caffeine-win.ket`
+  (5,549 B, valid schema). `chinese_character.jpg` produced the in-app Error
+  dialog with `Structure problem: No chemical structure was detected...` and one
+  Close. Exports tested on Windows: PNG was a valid 553×392 image; **V3000 and
+  InChI both wrote V2000 molfiles, reproducing US-010 on Windows**. V2000,
+  SMILES and SVG were not separately re-run on Windows.
+- **Step 6 offline on Windows:** an outbound Windows Firewall rule blocked
+  `indigo-server.exe`. With models and legacy data moved aside (clean root), the
+  Download button left the error in the dialog's alert region naming the URL and
+  asking to check the network (no native alert), and Layout/Clean still ran
+  through the local sidecar (`/v2/indigo/layout`, `/v2/indigo/clean`). With the
+  models restored and the firewall rule still active, `caffeine.png` recognition
+  still rendered the caffeine preview locally. The firewall rule was removed
+  afterwards.
+- **Step 8 migration on Windows:** the VM's existing legacy directory was backed
+  up, then a seeded `%APPDATA%\dev.spalax.ChemistryDraw` with two recovery tabs,
+  one broken index entry, the models store and `previews/dummy.svg` was migrated:
+  the log reported `migrated 10 item(s)`, the recovery/model files were copied,
+  the broken entry and preview were skipped, models were ready and the tab
+  restored. On a second launch, a modified current metadata sentinel
+  (`name: CURRENT-WINS`) was preserved, a tab removed from the legacy index was
+  not resurrected, and models stayed ready. The original legacy directory was
+  restored after validation. The Windows WebView2 `chemistry-draw.recent`
+  localStorage fallback was not seeded/repeated on Windows (covered on Debian
+  and unit tests).
+- **Window-size observation (note):** on the 1280×800 VM screen, the default
+  1280×800 Windows window extended behind the taskbar, hiding the Ketcher
+  template bar and the footer buttons of tall dialogs until the window was
+  maximized. Maximizing restored both; this is a small-screen/window-size
+  behavior related to the responsive-layout story.
+- **Step 7 uninstall:** `%LOCALAPPDATA%\Zuro\uninstall.exe /S` removed the
+  install directory, both shortcuts and the HKCU uninstall key;
+  `%APPDATA%\dev.spalax.zuro` (models, recovery) and the Local log directory were
+  kept. Test-only app-data, firewall rule, Defender allow action, temp folder and
+  the restored original legacy directory were cleaned up/restored afterwards.
+
+#### US-001 findings and follow-ups (pending)
+
+ACT-03, Debian VM and Windows VM findings recorded here as follow-ups; the
+orchestrator files backlog entries or fixes as needed. None of these changes
+the VM rows above beyond the recorded findings.
+
+- **Recognition entry-point wording (docs follow-up, filed as US-008).** The rendered Ketcher
+  3.21 build exposes image recognition through Ketcher's native **Open**
+  dialog → **Open from image** file drop (which opens **Import Structure from
+  Image**), not through a separate visible **Recognize Molecule** toolbar
+  control. This checklist now uses the rendered path; other docs and comments
+  still name a **Recognize Molecule** control (for example
+  `docs/planning/architecture.md`, `docs/planning/contracts.md`,
+  `docs/testing.md`, `docs/harness/testing-notes.md`, and Ketcher-button
+  comments in `src/ui/editorButtons.ts`/`src/ui/overrides.css`) and need a docs
+  follow-up. Capability gating through `/v2/info` `imago_versions` and the
+  `/v2/imago/uploads` flow are unchanged.
+- **Offline recognition error copy (fix pending, filed as US-009).** Offline recognition can show
+  the raw Chromium message `Failed to fetch` because
+  `src/core/recognizeErrors.ts` maps `"Load failed"` (WebKit) but not Chromium's
+  `"Failed to fetch"`. The Playwright offline spec accepts either message while
+  asserting the in-app dialog, no raw JSON and no native alert. Follow-up: map
+  `"Failed to fetch"` to the friendly "not responding" copy and add its unit
+  case.
+- **Recognition error dialog title (docs/copy follow-up, filed as US-009).** The in-app
+  `ErrorDialog` accessible title is **Error** (a recognized failure prefixes
+  the body with `Structure problem: …`), while several docs and checklist lines
+  still call the dialog **Structure problem**. Follow-up: align the docs or the
+  dialog title consistently.
+- **`below_threshold` coverage boundary (note).** Covered in the UI through the
+  `/v2/imago/uploads` `low_confidence` failure fixture; the direct `200`
+  `/v2/ocsr/recognize` response with `below_threshold: true` stays covered by
+  sidecar backend tests.
+- **Startup file-menu race (test-timing only).** The file-menu tests wait for
+  the startup model-status read before acting; the race observed during ACT-03
+  is test timing only and needs no production change.
+- **V3000 and InChI exports produce V2000 molfiles (Debian VM step 3, fix
+  pending, filed as US-010).** In the installed `.deb`, `benzene_v3000.mol` and
+  `benzene.inchi` both contained a V2000 molfile with the Indigo header.
+  Ketcher requests V3000 via the `molfile-saving-mode: "3000"` option and InChI
+  via `chemical/x-inchi`; the sidecar convert path ignores the option and has no
+  InChI serializer (falls back to `indigoMolfile`). V2000, SMILES, SVG and PNG
+  exported correctly.
+- **Recognition Add to Canvas placement/loading gaps (Debian VM step 5, fix
+  pending, filed as US-011).** Ketcher's Add to Canvas arms a paste preview; the
+  structure is only committed after a canvas click. Clicking elsewhere (for
+  example File → Save As) discards the preview and saved a 123-byte empty `.ket`
+  and a 0-byte `.smi`; adding a canvas click produced the expected 14-atom
+  caffeine structure, 2D coordinates, caffeine SMILES and V2000 molfile.
+  Clicking Add to Canvas while the preview was still loading produced the in-app
+  error `undefined is not an object (evaluating 'sgroups')`.
+- **Models Verify dialog does not name the corrupt artifact (Debian VM step 4,
+  fix pending, filed as US-012).** After corrupting `vocab.json` in place,
+  Verify showed `Repair needed` and offered Repair, and the `/v2/models/verify`
+  API named the corrupt artifact and hashes, but the dialog itself listed no
+  artifact details.
+- **Windows Defender false positive (Windows VM step 1, fix pending, filed as
+  US-014).** On the clean Windows 11 quickemu VM, the unsigned
+  `Zuro_0.1.8_x64-setup.exe` artifact was detected as
+  `Trojan:Win32/Bearfoos.A!ml` (ThreatID `2147731250`) and quarantined when
+  executed (`Start-Process` failed with "contains a virus or potentially
+  unwanted software"); `certutil` on the file also reported
+  `ERROR_VIRUS_INFECTED`. The same artifact installed and ran after the test
+  VM's threat default action was temporarily set to Allow (and removed after
+  validation).
+- **Windows ONNX Runtime dependency missing (Windows VM step 4, fix pending,
+  filed as US-013).** `onnxruntime.dll` imports `MSVCP140_1.dll`, which is not
+  shipped in `%LOCALAPPDATA%\Zuro\lib\windows-x86_64` and is absent on a clean
+  Windows 11 image; `ocsr_preload` failed with `LoadLibraryExW` error 126 even
+  though Verify's artifact checks were `ok`. Installing the Visual C++
+  redistributable supplied `msvcp140_1.dll` and preload/recognition then worked.
+  The Windows installer needs to ship/install the required MSVC runtime DLLs.
+- **Remaining VM rows (pending user-run/follow-up).** Fedora/RHEL `.rpm`
+  validation remains pending. Windows fresh-root Cancel/Resume and the
+  WebView2 `chemistry-draw.recent` fallback were not repeated; all other
+  Windows checklist steps were executed and recorded above.
+
 ---
 
 ## 3. Owner verification checklist
@@ -1428,24 +1786,27 @@ mkdir -p "$GUI2/data"
 CHEMISTRY_MODELS_DIR=$PWD/models XDG_DATA_HOME="$GUI2/data" task run
 ```
 
-1. `/v2/info` advertises `imago_versions: ["local-ocsr"]`, the toolbar shows
-   **Recognize Molecule**, and the Models dialog does not auto-open on a healthy
-   ready install.
-2. **Recognize Molecule** opens Ketcher's **Import Structure from Image** dialog
-   with no Imago version selector. Choose
-   `src-tauri/sidecar/fixtures/caffeine.png`, confirm the preview and click
-   **Add to Canvas**: the caffeine structure appears with 2D coordinates and the
-   job's molfile is V2000.
+1. `/v2/info` advertises `imago_versions: ["local-ocsr"]`, Ketcher's native
+   **Open** dialog enables **Open from image** (the rendered recognition path;
+   there is no separate visible **Recognize Molecule** toolbar control in
+   Ketcher 3.21), and the Models dialog does not auto-open on a healthy ready
+   install.
+2. In Ketcher's native **Open** dialog, select **Open from image** and choose
+   `src-tauri/sidecar/fixtures/caffeine.png`; this opens Ketcher's **Import
+   Structure from Image** dialog with no Imago version selector. Confirm the
+   preview and click **Add to Canvas**: the caffeine structure appears with 2D
+   coordinates and the job's molfile is V2000.
 3. Repeat with `chinese_character.jpg` (or `random_scatter_plot_64933.png`): the
    job fails with **No molecule was detected in this image.** and the in-app
    **Structure problem** dialog appears (title **Structure problem**, a single
    **Close**). No native OS alert or second window appears; no raw JSON is shown.
 4. Draw, Save, Open and Export still work after recognition; the `.ket` path and
    document format do not change. `Ctrl+Z` still undoes the inserted structure.
-5. With the empty root from 10.1, Recognize is disabled (`[]`); the Models
-   dialog is the supported way to enable it. After a successful download the
-   control enables without remounting the editor or losing the canvas/undo
-   history (see the development gates section "Model setup UI (B3)").
+5. With the empty root from 10.1, the **Open from image** file drop is disabled
+   (`[]`, `Image Recognition service is not available`); the Models dialog is
+   the supported way to enable it. After a successful download the recognition
+   path enables without remounting the editor or losing the canvas/undo history
+   (see the development gates section "Model setup UI (B3)").
 
 ### 10.12 Window close guard
 

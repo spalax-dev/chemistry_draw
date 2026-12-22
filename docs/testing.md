@@ -62,6 +62,9 @@ was not written first (or is too weak) — rewrite it.
 - **Frontend unit tests** live next to their module as
   `src/<module>.test.ts` (Vitest) and cover pure helpers and constants only; see
   §6.1.
+- **Browser UI integration tests** live in `e2e/` as Playwright specs
+  (`e2e/*.spec.ts`) with mocked boundary support in `e2e/support/`; they cover
+  rendered workflows against the Vite dev server, not pure helpers. See §6.3.
 
 ---
 
@@ -350,9 +353,9 @@ Rules:
 - The contract tests never build a package, launch the app or download models.
   The payload inspection, the packaged sidecar download/verify/recognize and
   the clean app-data flow stay the manual/gated smoke in
-  `docs/verification.md` §2 "Clean install (B3)". The temporary Playwright flow
-  (§6.2) can be pointed at a fresh profile for the clean-root UI state machine,
-  but it is still recreated per activity and never committed.
+  `docs/verification.md` §2 "Clean install (B3)". The committed Playwright suite
+  (§6.3) can point its mocked sidecar fixtures at the clean-root UI state
+  machine; the packaged clean install and real sidecar stay manual/gated.
 
 ### Tensor-contract guard
 
@@ -721,12 +724,12 @@ Rules:
 The setup UI has three layers. The pure helpers and the HTTP adapters in
 `src/modelSetup.ts` are covered by Vitest; the dialog
 (`src/ui/ModelSetupDialog.tsx`), the `Dialog` panel and the fetch/poll/action
-loop in `App.tsx` are exercised by a **temporary local browser flow** plus the
-manual checklist in `docs/verification.md` §2, "Model setup UI (B3)". There is
-no committed Playwright suite, no `pnpm test:e2e` script and no Playwright
-dependency in `package.json`: the flow needs Chromium, a sidecar process and a
-dev server, so it is recreated for the activity and its output is reported, not
-checked in. Vitest renders no React and mocks no Tauri, as in §6.1.
+loop in `App.tsx` are exercised by the **committed Playwright suite** (§6.3,
+ADR 0017) with mocked boundaries plus the manual checklist in
+`docs/verification.md` §2, "Model setup UI (B3)". The committed suite needs no
+sidecar process and never downloads models; the gated/manual browser flow below
+is separate evidence against a real sidecar. Vitest renders no React and mocks
+no Tauri, as in §6.1.
 
 The helper contract, with the exact expected values in the §6.1 table:
 
@@ -764,9 +767,10 @@ muted Verify note while the override is armed on a ready, verify-capable dialog
 (`modelAttentionNoticeVisible`). The active/cancelled/failed case keeps
 **Cancel**, **Resume** and **Retry** reachable instead of stranding a run behind
 a hidden control. The toolbar button itself is React/DOM, so only the helper is
-unit-tested; the hide/show is asserted in the temporary browser flow below, and
-the dialog stays available while the control is visible. An already open dialog
-is not force-closed when the install becomes ready.
+unit-tested; the hide/show is asserted by the committed Playwright suite (§6.3)
+with mocked model fixtures and by the gated browser flow below, and the dialog
+stays available while the control is visible. An already open dialog is not
+force-closed when the install becomes ready.
 
 **HTTP adapters.** `src/modelSetup.ts` owns the routes and response handling:
 `fetchModelsStatus`, `startModelDownload`, `cancelModelDownload` and
@@ -795,11 +799,14 @@ health proof is a ref:
   clears the attention; only an `ok: true` Verify, or a later accepted run whose
   completion reads healthy, does (conservative on purpose).
 
-Those React transitions are covered by the browser flow below, not by Vitest.
+Those React transitions are covered by the committed Playwright suite (§6.3)
+and the gated browser flow below, not by Vitest.
 
-**Browser flow evidence (temporary, not committed).** A local Playwright script
-drives `pnpm dev` in Chromium against a real sidecar and a dummy catalog; it
-never downloads the real models and never contacts Hugging Face:
+**Gated browser-flow evidence (real sidecar, dummy catalog).** A local
+Playwright flow drives `pnpm dev` in Chromium against a real sidecar and a dummy
+catalog; it never downloads the real models and never contacts Hugging Face.
+This is the manual/gated model-setup evidence, not the committed mocked suite of
+§6.3:
 
 - A temp model root is paired with a **dummy catalog** injected through
   `CHEMISTRY_MODEL_CATALOG` (the support override, never set by a release
@@ -813,7 +820,7 @@ never downloads the real models and never contacts Hugging Face:
   capability and control state, never inference. Real inference stays
   model-gated in the backend suite (§5).
 
-Assertions actually run:
+Assertions recorded by that gated flow:
 
 1. With a fresh root, the `Models` dialog opens automatically after the editor,
    the `Models` control is visible in the toolbar, and the dialog shows both
@@ -888,19 +895,62 @@ the capability update is also manual; the flow checks the structure and the undo
 stack only.
 
 The real Hugging Face download (~324 MB) is the gated/manual smoke in §5, not
-this flow. The temporary browser flow needs a browser and a sidecar process, so
-the Vitest harness block stays the unit gate and the activity runs the flow
-explicitly.
+this flow. The committed Playwright suite (§6.3) uses mocked responses and
+needs no browser install beyond Chromium in the test command; the gated
+dummy-catalog flow above needs a sidecar process and stays manual/gated.
 
-The same flow covers the **clean-root** variant with a fresh profile and the
-dummy catalog: the Models dialog auto-opens once, **Later** leaves the editor
-usable, reopening from **Models** shows the same state, and the dummy download
-ends ready and enables the capability. It proves the clean-root state machine
-only; the packaged app, the real Hugging Face download and the app-data path are
-the manual checks in `docs/verification.md` §2 "Clean install (B3)", and no
-committed e2e suite is added.
+The same gated flow covers the **clean-root** variant with a fresh profile and
+the dummy catalog: the Models dialog auto-opens once, **Later** leaves the
+editor usable, reopening from **Models** shows the same state, and the dummy
+download ends ready and enables the capability. It proves the clean-root state
+machine with a real sidecar only; the packaged app, the real Hugging Face
+download and the app-data path are the manual checks in
+`docs/verification.md` §2 "Clean install (B3)".
 
-### 6.3 Manual checklist
+### 6.3 Playwright integration tests
+
+The committed Playwright suite (`e2e/`, ADR 0017) is the browser-level UI
+integration gate. Vitest stays pure helpers and source contracts; Playwright
+runs the rendered React app.
+
+- **Runner and boundary.** Playwright drives the Vite dev server (`pnpm dev`)
+  in Chromium, never the packaged Tauri app. `e2e/support/` mocks only the
+  boundary: Tauri IPC (dialogs, fs, window, log, opener and the sidecar port)
+  and `/v2/*` HTTP route interception with responses shaped like
+  `docs/planning/contracts.md` §3/§6. Production code gains no test-only
+  branches.
+- **Fixture contract.** Model setup and recognition states are deterministic
+  fixtures: model missing, downloading, verifying, ready, verify-corrupt,
+  recognition success, `below_threshold`, failure/503 and offline/timeout. The
+  suite never downloads models, contacts Hugging Face, launches a real sidecar
+  or runs ONNX inference; recognition uses deterministic fixtures (a successful
+  `SUCCESS` job with a fixed molfile/SMILES and a `below_threshold: true` 200).
+  When a contract in `docs/planning/contracts.md` §3 or §6 changes, the
+  affected mock and fixture change in the same activity.
+- **Coverage.** The suite covers the file workflow (new/open/save/export and
+  close guard), the backstage (Welcome/Open/Models/About navigation, recent and
+  template surfaces), the Models dialog states and the recognition states
+  above.
+- **CI vs manual.** Ubuntu CI installs Chromium explicitly and runs
+  `pnpm test:e2e` without adding packaged-app or real-model checks; GitHub-hosted
+  Windows CI continues to build the NSIS installer. Packaged-app checks
+  (installer, first-run, real sidecar, real model download/verify/repair/
+  recognition and uninstall) and one real-model smoke stay manual or gated, so
+  heavier checks never slow every CI run. Windows and Linux VM validation is
+  user-run manual validation with evidence recorded in
+  `docs/harness/manual-checklist.md`.
+- **Commands.** `pnpm exec playwright install chromium` (once per machine or
+  CI); `pnpm test:e2e` (headless Chromium, the canonical command);
+  `pnpm exec playwright test e2e/<spec>.spec.ts` for one spec; an optional
+  `pnpm test:e2e:headed` script for local debugging when configured (never in
+  CI). The real-model smoke is not part of this command; it is the
+  gated/manual procedure in §5 and `docs/verification.md`.
+- **Determinism.** Tests use Playwright locator conditions and assertion
+  polling rather than arbitrary sleeps, and run against a fixed viewport and
+  base URL. No test depends on the developer's machine, network or time of
+  day.
+
+### 6.4 Manual checklist
 
 The real flows cannot be unit-tested without a WebView and a filesystem, so
 `docs/verification.md` §2 is mandatory: "Documents, autosave and recovery"
@@ -919,7 +969,7 @@ greps, the packaged sidecar on an empty root through the real
 download/verify/filter/OCSR smoke, and the packaged app's clean app-data Models
 flow).
 
-### 6.4 Model parity harness (Phase D)
+### 6.5 Model parity harness (Phase D)
 
 The Phase D pilot (`docs/benchmarks/model-parity.md`) has two layers. The
 **pure metric layer** is unit-tested in Node; the **benchmark run** is manual
@@ -1015,6 +1065,11 @@ pnpm run check          # typecheck + ESLint + Prettier
 pnpm run lint           # ESLint only
 pnpm run format:check   # Prettier only
 pnpm run format         # apply Prettier
+
+# Browser UI integration (Vite dev server + mocked Tauri/sidecar; no real model)
+pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm exec playwright test e2e/<spec>.spec.ts
 
 # Rust gates
 cargo fmt --all --check

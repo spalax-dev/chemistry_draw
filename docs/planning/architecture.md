@@ -8,8 +8,9 @@
 > **Reconstructed from the code on 2026-11-21.** Updated for the US-01 port of
 > the `main` 0.1.8 backstage/file workflow (ADR 0009), for the Ketcher
 > 3.21.0/Indigo 1.49.0 policy in US-07 (ADR 0011), for the US-02 performance
-> policy (ADR 0013) and for the Zuro identity contract in US-002 (ADR 0016);
-> the 1.x ML surface is unchanged. The US-01 port lands through its
+> policy (ADR 0013), for the Zuro identity contract in US-002 (ADR 0016) and for
+> the US-001 Playwright test boundary (ADR 0017); the 1.x ML surface is
+> unchanged. The US-01 port lands through its
 > ACT-02–ACT-05 and the rebrand through ACT-02–ACT-07; the detailed
 > [`docs/architecture.md`](../architecture.md) is reconciled as each surface
 > lands. Diagrams live in `docs/planning/c4/` and the flows in
@@ -169,7 +170,9 @@ Schema and migration policy:
   state is not resurrected. A migration failure is logged and non-fatal (the
   app starts with the new directory and retries next launch).
 - No production data exists in tests: sidecar tests build fixtures and dummy
-  artifacts; model-gated tests use the developer's `models/` directory.
+  artifacts; model-gated tests use the developer's `models/` directory;
+  Playwright integration tests use deterministic mocked Tauri IPC and sidecar
+  `/v2/*` fixtures and never download models or touch the real filesystem.
 
 ## 5. Data flows
 
@@ -363,6 +366,27 @@ pre-release run is compared against it. `docs/harness/perf.md` is the run and
 gate guide: machine class, driver invocation, artifact shape, cold/warm split and
 the pre-release procedure.
 
+### 6.2 Test boundaries and manual validation
+
+The committed Playwright integration suite (ADR 0017) runs the webview on the
+Vite dev server in Chromium, not the packaged Tauri app. `e2e/support/` mocks
+only the boundary: Tauri IPC (dialogs, fs, window, log, opener and sidecar port)
+and sidecar `/v2/*` HTTP with deterministic fixtures for model setup and
+recognition states (model missing, downloading, verifying, ready,
+verify-corrupt, recognition success, `below_threshold`, failure/503 and
+offline/timeout). Automated tests never download models, contact Hugging Face,
+launch a real sidecar or run ONNX inference; Vitest stays pure helpers/source
+contracts and Playwright owns rendered UI flows (file workflow, backstage,
+Models dialog and recognition).
+
+Packaged-app validation (installer, first-run, real sidecar, real model
+download/verify/repair/recognition and uninstall) and one real-model smoke stay
+manual or gated, so heavier checks never slow every CI run. Windows and Linux VM
+validation is user-run manual validation with evidence recorded in
+`docs/harness/manual-checklist.md`; GitHub-hosted Windows CI already builds the
+NSIS installer. Ubuntu CI runs the Playwright Chromium suite without packaged or
+real-model checks.
+
 ## 7. Decisions
 
 Architecture decisions live in `docs/planning/adr/`. This document describes the
@@ -383,6 +407,7 @@ shape this architecture are:
 | [0013](adr/0013-performance-baseline-and-gate.md)      | Measure performance on the reference VM and gate it pre-release           |
 | [0014](adr/0014-threshold-calibration.md)              | Calibrate thresholds; OCSR confidence is informational                    |
 | [0016](adr/0016-zuro-identity-contract.md)             | Adopt the Zuro identity contract                                          |
+| [0017](adr/0017-playwright-integration-tests.md)       | Adopt Playwright integration tests with mocked boundaries                 |
 
 If a story changes the architecture, it must update this document and add an ADR
 in the same activity.

@@ -4,7 +4,9 @@
 > A test's value is its ability to **fail when the code is wrong**.
 
 Stack: **Rust `cargo test`** for the sidecar, **Vitest** for pure frontend
-helpers, **Node's test runner** for harness and packaging contracts.
+helpers, **Node's test runner** for harness and packaging contracts, and
+**Playwright** for browser UI integration flows against the Vite dev server with
+mocked boundaries (ADR 0017).
 
 ---
 
@@ -56,14 +58,17 @@ Test locations:
 | --------------------------- | ------------------------------------------------------------ | ----------------------------- |
 | Sidecar behavior            | `src-tauri/sidecar/src/tests/`, registered in `tests/mod.rs` | `cargo test -p indigo-server` |
 | Pure frontend helpers       | `src/*.test.ts` (colocated)                                  | `pnpm test` (Vitest)          |
+| Browser UI integration      | `e2e/*.spec.ts` with support in `e2e/support/`               | `pnpm test:e2e` (Playwright)  |
 | Packaging/harness contracts | `scripts/lib/*.test.mjs`                                     | `node --test`                 |
 | Harness scheduling logic    | `.harness/scripts/harness-lib.spec.mjs`                      | `node --test`                 |
 
 Vitest covers pure helpers and constants; it does not render React, mount
 Tauri, or touch the network. The `.ket`/export routing, model-setup parsing,
 recognition error copy and capability constants are the kind of units it owns.
-There is no committed Playwright suite; browser flows are recreated for an
-activity and reported as evidence, not checked in.
+The committed Playwright suite (ADR 0017) owns rendered browser UI integration
+flows: it drives the Vite dev server in Chromium with mocked Tauri IPC and
+sidecar `/v2/*` HTTP fixtures. Packaged-app checks and the real-model smoke stay
+manual or gated.
 
 ---
 
@@ -95,8 +100,14 @@ Weak:
 - Never mock the unit's own logic.
 - Prefer fakes over mocks when the contract is simple.
 - Tests never depend on the developer's machine, network or time of day.
-- Do not mock Tauri in Vitest; keep the I/O adapters thin and cover the rendered
-  behavior in the manual checklist.
+- Playwright mocks only the app boundary: Tauri IPC (dialogs, fs, window, log,
+  opener, sidecar port) and sidecar `/v2/*` HTTP interception in
+  `e2e/support/`, with deterministic fixtures shaped like
+  `docs/planning/contracts.md` §3/§6. No production-only test branches; the mocks
+  change with the contract they mirror. Automated tests never download models,
+  contact Hugging Face, launch a real sidecar or run ONNX inference.
+- Do not mock Tauri in Vitest; keep the I/O adapters thin. Rendered behaviour is
+  covered by the Playwright suite and the manual checklist.
 
 ---
 
@@ -173,6 +184,32 @@ Rules:
 - The tab strip's token and layout contract stays with the UI activity; these
   suites cover tab semantics, not pixels.
 
+### Browser UI integration (Playwright)
+
+The committed Playwright suite (ADR 0017) owns browser-level UI integration and
+is the repeatable replacement for temporary per-activity browser scripts.
+
+- **Runner and boundary:** Playwright drives the Vite dev server (`pnpm dev`) in
+  Chromium, never the packaged Tauri app. `e2e/support/` mocks Tauri IPC
+  (dialogs/fs/window/log/opener/sidecar port) and sidecar `/v2/*` HTTP with
+  deterministic fixtures; no production-only test branches.
+- **Coverage:** file workflow (new/open/save/export and close guard), backstage
+  (Welcome/Open/Models/About navigation and recent/template surfaces), Models
+  dialog states and recognition states.
+- **Recognition and model states (fixtures only):** model missing, downloading,
+  verifying, ready, verify-corrupt, recognition success, `below_threshold`,
+  failure/503 and offline/timeout. No real model download, network call, sidecar
+  process or ONNX inference in the suite.
+- **CI vs manual:** Ubuntu CI installs Chromium explicitly and runs
+  `pnpm test:e2e` without packaged-app or real-model checks. Packaged-app checks
+  (installer, first-run, real sidecar, real model download/verify/repair/
+  recognition, uninstall) and one real-model smoke stay manual or gated so
+  heavier checks never slow every CI run. Windows and Linux VM validation is
+  user-run manual validation with evidence in `docs/harness/manual-checklist.md`;
+  GitHub-hosted Windows CI already builds the NSIS installer.
+- **Determinism:** use locator conditions and assertion polling, never arbitrary
+  sleeps; no test depends on the developer's machine, network or time of day.
+
 ---
 
 ## 7. Commands
@@ -199,9 +236,16 @@ node --test scripts/lib/*.test.mjs
 
 # Harness logic
 node --test .harness/scripts/harness-lib.spec.mjs
+
+# Browser UI integration (Vite dev server + mocked Tauri/sidecar; no real model)
+pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm exec playwright test e2e/smoke.spec.ts
 ```
 
-Run targeted tests during the activity and the full suite at story close.
+Run targeted tests during the activity and the full suite at story close. The
+Playwright suite is part of the normal frontend gate in CI; the packaged-app
+checks and the real-model smoke stay manual/gated and are not run here.
 
 ---
 

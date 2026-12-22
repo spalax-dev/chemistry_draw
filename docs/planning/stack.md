@@ -9,7 +9,9 @@
 > 2026-11-28 (ADR 0011); the dependency activity lands the manifests. US-10 pins
 > the Node/pnpm source of truth and the CI coverage on 2026-11-28 (ADR 0012).
 > US-002 settles the Zuro identity and the one-time legacy app-data copy on
-> 2026-12-21 (ADR 0016).
+> 2026-12-21 (ADR 0016). US-001 adds the pinned Playwright devDependency for
+> browser UI integration tests against the Vite dev server with mocked
+> boundaries on 2026-12-21 (ADR 0017).
 
 ## 1. Runtime and language
 
@@ -79,20 +81,27 @@ ADR.
   JSON and `.ket` schemas are documented in `docs/planning/contracts.md`.
 - **No cache or queue service.** A model download is a resumable `.part` file; a
   recognition job is an in-memory map with a TTL.
+- **Test boundaries and heavy checks.** Playwright runs the rendered UI against
+  the Vite dev server in Chromium with mocked Tauri IPC and sidecar `/v2/*` HTTP
+  fixtures (ADR 0017). Packaged-app checks (installer, first-run, real sidecar,
+  real model download/verify/repair/recognition, uninstall) and one real-model
+  smoke stay manual or gated, and Windows/Linux VM validation is user-run with
+  evidence in `docs/harness/manual-checklist.md`.
 
 ## 4. Tooling
 
-| Purpose         | Tool                                                                                                                        |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Package manager | pnpm (`pnpm-lock.yaml`, `pnpm-workspace.yaml`); Rust builds with cargo                                                      |
-| Frontend tests  | Vitest 3.2.7, Node environment, `src/**/*.test.ts`                                                                          |
-| Backend tests   | `cargo test -p indigo-server`, with `LD_LIBRARY_PATH` pointing at the native libs                                           |
-| Contract tests  | Node's built-in test runner, `node --test scripts/lib/*.test.mjs`                                                           |
-| Documentation   | `scripts/docsgen.sh`: TypeDoc 0.28.20 for the frontend, rustdoc for both Rust crates                                        |
-| Build           | `pnpm build` (tsc + Vite); `cargo build --release -p indigo-server`; `pnpm tauri build`                                     |
-| Packaging       | Tauri bundler (`.deb`, `.rpm`, NSIS) plus the custom AppDir script for AppImage                                             |
-| CI              | GitHub Actions: `ci.yml` (build/test on `main` and `develop`), `quality.yml`, `release.yml`; Windows build composite action |
-| Task runner     | `Taskfile.yml` (`task libs`, `task run`, `task packages`, `task harness`)                                                   |
+| Purpose          | Tool                                                                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Package manager  | pnpm (`pnpm-lock.yaml`, `pnpm-workspace.yaml`); Rust builds with cargo                                                             |
+| Frontend tests   | Vitest 3.2.7, Node environment, `src/**/*.test.ts`                                                                                 |
+| Browser UI tests | Playwright (`@playwright/test`, pinned devDependency), Chromium, Vite dev server with mocked Tauri IPC and sidecar HTTP (ADR 0017) |
+| Backend tests    | `cargo test -p indigo-server`, with `LD_LIBRARY_PATH` pointing at the native libs                                                  |
+| Contract tests   | Node's built-in test runner, `node --test scripts/lib/*.test.mjs`                                                                  |
+| Documentation    | `scripts/docsgen.sh`: TypeDoc 0.28.20 for the frontend, rustdoc for both Rust crates                                               |
+| Build            | `pnpm build` (tsc + Vite); `cargo build --release -p indigo-server`; `pnpm tauri build`                                            |
+| Packaging        | Tauri bundler (`.deb`, `.rpm`, NSIS) plus the custom AppDir script for AppImage                                                    |
+| CI               | GitHub Actions: `ci.yml` (build/test on `main` and `develop`), `quality.yml`, `release.yml`; Windows build composite action        |
+| Task runner      | `Taskfile.yml` (`task libs`, `task run`, `task packages`, `task harness`)                                                          |
 
 Generated documentation is build output: TypeDoc writes `docs/generated/api`
 (gitignored), rustdoc writes into Cargo's target directory. The source of truth
