@@ -104,6 +104,8 @@ export interface TauriMockController {
   setFile(path: string, text: string): Promise<void>;
   /** Writes a binary file (base64) into the in-memory filesystem. */
   setBinaryFile(path: string, base64: string): Promise<void>;
+  /** Removes a file or directory from the in-memory filesystem; throws when absent. */
+  removeFile(path: string): Promise<void>;
   /** Changes the port the next `indigo_port` invocation reads. */
   setPort(port: number): Promise<void>;
   /** Changes the directory returned by `log_dir`; `null` models an unresolved directory. */
@@ -136,6 +138,7 @@ interface TauriMockBridge {
   queueSave(path: string | null): void;
   setFile(path: string, text: string): void;
   setBinaryFile(path: string, base64: string): void;
+  removeFile(path: string): void;
   setPort(port: number): void;
   setLogDir(dir: string | null): void;
   setSupportInfo(info: Partial<SupportInfo> | null): void;
@@ -578,6 +581,9 @@ function initTauriMock(options: TauriMockSeedOptions): void {
       binaryFiles[path] = base64;
       delete textFiles[path];
     },
+    removeFile(path) {
+      removePath(path);
+    },
     setPort(nextPort) {
       port = nextPort;
     },
@@ -703,6 +709,17 @@ export async function installTauriMock(
         },
         { target: path, contents: base64 },
       );
+    },
+    async removeFile(path) {
+      await page.evaluate((target) => {
+        const bridge = (
+          window as unknown as {
+            __zuroTauriMock?: { removeFile(path: string): void };
+          }
+        ).__zuroTauriMock;
+        if (!bridge) throw new Error("[e2e] Tauri mock is not installed.");
+        bridge.removeFile(target);
+      }, path);
     },
     async setPort(port) {
       await page.evaluate((nextPort) => {

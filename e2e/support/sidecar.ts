@@ -1,27 +1,44 @@
 /**
  * Mocked sidecar `/v2/*` HTTP boundary for the committed Playwright suite
- * (ADR 0017, `docs/planning/contracts.md` §3 and §6.5).
+ * (ADR 0017, ADR 0019, `docs/planning/contracts.md` §3 and §6.5).
  *
  * `installSidecarMock(page, options)` intercepts only loopback `/v2/*`
  * requests with `page.route` and answers them from deterministic fixtures shaped
  * like the sidecar contract: `/v2/info` (and its `/v2/indigo/info` alias),
  * `/v2/health`, `/v2/models` plus the download/cancel/verify actions, the
- * Ketcher-compatible `/v2/imago/uploads` job protocol and the direct
- * `/v2/ocsr/recognize` and `/v2/filter/classify` routes. `/v2/indigo/convert`
- * and `/v2/indigo/render` return deterministic export payloads (V3000 molfile,
+ * Ketcher-compatible `/v2/imago/uploads` job protocol, the direct
+ * `/v2/ocsr/recognize` and `/v2/filter/classify` routes and the additive
+ * `/v2/search/pubchem` molecule-search proxy. `/v2/indigo/convert` and
+ * `/v2/indigo/render` return deterministic export payloads (V3000 molfile,
  * SMILES, InChI, SVG text and a 1x1 PNG), while `/v2/indigo/check` keeps the
  * backstage previews and validation rows deterministic. The convert fixture is
- * intentionally structure-independent: the file-workflow specs assert routing
- * and written-file shape, never chemistry.
+ * intentionally structure-independent for document export; for known search
+ * result SMILES it returns the deterministic KET/molfile placement inputs from
+ * `e2e/support/search.ts`.
  *
  * Responses always carry permissive CORS headers because the webview origin
  * (`http://127.0.0.1:1420`) differs from the sidecar origin. Each test gets a
  * fresh route closure from the fixture, so state is reset per test. No request
- * ever reaches Hugging Face, a real sidecar, a model file or the network.
+ * ever reaches Hugging Face, PubChem, a real sidecar, a model file or the
+ * network.
  */
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import type { Page, Route } from "@playwright/test";
+
+import {
+  CAFFEINE_MOLFILE,
+  CAFFEINE_SMILES,
+  SEARCH_FALLBACK_KET,
+  searchErrorFixture,
+  searchKetForSmiles,
+  searchMolfileForSmiles,
+  searchMockResponse,
+  type PubChemSearchResult,
+  type SearchFixture,
+} from "./search.ts";
+
+export { CAFFEINE_MOLFILE, CAFFEINE_SMILES };
 
 /** Default loopback port the mocked sidecar reports and serves. */
 export const SIDECAR_PORT = 9321;
@@ -84,46 +101,6 @@ export const OCSR_ARTIFACTS = [
   "ocsr-handdrawn-fp32/decoder_step.onnx",
   "ocsr-handdrawn-fp32/vocab.json",
 ] as const;
-
-/** Recognized caffeine SMILES pinned by the sidecar suite. */
-export const CAFFEINE_SMILES = "CN1C=NC2=C1C(=O)N(C)C(=O)N2C";
-
-/** V2000 caffeine molfile the compatibility shim returns on a SUCCESS job. */
-export const CAFFEINE_MOLFILE = `
-  -INDIGO-06132617352D
-
- 14 15  0  0  1  0  0  0  0  0999 V2000
-    0.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-    0.0000    1.0000    0.0000 N   0  0  0  0  0  0  0  0  0  0  0  0
-    1.0000    1.5000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-    2.0000    1.0000    0.0000 N   0  0  0  0  0  0  0  0  0  0  0  0
-    2.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-    1.0000   -0.5000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-    0.0000    2.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -1.0000    1.5000    0.0000 N   0  0  0  0  0  0  0  0  0  0  0  0
-    3.0000    1.5000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-    3.0000   -0.5000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
-    1.0000   -1.5000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
-   -1.0000    2.5000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -1.0000    0.5000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -2.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-  1  2  1  0  0  0  0
-  2  3  1  0  0  0  0
-  3  4  2  0  0  0  0
-  4  5  1  0  0  0  0
-  5  6  2  0  0  0  0
-  1  6  1  0  0  0  0
-  2  7  1  0  0  0  0
-  7  8  1  0  0  0  0
-  8 13  2  0  0  0  0
- 13  1  1  0  0  0  0
-  3  9  1  0  0  0  0
-  5 10  2  0  0  0  0
-  6 11  1  0  0  0  0
-  8 12  1  0  0  0  0
- 13 14  1  0  0  0  0
-M  END
-`;
 
 /** One model family in the `/v2/models` fixture. */
 export interface ModelsStatusModel {
@@ -278,7 +255,8 @@ export type SidecarRouteKey =
   | "filter/classify"
   | "indigo/convert"
   | "indigo/render"
-  | "indigo/check";
+  | "indigo/check"
+  | "search/pubchem";
 
 /** Failure injection for one mocked sidecar route. */
 export interface RouteFailure {
@@ -302,6 +280,11 @@ export interface SidecarRequestRecord {
   path: string;
   /** Query string without the leading `?`. */
   query: string;
+  /**
+   * Raw JSON request body for JSON POST requests (for example the trimmed
+   * `/v2/search/pubchem` query); omitted for binary uploads.
+   */
+  body?: string;
 }
 
 /** One uploaded image recorded by the mocked `/v2/imago/uploads` route. */
@@ -406,6 +389,8 @@ export interface SidecarMockOptions {
   ocsr?: Partial<OcsrFixture>;
   /** Direct `/v2/filter/classify` fixture; defaults to a structure verdict. */
   classify?: Partial<ClassifyFixture>;
+  /** `POST /v2/search/pubchem` fixture; defaults to the Aspirin success result. */
+  search?: Partial<SearchFixture>;
 }
 
 /** Controls and reads the mocked sidecar boundary during a test. */
@@ -431,6 +416,10 @@ export interface SidecarMockController {
   setOcsr(fixture: Partial<OcsrFixture>): void;
   /** Replaces the `/v2/filter/classify` fixture. */
   setClassify(fixture: Partial<ClassifyFixture>): void;
+  /** Replaces the `/v2/search/pubchem` fixture, merging with the current state. */
+  setSearch(fixture: Partial<SearchFixture>): void;
+  /** Replaces the normalized `/v2/search/pubchem` results with a success outcome. */
+  setSearchResults(results: PubChemSearchResult[]): void;
   /** Sets the `/v2/info.imago_versions` capability list. */
   setImagoVersions(versions: string[]): void;
   /** Sets the port reported by `/v2/info.api_path`. */
@@ -743,6 +732,18 @@ function normalizeClassify(input: Partial<ClassifyFixture> = {}): ClassifyFixtur
   return { outcome: input.outcome ?? "structure" };
 }
 
+function normalizeSearch(input: Partial<SearchFixture> = {}): SearchFixture {
+  return {
+    outcome: input.outcome ?? "success",
+    ...(input.results === undefined
+      ? {}
+      : { results: input.results.map((result) => structuredClone(result)) }),
+    ...(input.retryAfterSeconds === undefined
+      ? {}
+      : { retryAfterSeconds: input.retryAfterSeconds }),
+  };
+}
+
 function recognitionTerminal(fixture: RecognitionFixture): Record<string, unknown> {
   if (fixture.outcome === "success") {
     return {
@@ -777,6 +778,7 @@ function routeKeyFor(method: string, pathname: string): SidecarRouteKey | null {
   if (method === "POST" && pathname === "/v2/indigo/convert") return "indigo/convert";
   if (method === "POST" && pathname === "/v2/indigo/render") return "indigo/render";
   if (method === "POST" && pathname === "/v2/indigo/check") return "indigo/check";
+  if (method === "POST" && pathname === "/v2/search/pubchem") return "search/pubchem";
   return null;
 }
 
@@ -830,6 +832,7 @@ export async function installSidecarMock(
   let recognition = normalizeRecognition(options.recognition);
   let ocsr = normalizeOcsr(options.ocsr);
   let classify = normalizeClassify(options.classify);
+  let search = normalizeSearch(options.search);
   let downloadResponses: MockResponse[] = [];
   let cancelResponses: MockResponse[] = [];
   const failures = new Map<SidecarRouteKey, RouteFailure>();
@@ -861,8 +864,19 @@ export async function installSidecarMock(
   } {
     const url = new URL(request.url());
     const method = request.method();
-    requestLog.push({ method, path: url.pathname, query: url.search.replace(/^\?/, "") });
-    return { method, pathname: url.pathname, query: url.search.replace(/^\?/, "") };
+    const query = url.search.replace(/^\?/, "");
+    const contentType = (request.headers()["content-type"] ?? "").toLowerCase();
+    const body =
+      method === "POST" && contentType.includes("application/json")
+        ? (request.postData() ?? "")
+        : undefined;
+    requestLog.push({
+      method,
+      path: url.pathname,
+      query,
+      ...(body === undefined ? {} : { body }),
+    });
+    return { method, pathname: url.pathname, query };
   }
 
   async function applyFailure(route: Route, key: SidecarRouteKey | null): Promise<boolean> {
@@ -881,11 +895,14 @@ export async function installSidecarMock(
       await route.abort("failed");
       return true;
     }
-    await fulfillJson(
-      route,
-      failure.status ?? 503,
-      failure.body ?? { error: `e2e sidecar failure for ${key}` },
-    );
+    const status = failure.status ?? 503;
+    const defaultBody =
+      key === "search/pubchem"
+        ? searchErrorFixture(
+            status === 429 ? "rate_limited" : status === 400 ? "invalid_query" : "unavailable",
+          )
+        : { error: `e2e sidecar failure for ${key}` };
+    await fulfillJson(route, status, failure.body ?? defaultBody);
     return true;
   }
 
@@ -1103,6 +1120,20 @@ export async function installSidecarMock(
       return;
     }
 
+    if (key === "search/pubchem" && method === "POST") {
+      const response = searchMockResponse(search);
+      if (response.kind === "abort") {
+        await route.abort("failed");
+        return;
+      }
+      if (response.kind === "raw") {
+        await fulfillText(route, response.status, response.body, response.contentType);
+        return;
+      }
+      await fulfillJson(route, response.status, response.body);
+      return;
+    }
+
     if (key === "indigo/convert" && method === "POST") {
       let body: { struct?: unknown; output_format?: unknown; options?: Record<string, unknown> } =
         {};
@@ -1115,16 +1146,22 @@ export async function installSidecarMock(
       const outputFormat =
         typeof body.output_format === "string" ? body.output_format : "chemical/x-mdl-molfile";
       const molfileMode = body.options?.["molfile-saving-mode"];
+      const input = typeof body.struct === "string" ? body.struct : "";
 
       let struct: string;
       if (outputFormat === "chemical/x-mdl-molfile") {
-        struct = molfileMode === "3000" ? EXPORT_V3000_MOLFILE : String(body.struct ?? "");
+        const searchMolfile = searchMolfileForSmiles(input);
+        if (searchMolfile !== null) struct = searchMolfile;
+        else struct = molfileMode === "3000" ? EXPORT_V3000_MOLFILE : input;
       } else if (outputFormat === "chemical/x-daylight-smiles") {
         struct = EXPORT_SMILES;
       } else if (outputFormat === "chemical/x-inchi") {
         struct = EXPORT_INCHI;
+      } else if (outputFormat === "chemical/x-indigo-ket") {
+        const searchKet = searchKetForSmiles(input);
+        struct = searchKet ?? (input.trimStart().startsWith("{") ? input : SEARCH_FALLBACK_KET);
       } else {
-        struct = typeof body.struct === "string" ? body.struct : "";
+        struct = input;
       }
 
       await fulfillJson(route, 200, { struct, format: outputFormat });
@@ -1193,6 +1230,12 @@ export async function installSidecarMock(
     },
     setClassify(fixture) {
       classify = normalizeClassify({ ...classify, ...fixture });
+    },
+    setSearch(fixture) {
+      search = normalizeSearch({ ...search, ...fixture });
+    },
+    setSearchResults(results) {
+      search = normalizeSearch({ ...search, outcome: "success", results });
     },
     setImagoVersions(versions) {
       imagoVersionsOverride = [...versions];
