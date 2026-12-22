@@ -6,6 +6,9 @@
  * native alert (`docs/conventions.md` §6, `docs/architecture.md` "Model setup
  * UI"). `useModelSetup` owns the status, the fetch/poll/action loop and the
  * dialog open state for `App.tsx`, so the hook and the surface stay together.
+ * The Models dialog inherits the shared `Dialog` near-full-screen/scrollable
+ * body/sticky actions reflow below desktop and in short viewports, and its
+ * family/totals rows wrap at compact widths (ADR 0021).
  */
 
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
@@ -142,7 +145,10 @@ function FamilyRow({ model }: { model: ModelsStatusModel }) {
         backgroundColor: tokens.color.surfaceSubtle,
       }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", gap: "8px" }}>
+      <div
+        className="zuro-models-family-row"
+        style={{ display: "flex", justifyContent: "space-between", gap: "8px" }}
+      >
         <strong>{familyLabel(model)}</strong>
         <span style={MUTED}>{familyState(model)}</span>
       </div>
@@ -292,7 +298,10 @@ export function ModelSetupDialog({
 
           <div style={SECTION}>
             <h3 style={SECTION_TITLE}>Totals</h3>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: "8px" }}>
+            <div
+              className="zuro-models-totals-row"
+              style={{ display: "flex", justifyContent: "space-between", gap: "8px" }}
+            >
               <span>
                 Installed {formatBytes(status.installed_bytes)} of{" "}
                 {status.total_bytes.toLocaleString("en-US")} B ({formatBytes(status.total_bytes)}),{" "}

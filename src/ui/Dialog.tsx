@@ -2,6 +2,14 @@
  * The modal dialog primitive shared by the document workflow. It renders its
  * content above the editor (Ketcher stays mounted), traps and restores focus,
  * and treats Escape as the caller's least-destructive cancel.
+ *
+ * Responsive dialog (ADR 0021): at compact/medium widths and in short
+ * viewports, `responsive.css` turns the same centered panel (including Models
+ * and Search) into a near-full-screen panel inside the safe area, with a
+ * scrollable body and sticky header/actions so every action and the focused
+ * field stay reachable above an on-screen keyboard. Desktop `1280×800` keeps
+ * the centered panel; role, accessible name, focus trap and Escape are
+ * unchanged.
  */
 
 import {
@@ -43,14 +51,18 @@ export interface DialogProps {
 
 const OVERLAY: CSSProperties = {
   position: "fixed",
-  inset: 0,
+  top: "var(--zuro-viewport-offset-top, 0px)",
+  left: 0,
+  right: 0,
+  height: "var(--zuro-viewport-height, 100vh)",
   // Above the editor and the backstage: Save As / Export opened from the
   // backstage must render over it.
   zIndex: tokens.zIndex.dialog,
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
-  padding: "24px",
+  padding:
+    "calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left))",
   boxSizing: "border-box",
   backgroundImage: `url("${tokens.dialog.backdropPattern}")`,
   backgroundRepeat: tokens.dialog.backdropRepeat,
@@ -128,6 +140,7 @@ export function Dialog({ title, children, actions, onCancel, width = 420 }: Dial
 
   return (
     <div
+      className="zuro-dialog-overlay"
       style={{
         ...OVERLAY,
         backgroundColor: overlayVisible ? tokens.color.overlay : tokens.color.overlayHidden,
@@ -135,6 +148,7 @@ export function Dialog({ title, children, actions, onCancel, width = 420 }: Dial
     >
       <div
         ref={panelRef}
+        className="zuro-dialog-panel"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -143,7 +157,7 @@ export function Dialog({ title, children, actions, onCancel, width = 420 }: Dial
         style={{
           width,
           maxWidth: "100%",
-          maxHeight: "calc(100vh - 48px)",
+          maxHeight: "calc(var(--zuro-viewport-height, 100vh) - 48px)",
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
@@ -156,7 +170,7 @@ export function Dialog({ title, children, actions, onCancel, width = 420 }: Dial
           color: tokens.color.text,
         }}
       >
-        <div style={{ flexShrink: 0, padding: "20px 20px 0" }}>
+        <div className="zuro-dialog-header" style={{ flexShrink: 0, padding: "20px 20px 0" }}>
           <h2
             id={titleId}
             style={{
@@ -171,6 +185,7 @@ export function Dialog({ title, children, actions, onCancel, width = 420 }: Dial
         </div>
         {children ? (
           <div
+            className="zuro-dialog-body"
             style={{
               flex: "1 1 auto",
               minHeight: 0,
@@ -186,6 +201,7 @@ export function Dialog({ title, children, actions, onCancel, width = 420 }: Dial
         ) : null}
         {actions ? (
           <div
+            className="zuro-dialog-actions"
             style={{
               display: "flex",
               justifyContent: "flex-end",

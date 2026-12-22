@@ -10,9 +10,16 @@
  * The `title` tooltip and the tab's accessible label both name the layer that
  * supplied the visible name; there is no inline rename field or candidate
  * picker — the user renames by saving through Save As.
+ *
+ * Responsive strip (ADR 0021): the tab list itself scrolls horizontally and
+ * never wraps; Home and the File button stay fixed before it. Below the
+ * desktop breakpoint `responsive.css` narrows the compact labels, the active
+ * tab is scrolled into view on activation, and `(pointer: coarse)` keeps the
+ * strip tall enough for 44px targets and the close control tappable without
+ * hover.
  */
 
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { namingTooltip, type ResolvedTabNaming } from "../../core/tabNaming";
 import type { TabSet, TabState } from "../../core/tabs";
@@ -44,17 +51,17 @@ const STRIP: CSSProperties = {
   alignItems: "stretch",
   gap: 0,
   flex: "0 0 auto",
-  height: 36,
+  height: "var(--zuro-tabstrip-height, 36px)",
   boxSizing: "border-box",
   padding: "4px 6px 0",
   background: tokens.tab.content,
   boxShadow: `inset 0 -1px 0 ${tokens.tab.border}`,
-  overflowX: "auto",
+  overflowX: "hidden",
   overflowY: "hidden",
   flexWrap: "nowrap",
   whiteSpace: "nowrap",
   fontFamily: tokens.fontFamily,
-  fontSize: tokens.tab.fontSize,
+  fontSize: `var(--zuro-tab-font-size, ${tokens.tab.fontSize})`,
 };
 
 const LEADING: CSSProperties = {
@@ -85,6 +92,10 @@ const TABLIST: CSSProperties = {
   flex: "1 1 auto",
   minWidth: 0,
   height: "100%",
+  overflowX: "auto",
+  overflowY: "hidden",
+  flexWrap: "nowrap",
+  whiteSpace: "nowrap",
 };
 
 const LABEL: CSSProperties = {
@@ -131,10 +142,10 @@ function TabItem({ tab, naming, active, onActivate, onClose, onNavigate, registe
     gap: 6,
     position: "relative",
     flex: "0 0 auto",
-    maxWidth: 220,
-    minWidth: 0,
+    maxWidth: "var(--zuro-tab-max-width, 220px)",
+    minWidth: "var(--zuro-tab-min-width, 0px)",
     height: "100%",
-    padding: "0 6px 0 10px",
+    padding: "var(--zuro-tab-padding, 0 6px 0 10px)",
     boxSizing: "border-box",
     borderTop: `${tokens.borderWidth} solid ${tokens.tab.border}`,
     borderLeft: `${tokens.borderWidth} solid ${tokens.tab.border}`,
@@ -154,6 +165,7 @@ function TabItem({ tab, naming, active, onActivate, onClose, onNavigate, registe
   return (
     <div
       ref={register}
+      className="zuro-tab"
       role="tab"
       aria-selected={active}
       aria-label={ariaLabel}
@@ -183,6 +195,7 @@ function TabItem({ tab, naming, active, onActivate, onClose, onNavigate, registe
       {tab.dirty ? <span aria-hidden="true" style={DOT} /> : null}
       <button
         type="button"
+        className="zuro-tab-close"
         aria-label={`Close ${label}`}
         title={`Close ${label}`}
         tabIndex={-1}
@@ -223,6 +236,7 @@ function NewTabButton({ onNew }: { onNew: () => void }) {
   return (
     <button
       type="button"
+      className="zuro-tab-new"
       aria-label="New tab"
       title="New tab"
       onClick={onNew}
@@ -261,6 +275,14 @@ export function TabStrip({
 }: TabStripProps) {
   const nodes = useRef(new Map<string, HTMLDivElement>());
 
+  // Keep the active tab visible inside the horizontally scrolling strip.
+  useEffect(() => {
+    const active = nodes.current.get(tabSet.activeId);
+    if (active && typeof active.scrollIntoView === "function") {
+      active.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [tabSet.activeId, tabSet.tabs.length]);
+
   /** Roving tabindex: focus and activate the neighbour, wrapping at the ends. */
   const navigate = (id: string, direction: 1 | -1) => {
     const index = tabSet.tabs.findIndex((tab) => tab.id === id);
@@ -272,12 +294,12 @@ export function TabStrip({
   };
 
   return (
-    <div style={STRIP}>
+    <div className="zuro-tab-strip" style={STRIP}>
       <div style={HOME}>
         <HomeButton onClick={onOpenBackstage} />
       </div>
       {leading !== undefined ? <div style={LEADING}>{leading}</div> : null}
-      <div role="tablist" aria-label="Documents" style={TABLIST}>
+      <div className="zuro-tablist" role="tablist" aria-label="Documents" style={TABLIST}>
         {tabSet.tabs.map((tab) => (
           <TabItem
             key={tab.id}

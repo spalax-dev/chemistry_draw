@@ -14,7 +14,9 @@
 > US-004 local-first molecule search, PubChem proxy and placement contract
 > (ADR 0019) and for the US-005 tab naming, curated common-name index, naming
 > cache, tooltip and Save As suggestion contract (ADR 0020); the 1.x ML surface
-> is unchanged. The US-01 port lands through its
+> is unchanged. The US-006 responsive layout, touch, safe-area and viewport
+> contract (ADR 0021) is additive to the webview shell and Tauri window minimum;
+> the US-01 port lands through its
 > ACT-02–ACT-05 and the rebrand through ACT-02–ACT-07; the detailed
 > [`docs/architecture.md`](../architecture.md) is reconciled as each surface
 > lands. Diagrams live in `docs/planning/c4/` and the flows in
@@ -41,15 +43,15 @@ intentionally unchanged by the rebrand.
 
 Diagram: `docs/planning/c4/context.puml`.
 
-| External system           | Purpose                                                                                                    | Failure behavior                                                                                                                                               |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Desktop OS runtime        | Window, WebView, file dialogs, app-data and log directories, process control                               | The app cannot start; there is no headless mode                                                                                                                |
-| Host font/image libraries | `fontconfig`, `freetype`, `expat`, `libpng`, `libbrotli` for PNG rendering                                 | PNG/SVG rendering degrades or fails; Indigo conversion and OCSR keep working                                                                                   |
-| Hugging Face repository   | Hosts the pinned classifier, OCSR encoder/decoder and vocabulary                                           | Recognition stays unavailable; `GET /v2/models` reports the missing artifacts and the download error is actionable; drawing still works                        |
-| GitHub issue tracker      | Hosts the feedback issue form (`spalax-dev/chemistry_draw`) opened in the user's browser                   | Feedback cannot be submitted; the app keeps working and sends no network request itself                                                                        |
-| PubChem PUG REST API      | Public NIH molecule database queried through the sidecar proxy by search text or canonical SMILES identity | Search reports timeout/rate-limit/offline in the dialog; tab naming keeps its local descriptor/previous automatic name; local layers and the editor still work |
-| Native Indigo libraries   | Cheminformatics and rendering via C FFI                                                                    | The sidecar cannot serve Indigo routes and the app is not packaged for release                                                                                 |
-| ONNX Runtime 1.31.0       | CPU inference runtime, loaded dynamically at process start of first inference                              | Indigo keeps serving; filter and OCSR answer `503` with an actionable message                                                                                  |
+| External system           | Purpose                                                                                                                  | Failure behavior                                                                                                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop OS runtime        | Window, WebView, file dialogs, app-data and log directories, process control, safe-area/notch insets, on-screen keyboard | The app cannot start; there is no headless mode                                                                                                                |
+| Host font/image libraries | `fontconfig`, `freetype`, `expat`, `libpng`, `libbrotli` for PNG rendering                                               | PNG/SVG rendering degrades or fails; Indigo conversion and OCSR keep working                                                                                   |
+| Hugging Face repository   | Hosts the pinned classifier, OCSR encoder/decoder and vocabulary                                                         | Recognition stays unavailable; `GET /v2/models` reports the missing artifacts and the download error is actionable; drawing still works                        |
+| GitHub issue tracker      | Hosts the feedback issue form (`spalax-dev/chemistry_draw`) opened in the user's browser                                 | Feedback cannot be submitted; the app keeps working and sends no network request itself                                                                        |
+| PubChem PUG REST API      | Public NIH molecule database queried through the sidecar proxy by search text or canonical SMILES identity               | Search reports timeout/rate-limit/offline in the dialog; tab naming keeps its local descriptor/previous automatic name; local layers and the editor still work |
+| Native Indigo libraries   | Cheminformatics and rendering via C FFI                                                                                  | The sidecar cannot serve Indigo routes and the app is not packaged for release                                                                                 |
+| ONNX Runtime 1.31.0       | CPU inference runtime, loaded dynamically at process start of first inference                                            | Indigo keeps serving; filter and OCSR answer `503` with an actionable message                                                                                  |
 
 There is no server, no database service and no user account. The sidecar binds a
 loopback port chosen by the host on every launch.
@@ -58,15 +60,15 @@ loopback port chosen by the host on every launch.
 
 Diagram: `docs/planning/c4/container.puml`.
 
-| Container               | Technology                                                        | Responsibility                                                                                                                                                                                                                                                                 |
-| ----------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Ketcher webview         | React 18, TypeScript, Vite 6, `ketcher-react`/`ketcher-core` 3.21 | Backstage, editor tabs, File menu, recent structures, document workflow, in-app dialogs, model setup UI, error mapping, local support diagnostics/feedback, own Search dialog with local-first search/cache/placement and tab naming layers/descriptor/background lookup/cache |
-| Tauri host              | Rust, Tauri v2                                                    | Window lifecycle, free-port selection, sidecar spawn/supervision, environment, log forwarding, `indigo_port`, `log_dir` and `support_info` IPC commands                                                                                                                        |
-| `indigo-server` sidecar | Rust, axum 0.7, tokio 1                                           | `/v2` HTTP API: Indigo operations, filter, OCSR, model delivery, Ketcher job shim, PubChem search proxy, PubChem common-name lookup proxy, health                                                                                                                              |
-| Model store             | Filesystem under `<app_data>/models`                              | `manifest.json` plus the classifier, encoder, decoder and vocabulary artifacts; `<app_data>` is the per-user app-data directory for `dev.spalax.zuro`                                                                                                                          |
-| User documents          | Filesystem                                                        | `.ket` documents, exported Molfile/SMILES/InChI/SVG/PNG, per-tab recovery snapshots under `<app_data>/recovery/tabs` and previews under `<app_data>/previews`, both under the `dev.spalax.zuro` app-data root                                                                  |
-| Search cache            | Filesystem under `<app_data>/search-cache.json`                   | Bounded JSON schema-version-1 recent + starred online search results, checked before PubChem and clearable by the user, under `dev.spalax.zuro`                                                                                                                                |
-| Naming cache            | Filesystem under `<app_data>/naming-cache.json`                   | Bounded JSON schema-version-1 common-name lookup results (positive and no-match) keyed by `smiles:<canonical SMILES>` identity, cached offline, under `dev.spalax.zuro`                                                                                                        |
+| Container               | Technology                                                        | Responsibility                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ketcher webview         | React 18, TypeScript, Vite 6, `ketcher-react`/`ketcher-core` 3.21 | Backstage, editor tabs, File menu, recent structures, document workflow, in-app dialogs, model setup UI, error mapping, local support diagnostics/feedback, own Search dialog with local-first search/cache/placement, tab naming layers/descriptor/background lookup/cache, responsive shell/breakpoints/touch-safe-area/keyboard handling and minimal Ketcher CSS overrides |
+| Tauri host              | Rust, Tauri v2                                                    | Window lifecycle and default `1280×800` / minimum `360×480` window, free-port selection, sidecar spawn/supervision, environment, log forwarding, `indigo_port`, `log_dir` and `support_info` IPC commands                                                                                                                                                                     |
+| `indigo-server` sidecar | Rust, axum 0.7, tokio 1                                           | `/v2` HTTP API: Indigo operations, filter, OCSR, model delivery, Ketcher job shim, PubChem search proxy, PubChem common-name lookup proxy, health                                                                                                                                                                                                                             |
+| Model store             | Filesystem under `<app_data>/models`                              | `manifest.json` plus the classifier, encoder, decoder and vocabulary artifacts; `<app_data>` is the per-user app-data directory for `dev.spalax.zuro`                                                                                                                                                                                                                         |
+| User documents          | Filesystem                                                        | `.ket` documents, exported Molfile/SMILES/InChI/SVG/PNG, per-tab recovery snapshots under `<app_data>/recovery/tabs` and previews under `<app_data>/previews`, both under the `dev.spalax.zuro` app-data root                                                                                                                                                                 |
+| Search cache            | Filesystem under `<app_data>/search-cache.json`                   | Bounded JSON schema-version-1 recent + starred online search results, checked before PubChem and clearable by the user, under `dev.spalax.zuro`                                                                                                                                                                                                                               |
+| Naming cache            | Filesystem under `<app_data>/naming-cache.json`                   | Bounded JSON schema-version-1 common-name lookup results (positive and no-match) keyed by `smiles:<canonical SMILES>` identity, cached offline, under `dev.spalax.zuro`                                                                                                                                                                                                       |
 
 Rules:
 
@@ -94,6 +96,12 @@ Rules:
   (ADR 0019, ADR 0020). The search and naming caches are bounded app-data JSON
   files owned by the webview, with no new host command, capability or scope;
   the curated common-name index ships read-only in the frontend bundle.
+- Responsive layout is webview-only: breakpoint classification, reflow,
+  `(pointer: coarse)` density, safe-area insets, visualViewport/keyboard focus
+  and minimal Ketcher CSS overrides live in the webview shell. The Tauri host
+  only carries the default `1280×800` / minimum `360×480` window configuration;
+  no responsive route, command, capability or app-data state is added, and
+  resizing/orientation never remounts the single editor (ADR 0021).
 
 ## 3. Components and layers
 
@@ -116,14 +124,14 @@ transport/  →  service/  →  ffi/
 
 Frontend layers follow the same one-way rule:
 
-| Layer                  | Contains                                                                                                                                                                                                                                                         | May import from                         |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `src/ui/`              | presentational components (`Backstage`, `TabStrip`/tab labels and layer tooltip, `FileMenu`, `HomeButton`, `Dialog`, `Button`, `DocumentDialogs`, `ModelSetupDialog`, `SearchDialog`, `ui/backstage/` including `AboutSection`/`SupportSection`, icon style)     | `src/core/` pure modules, design tokens |
-| `src/core/`            | pure helpers and source contracts (`tabs`, `document`, `autosave`, `recentList`, `backstage`, `templateLibrary`, `diagnostics`, `feedback`, `search`, `searchIdentity`, `searchCache`, `tabNaming`/curated `commonNames.json`, `namingCache`, `namingScheduler`) | React types, injected I/O               |
-| `src/services/`        | thin adapters (`indigoApi`, `searchClient`, `searchCacheStore`, `searchPlacement`/`ketcherOptions`, `namingClient`, `namingCacheStore`, `namingDescribe`, `modelSetup`, `tabStore`, `support`, `logging`, `previewCache`)                                        | `src/core/`, Tauri/HTTP APIs            |
-| `src/controllers/`     | command controllers (`backstageController`, `fileController`, `tabController`, `searchController`) wired to the shell, plus Save As naming suggestion wiring                                                                                                     | pure models, injected effects           |
-| `src/app/`             | composition: provider, event loop, dialog state, sidecar polling, support I/O, search hook wiring, background tab-naming hook wiring                                                                                                                             | all frontend modules                    |
-| `src-tauri/src/lib.rs` | host lifecycle and commands (`indigo_port`, `log_dir`, `support_info`)                                                                                                                                                                                           | Tauri APIs                              |
+| Layer                  | Contains                                                                                                                                                                                                                                                                                                                                                     | May import from                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| `src/ui/`              | presentational components (`Backstage`, `TabStrip`/tab labels and layer tooltip, `FileMenu`, `HomeButton`, `Dialog`, `Button`, `DocumentDialogs`, `ModelSetupDialog`, `SearchDialog`, `ui/backstage/` including `AboutSection`/`SupportSection`, icon style), responsive breakpoint/touch/safe-area tokens and reflow CSS, minimal Ketcher app-CSS overrides | `src/core/` pure modules, design tokens |
+| `src/core/`            | pure helpers and source contracts (`tabs`, `document`, `autosave`, `recentList`, `backstage`, `templateLibrary`, `diagnostics`, `feedback`, `search`, `searchIdentity`, `searchCache`, `tabNaming`/curated `commonNames.json`, `namingCache`, `namingScheduler`)                                                                                             | React types, injected I/O               |
+| `src/services/`        | thin adapters (`indigoApi`, `searchClient`, `searchCacheStore`, `searchPlacement`/`ketcherOptions`, `namingClient`, `namingCacheStore`, `namingDescribe`, `modelSetup`, `tabStore`, `support`, `logging`, `previewCache`)                                                                                                                                    | `src/core/`, Tauri/HTTP APIs            |
+| `src/controllers/`     | command controllers (`backstageController`, `fileController`, `tabController`, `searchController`) wired to the shell, plus Save As naming suggestion wiring                                                                                                                                                                                                 | pure models, injected effects           |
+| `src/app/`             | composition: provider, event loop, dialog state, sidecar polling, support I/O, search hook wiring, background tab-naming hook wiring, responsive viewport/keyboard-focus shell wiring                                                                                                                                                                        | all frontend modules                    |
+| `src-tauri/src/lib.rs` | host lifecycle and commands (`indigo_port`, `log_dir`, `support_info`)                                                                                                                                                                                                                                                                                       | Tauri APIs                              |
 
 Rules:
 
@@ -163,6 +171,16 @@ Rules:
   client, timeout/rate limit/normalization and privacy-safe logs; the webview
   never calls PubChem directly. Naming never changes a tab's path, content,
   saved file or dirty flag and never mounts another editor.
+- Responsive layout follows the same split: breakpoint/touch/safe-area tokens
+  and reflow CSS live in `src/ui/` with minimal app-owned Ketcher overrides;
+  shell/viewport/keyboard-focus wiring lives in `src/app/` (and thin helpers
+  only where pure). Layout is classified by viewport width (`<600` compact,
+  `600–1023` medium, `>=1024` desktop, `>=1440` wide) and `(pointer: coarse)`
+  controls touch density independently; no chemistry, sidecar or host logic
+  enters the responsive path. Ketcher 3.21's own responsive toolbar/wrapping is
+  used first; no own compact toolbar, hidden tool, Ketcher source patch or
+  worktree override is added, and resize/orientation never remounts the editor
+  or calls `setMolecule` (ADR 0021).
 
 ## 4. Data
 
@@ -228,7 +246,9 @@ There is no database and no migration framework. All state is files:
   document content; it references log location/files without reading log
   contents (`docs/planning/contracts.md` §6.6).
 - **Session state:** the recognition job store is in memory; a sidecar restart
-  drops every job. Nothing about jobs is persisted.
+  drops every job. Nothing about jobs is persisted. Responsive layout is
+  derived from the live viewport and pointer media queries; no layout or
+  interaction-mode preference is persisted (ADR 0021).
 
 Schema and migration policy:
 
@@ -568,22 +588,70 @@ and cached, and never blocks drawing, saving, switching or closing
   owns the only PubChem name-lookup client. Vitest stays pure/source contracts
   and Playwright owns the rendered naming, tooltip and Save As flows.
 
+### 5.8 Responsive layout and adaptive shell
+
+`docs/planning/sequences/responsive-layout.puml`. The webview classifies the
+layout viewport width into compact (`<600px`), medium (`600–1023px`), desktop
+(`>=1024px`) and wide (`>=1440px`) and applies the reflow contract at the six
+reference viewports (`360×640`, `640×360`, `768×1024`, `900×600`, `1280×800`,
+`1920×1080`). The Tauri window still opens at `1280×800` and can shrink to the
+`360×480` minimum (`contracts.md` §5.3, ADR 0021).
+
+- **Dense reflow below desktop (`<1024px`):** the backstage collapses to a
+  single pane with a compact selectable section nav (all four sections,
+  Welcome default, Models still opening the real dialog, Back to editor/Escape
+  and focus trap unchanged); the tab strip scrolls horizontally with compact
+  labels and never wraps or clips the active tab; the template grid loses
+  columns (one column compact); the recent structures table becomes stacked
+  rows/cards with all values and Open/Remove actions; dialogs including Models
+  go near-full-screen inside the safe area with a scrollable body and sticky
+  actions. Desktop/wide keep the existing rail + pane, strip, table and
+  centered dialogs, and `900×600` still fits.
+- **Ketcher boundary:** Ketcher 3.21's own responsive toolbar/wrapping is used
+  first; only minimal app-owned CSS overrides in `src/ui/` fix clipping,
+  overflow or canvas loss. Every tool stays reachable, the canvas keeps a
+  usable drawing area, no own/forked compact toolbar or Ketcher patch is added,
+  and app chrome never covers the toolbar/canvas.
+- **Touch and pointer:** `(pointer: coarse)` applies at least `44×44` CSS px
+  interactive targets, touch scrolling and mobile input behavior, while
+  `pointer: fine` preserves the current desktop density/mouse behavior. No
+  interaction-mode switch is added; layout follows size and density follows
+  pointer type independently.
+- **Safe areas, viewport and keyboard:** `index.html` carries
+  `viewport-fit=cover`; shell, chrome, dialogs and sticky actions respect
+  `env(safe-area-inset-*)`; shell/dialog height follows the visual viewport and
+  focusing a field scrolls it into view above the on-screen keyboard, with
+  scrollable bodies and reachable sticky actions.
+- **Orientation and resize:** portrait and landscape are both supported;
+  rotation/resize reflows without remounting the editor, calling
+  `setMolecule`, changing tabs/dirty/undo history or dropping dialog/input
+  state.
+- **Verification and baseline:** the Playwright viewport matrix runs the six
+  reference viewports with deterministic viewport/orientation/coarse-pointer
+  emulation and no-overflow/reflow/canvas/44px checks; Vitest/source/CSS and
+  policy contract tests pin breakpoints, the `360×480` minimum, viewport meta,
+  safe areas, reflow rules and the Ketcher override boundary; real soft
+  keyboards, notches/safe areas and OS minimum windows stay manual checklist
+  entries. Desktop `1280×800` drawing, behavior and performance stay unchanged,
+  and US-006 lands before US-007 (Android), which consumes this contract.
+
 ## 6. Cross-cutting concerns
 
-| Concern        | Decision                                                                                                                                                                                                                                                                                                                                                                                            |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Configuration  | Environment variables only: `INDIGO_PORT`, `CHEMISTRY_MODELS_DIR`, `CHEMISTRY_MODEL_CATALOG` (support override), `ORT_DYLIB_PATH`, `TAURI_DEV_HOST`                                                                                                                                                                                                                                                 |
-| Secrets        | None. The app has no credentials; model downloads, PubChem search and the tab-name lookup are anonymous HTTPS (only the trimmed query text or canonical SMILES structure identity is sent to PubChem)                                                                                                                                                                                               |
-| Logging        | `tauri-plugin-log` rotating file `<appDataDir>/logs/zuro.log`, 2 MB × 5 files, plus stdout, and forwarded sidecar output; structured lifecycle/model-state/error event fields; search and name-lookup failures omit query/identity/structure text; no secrets, images or document content (ADR 0018, ADR 0019, ADR 0020)                                                                            |
-| Error taxonomy | `AppError` → `{ "error": "..." }`; 400/404/409/413/422/500/503. The 413 from `DefaultBodyLimit` is the documented plain-text exception. Search and name lookup add `429` plus `code`/`retry_after_seconds` on their routes                                                                                                                                                                          |
-| Security       | Loopback-only HTTP with CORS enabled for the webview; Tauri capabilities are the single source of filesystem scope; no cloud surface; support diagnostics are local-only and feedback opens a user-reviewed GitHub issue in the browser (ADR 0018); PubChem is reached only through the sidecar proxies with a fixed host/headers/timeout/rate limit (ADR 0019, ADR 0020)                           |
-| Privacy        | No telemetry. Only the opt-in model download (`GET` artifacts), the local-first PubChem query fallback (trimmed query text only, via sidecar), the debounced canonical-SMILES name lookup (identity only, via sidecar), the user's feedback browser navigation and the explicit save actions contact external targets; diagnostics/logs exclude secrets, images, documents and raw document content |
-| Performance    | CPU-only inference, lazy cached sessions, one intra-op thread. Authoritative reference-VM capture (`perf/baseline.json`): `filter.classify` p50 61.176 ms/p95 71.104 ms; `ocsr.warm.recognize` p50 1791.688 ms/p95 2026.948 ms. Gate in `docs/harness/perf.md` (§6.1, ADR 0013)                                                                                                                     |
-| Observability  | `GET /v2/health` (uptime, PID, port, Indigo, ONNX Runtime API generation, model ids present), `GET /v2/models`, the structured rotating log and the About support diagnostics summary/recent errors (ADR 0018)                                                                                                                                                                                      |
-| Compatibility  | glibc ≥ 2.36, webkit2gtk 4.1, Windows 10/11 with WebView2. Indigo is platform-pinned; ONNX Runtime is 1.31.0 on both platforms                                                                                                                                                                                                                                                                      |
-| Identity       | Product name **Zuro**, bundle identifier `dev.spalax.zuro`, Trazo logo (Ultramar `#3B82F6`), app-data under the identifier, `zuro.recent` recent key with legacy fallback; legacy `dev.spalax.ChemistryDraw` migrated non-destructively on first run. Model and repository URLs unchanged (ADR 0016)                                                                                                |
-| Design tokens  | Ultramar accent ramp (`#3B82F6` / `#2563EB` / `#1D4ED8`, light `#60A5FA` / `#93C5FD`, wash `rgba(59,130,246,0.10)`), success `#15803D`; error/warning/neutrals and atom/bond/canvas/export colours unchanged. Ketcher teal accent overridden in app CSS/variables only (ADR 0016)                                                                                                                   |
-| Attribution    | Unofficial community packaging of Ketcher (EPAM, Apache 2.0); Indigo and model provenance credited; Hugging Face `spalax-dev/chemistry-draw-ocsr` and GitHub URLs preserved                                                                                                                                                                                                                         |
+| Concern        | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Configuration  | Environment variables only: `INDIGO_PORT`, `CHEMISTRY_MODELS_DIR`, `CHEMISTRY_MODEL_CATALOG` (support override), `ORT_DYLIB_PATH`, `TAURI_DEV_HOST`                                                                                                                                                                                                                                                                                                        |
+| Secrets        | None. The app has no credentials; model downloads, PubChem search and the tab-name lookup are anonymous HTTPS (only the trimmed query text or canonical SMILES structure identity is sent to PubChem)                                                                                                                                                                                                                                                      |
+| Logging        | `tauri-plugin-log` rotating file `<appDataDir>/logs/zuro.log`, 2 MB × 5 files, plus stdout, and forwarded sidecar output; structured lifecycle/model-state/error event fields; search and name-lookup failures omit query/identity/structure text; no secrets, images or document content (ADR 0018, ADR 0019, ADR 0020)                                                                                                                                   |
+| Error taxonomy | `AppError` → `{ "error": "..." }`; 400/404/409/413/422/500/503. The 413 from `DefaultBodyLimit` is the documented plain-text exception. Search and name lookup add `429` plus `code`/`retry_after_seconds` on their routes                                                                                                                                                                                                                                 |
+| Security       | Loopback-only HTTP with CORS enabled for the webview; Tauri capabilities are the single source of filesystem scope; no cloud surface; support diagnostics are local-only and feedback opens a user-reviewed GitHub issue in the browser (ADR 0018); PubChem is reached only through the sidecar proxies with a fixed host/headers/timeout/rate limit (ADR 0019, ADR 0020)                                                                                  |
+| Privacy        | No telemetry. Only the opt-in model download (`GET` artifacts), the local-first PubChem query fallback (trimmed query text only, via sidecar), the debounced canonical-SMILES name lookup (identity only, via sidecar), the user's feedback browser navigation and the explicit save actions contact external targets; diagnostics/logs exclude secrets, images, documents and raw document content                                                        |
+| Performance    | CPU-only inference, lazy cached sessions, one intra-op thread. Authoritative reference-VM capture (`perf/baseline.json`): `filter.classify` p50 61.176 ms/p95 71.104 ms; `ocsr.warm.recognize` p50 1791.688 ms/p95 2026.948 ms. Gate in `docs/harness/perf.md` (§6.1, ADR 0013)                                                                                                                                                                            |
+| Observability  | `GET /v2/health` (uptime, PID, port, Indigo, ONNX Runtime API generation, model ids present), `GET /v2/models`, the structured rotating log and the About support diagnostics summary/recent errors (ADR 0018)                                                                                                                                                                                                                                             |
+| Compatibility  | glibc ≥ 2.36, webkit2gtk 4.1, Windows 10/11 with WebView2. Indigo is platform-pinned; ONNX Runtime is 1.31.0 on both platforms                                                                                                                                                                                                                                                                                                                             |
+| Identity       | Product name **Zuro**, bundle identifier `dev.spalax.zuro`, Trazo logo (Ultramar `#3B82F6`), app-data under the identifier, `zuro.recent` recent key with legacy fallback; legacy `dev.spalax.ChemistryDraw` migrated non-destructively on first run. Model and repository URLs unchanged (ADR 0016)                                                                                                                                                       |
+| Design tokens  | Ultramar accent ramp (`#3B82F6` / `#2563EB` / `#1D4ED8`, light `#60A5FA` / `#93C5FD`, wash `rgba(59,130,246,0.10)`), success `#15803D`; error/warning/neutrals and atom/bond/canvas/export colours unchanged. Ketcher teal accent overridden in app CSS/variables only (ADR 0016)                                                                                                                                                                          |
+| Responsive UI  | Width breakpoints compact `<600px`, medium `600–1023px`, desktop `>=1024px`, wide `>=1440px`; reference viewports `360×640`, `640×360`, `768×1024`, `900×600`, `1280×800`, `1920×1080`; default window `1280×800`, minimum `360×480`; dense reflow below desktop; coarse-pointer `44px` targets; `env(safe-area-inset-*)` + `viewport-fit=cover`; visualViewport/focus keyboard handling; Ketcher own responsive toolbar + minimal app CSS only (ADR 0021) |
+| Attribution    | Unofficial community packaging of Ketcher (EPAM, Apache 2.0); Indigo and model provenance credited; Hugging Face `spalax-dev/chemistry-draw-ocsr` and GitHub URLs preserved                                                                                                                                                                                                                                                                                |
 
 ### 6.1 Performance measurement and gate
 
@@ -637,11 +705,15 @@ and placement flow) and tab naming (`POST /v2/names/pubchem` found/no-match/
 timeout/429/offline/upstream error plus the mocked
 `<appDataDir>/naming-cache.json` cache, curated identities, canonical
 SMILES/formula/component data, layer tooltip and Save As suggestion flow).
+Responsive-layout coverage runs the same mocked boundary across the six
+reference viewports with deterministic viewport, orientation and
+coarse-pointer/touch emulation (including the preserved `1280×800` project).
 Automated tests never download models, contact Hugging Face, PubChem or
 GitHub, upload diagnostics, launch a real sidecar or run ONNX inference;
 Vitest stays pure helpers/source contracts and Playwright owns rendered UI
 flows (file workflow, backstage, Models dialog, recognition, the About support
-view, the Search dialog/placement and tab naming/tooltip/Save As).
+view, the Search dialog/placement, tab naming/tooltip/Save As and the
+responsive viewport matrix).
 
 Packaged-app validation (installer, first-run, real sidecar, real model
 download/verify/repair/recognition and uninstall) and one real-model smoke stay
@@ -675,6 +747,7 @@ shape this architecture are:
 | [0018](adr/0018-privacy-safe-support-diagnostics.md)   | Privacy-safe support diagnostics, feedback and structured logging         |
 | [0019](adr/0019-local-first-molecule-search.md)        | Local-first molecule search, PubChem proxy and canvas placement           |
 | [0020](adr/0020-tab-naming.md)                         | Tab naming from canvas content with local and online common names         |
+| [0021](adr/0021-responsive-layout.md)                  | Responsive layout contract for phone, tablet and desktop viewports        |
 
 If a story changes the architecture, it must update this document and add an ADR
 in the same activity.

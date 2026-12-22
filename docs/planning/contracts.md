@@ -11,11 +11,12 @@
 > test boundary (ADR 0017), for the US-003 privacy-safe support diagnostics,
 > feedback and structured logging contract (ADR 0018), for the US-004
 > local-first molecule search, PubChem proxy, cache and placement contract
-> (ADR 0019) and for the US-005 tab naming, curated common-name index, naming
-> cache, tooltip and Save As suggestion contract (ADR 0020); the sidecar and
-> model contracts are unchanged apart from the identity migration, storage keys,
-> the support command/log privacy rules and the additive `/v2/search/pubchem`
-> and `/v2/names/pubchem` routes.
+> (ADR 0019), for the US-005 tab naming, curated common-name index, naming
+> cache, tooltip and Save As suggestion contract (ADR 0020) and for the US-006
+> responsive layout, touch, safe-area and viewport contract (ADR 0021); the
+> sidecar and model contracts are unchanged apart from the identity migration,
+> storage keys, the support command/log privacy rules and the additive
+> `/v2/search/pubchem` and `/v2/names/pubchem` routes.
 >
 > Sources: `docs/architecture.md` §5 (backstage, tabs, documents), §6 (API
 > surface), §7 (ONNX and models), §8–§9 (native libraries and packaging) and §10
@@ -53,6 +54,7 @@
 | Shipped common-name index       | Frontend bundle (`src/core/`)    | Tab naming resolver                      | Read-only `src/core/commonNames.json` (schema 1)                                | ADR 0020            |
 | Tab naming cache                | Webview cache adapter            | Tab naming resolver; offline/repeat use  | `<appDataDir>/naming-cache.json` (schema 1)                                     | ADR 0020            |
 | Tab naming, tooltip and Save As | Naming resolver + tab UI         | User; tab strip; Save As dialog          | Layer labels/tooltip + sanitized `.ket` filename suggestion                     | ADR 0020            |
+| Responsive layout and touch     | Webview shell + responsive CSS   | User; all chrome, dialogs and canvas     | CSS breakpoints, `(pointer: coarse)`, `env(safe-area-inset-*)`, viewport meta   | ADR 0021            |
 
 A contract without a consumer is not a contract; delete it.
 
@@ -1060,6 +1062,150 @@ guesses an entry.
   failures leave the previous automatic name/descriptor and never introduce a
   blocking dialog or status bar for naming.
 
+### 5.3 Responsive layout, touch and viewport contract (ADR 0021)
+
+Responsive layout is additive to the shell and document contracts in §5–§5.2:
+it changes only how the single mounted editor, backstage, tab strip, dialogs
+and app chrome are laid out for the available viewport. It never creates a
+second editor or window, never changes document content, paths, tabs, dirty
+flags or undo history, and never adds a sidecar route or host command.
+
+#### 5.3.1 Breakpoints and reference viewports
+
+Layout is classified by the layout viewport width in CSS pixels, not by device
+name or user-agent:
+
+| Tier      | Width range      | Layout behavior                                       |
+| --------- | ---------------- | ----------------------------------------------------- |
+| `compact` | `< 600px`        | single-column, single-pane dense reflow and touch UI  |
+| `medium`  | `600px – 1023px` | narrow reflow without the compact single-column stack |
+| `desktop` | `>= 1024px`      | the existing desktop shell (`wide` refines above it)  |
+| `wide`    | `>= 1440px`      | desktop shell with additional width                   |
+
+The six reference viewports are contract values: `360×640` (phone portrait,
+compact), `640×360` (phone landscape, medium), `768×1024` (tablet, medium),
+`900×600` (narrow desktop, medium), `1280×800` (default desktop, desktop) and
+`1920×1080` (wide desktop, wide). A resize or orientation change re-evaluates
+the layout from the current width/height; it never remounts the Ketcher editor,
+calls `setMolecule`, or drops tab, dirty, undo or dialog/input state.
+
+#### 5.3.2 Window minimum and desktop baseline
+
+- `src-tauri/tauri.conf.json` keeps the default window `width: 1280`,
+  `height: 800` and sets `minWidth: 360`, `minHeight: 480` (lowered from
+  `900×600`).
+- Desktop `1280×800` layout, drawing behavior, pointer density and performance
+  stay unchanged; the desktop window still opens at `1280×800`. The browser
+  fallback follows the same responsive CSS.
+- Layout state is derived from the viewport and pointer media queries; no
+  layout preference, capability, scope, Tauri command or persisted data is
+  added.
+
+#### 5.3.3 Dense affordance reflow
+
+Below the desktop breakpoint (`< 1024px`, compact and medium), and in short
+viewports where a surface would otherwise clip:
+
+- **Backstage:** collapses to a single pane with a compact selectable section
+  nav. All four sections (Welcome, Open, Models, About) stay reachable, Welcome
+  remains the default, Models still opens the real `ModelSetupDialog` above the
+  overlay, About/support is unchanged, and **Back to editor**, `Escape` and the
+  dialog focus trap are preserved. Desktop/wide keep the rail + pane.
+- **Tab strip:** scrolls horizontally with compact labels, never wraps into
+  rows that eat canvas area and never clips the active tab. File and home
+  controls stay reachable, every open tab remains reachable, the active tab is
+  brought into view, and dirty-dot and naming-layer tooltip/accessible label
+  behavior is unchanged. Desktop keeps the current strip.
+- **Template grid:** loses columns as width narrows (desktop/wide keep the
+  current count, medium reduces it, compact collapses to one column) with no
+  nested horizontal scrolling and every card reachable.
+- **Recent structures table:** becomes stacked rows/cards below the desktop
+  breakpoint, keeping every value (thumbnail, name, format, size, date,
+  validation status) and action (Open/Remove) reachable without horizontal
+  table scrolling. Desktop keeps the table.
+- **Dialogs, including Models (and Search, errors/notices):** at compact/medium
+  widths and whenever the panel would clip in a short viewport, they go
+  near-full-screen inside the safe area with a scrollable body and sticky
+  header/actions. All actions stay reachable and focusable; `role="dialog"`,
+  accessible name, focus trap and `Escape` semantics are unchanged. The desktop
+  `1280×800` panel and existing `900×600` fit stay usable.
+- **App controls:** the custom toolbar and command controls wrap or scroll
+  without hiding commands; Save, New, Export, Models and Search stay reachable
+  at every reference viewport. No reference viewport requires page-level
+  horizontal scrolling.
+
+#### 5.3.4 Ketcher toolbar and canvas boundary
+
+- Ketcher 3.21's own responsive toolbar/wrapping is the first mechanism. No
+  own/forked compact toolbar is built and no Ketcher patch is added for
+  responsiveness.
+- App-level CSS overrides live only in app-owned CSS (`src/ui/`), are minimal
+  and documented, and are allowed only where Ketcher's toolbar clips, overflows
+  or eats the canvas. Every tool stays reachable (wrapping/scrolling, never
+  hidden or removed), the canvas keeps a usable drawing area at all reference
+  viewports, and app chrome never covers toolbar or canvas.
+- Overrides stay subject to the version-bound Ketcher upgrade check in §7.
+
+#### 5.3.5 Touch, pointer and input behavior
+
+- Layout adapts by viewport size; density adapts independently by pointer type.
+- Under `(pointer: coarse)`, interactive targets are at least **`44×44` CSS
+  pixels** (custom toolbar controls, tabs, backstage nav/cards/table actions,
+  dialog and Models buttons/fields, search controls, menu items), touch
+  scrolling is enabled for tab strip and dialog bodies, and mobile input
+  behavior applies (for example `>=16px` input text to avoid zoom). Hover-only
+  affordances such as the naming tooltip remain available through
+  focus/tap/accessible label; no action is hover-only.
+- Under `pointer: fine` the current desktop density and mouse behavior are
+  preserved. No interaction-mode setting or switch is added; hybrid devices
+  follow the size and pointer media queries independently.
+
+#### 5.3.6 Safe areas, viewport meta and on-screen keyboard
+
+- `index.html` uses the mobile viewport meta
+  `width=device-width, initial-scale=1.0, viewport-fit=cover` (ACT-03).
+- The app shell, backstage, tab strip, toolbar, near-full-screen dialogs and
+  sticky actions respect `env(safe-area-inset-top)`, `env(safe-area-inset-right)`,
+  `env(safe-area-inset-bottom)` and `env(safe-area-inset-left)` in portrait and
+  landscape so notches/cutouts/home indicators never cover controls; desktop
+  insets are zero and change nothing.
+- An on-screen keyboard must not cover the focused field: shell/dialog height
+  follows the visual viewport (`visualViewport` resize/scroll tracking and
+  dynamic viewport units rather than a fixed `100vh`), focusing an
+  input/textarea/select/contenteditable scrolls it into the visible area above
+  the keyboard, dialog bodies remain scrollable and sticky actions stay
+  reachable. No fixed pixel height clips the focused field.
+
+#### 5.3.7 Orientation
+
+Portrait and landscape phone orientations are both supported. Rotation is a
+normal viewport resize: width selects the tier (`360×640` compact, `640×360`
+medium), safe-area insets are re-applied, and document, tabs, dirty state, undo
+history and open dialog/input state are preserved. No orientation lock is
+added.
+
+#### 5.3.8 Verification contract
+
+- **Playwright viewport matrix (§6.5):** the six reference viewports with
+  deterministic viewport, orientation and coarse-pointer/touch emulation;
+  asserts no page horizontal overflow or clipped controls, visible/reachable
+  controls, backstage/tab strip/template grid/recent table/dialog and Models
+  reflow, usable canvas with reachable tools, coarse-pointer targets of at
+  least `44px`, and viewport/safe-area contracts. Existing `1280×800` coverage
+  stays green.
+- **Targeted unit/CSS contract tests:** real-file source/CSS contracts pin the
+  breakpoint values, Tauri `minWidth: 360`/`minHeight: 480` with the
+  `1280×800` default, `viewport-fit=cover`, the reflow rules, `44px`
+  coarse-pointer targets, `env(safe-area-inset-*)`, visualViewport/focus
+  keyboard handling and the Ketcher override boundary (no own compact
+  toolbar/patch, all tools reachable).
+- **Manual checklist entries:** real-device/WebView checks for phone
+  portrait/landscape, tablet, the `360×480` narrow desktop minimum, wide
+  desktop, touch targets, notches/safe areas, the real on-screen keyboard not
+  covering the focused field, and unchanged desktop `1280×800` drawing and
+  performance. Verification is not only by eye; screenshots are never the sole
+  evidence.
+
 ## 6. Host contracts
 
 ### 6.1 Tauri commands
@@ -1150,7 +1296,11 @@ app, a real sidecar, the user's filesystem or the network.
   offline responses, the mocked `<appDataDir>/naming-cache.json` file and the
   tab tooltip/Save As suggestion flow; naming fixtures carry only structure
   identity/name/error-code fields and never documents, images, paths, logs or
-  secrets. Automated tests never download models, contact Hugging Face, PubChem
+  secrets. Responsive-layout coverage runs the same mocked boundary at the six
+  reference viewports of §5.3.1 with deterministic viewport size, orientation
+  and coarse-pointer/touch emulation; its fixtures/projects add no real device,
+  OS keyboard or host dependency, and existing `1280×800` projects stay in the
+  matrix. Automated tests never download models, contact Hugging Face, PubChem
   or GitHub, upload diagnostics or run ONNX inference.
 - **Drift rule:** when a contract in §3 or §6 changes, the affected e2e mock and
   fixture change in the same activity. The real boundary remains covered by the
@@ -1160,9 +1310,12 @@ app, a real sidecar, the user's filesystem or the network.
   feedback prefilled URL), the search toolbar/dialog (local-first, cached
   offline, online fallback, disclosure, cache controls, errors and
   click-to-arm placement), tab naming (layers, tooltip, background naming,
-  cache and Save As suggestion) and the recognition states above are automated.
-  Packaged-app checks (installer, first-run, real sidecar, real model
-  download/verify/repair/recognition, uninstall) and one real-model smoke stay
+  cache and Save As suggestion), the responsive layout viewport matrix
+  (breakpoints, reflow, coarse-pointer targets and canvas at the reference
+  viewports) and the recognition states above are automated. Packaged-app
+  checks (installer, first-run, real sidecar, real model
+  download/verify/repair/recognition, uninstall, real soft keyboard, notch/safe
+  areas and the OS minimum window on a device) and one real-model smoke stay
   manual or gated; Windows and Linux VM validation is user-run with evidence in
   `docs/harness/manual-checklist.md`.
 
@@ -1389,6 +1542,17 @@ ADR.
   rename UI or candidate cycling is added. Changing the layer precedence,
   identity scheme, cache schema/bounds/negative-caching rule, tooltip layer
   meaning or Save As sanitizer rule needs a new ADR or schema version.
+- Responsive layout, touch and viewport behavior (ADR 0021) is an additive
+  shell contract: width breakpoints (`<600` compact, `600–1023` medium,
+  `>=1024` desktop, `>=1440` wide), the six reference viewports, the
+  `360×480` Tauri minimum with the `1280×800` default, the reflow rules,
+  `44px` coarse-pointer targets, `env(safe-area-inset-*)`/`viewport-fit=cover`,
+  visualViewport/focus keyboard handling and the Ketcher override boundary are
+  contract values. Changing a breakpoint, the window minimum, touch target
+  size, safe-area/keyboard rule, reflow contract or the no-fork Ketcher toolbar
+  boundary needs an ADR and docs update; responsive work must keep desktop
+  `1280×800` behavior/performance unchanged and never hide a tool on narrow
+  viewports.
 
 ## 8. Ownership and review
 
@@ -1443,6 +1607,17 @@ ADR.
   descriptor grammar, curated index/cache schema or bounds, negative-caching
   rule, tooltip layer meaning or Save As sanitizer rule needs a new ADR or
   schema version.
+- **Responsive layout, touch and viewport matrix (ADR 0021):** owned by the
+  responsive shell contract; a change is reviewed against the responsive
+  breakpoint tokens/CSS and shell/backstage/tab strip/dialog/Models/template
+  grid/recent table reflow in `src/ui/` and `src/app/`, the `index.html`
+  viewport meta, `src-tauri/tauri.conf.json` default/minimum window, the
+  coarse-pointer/safe-area/keyboard-focus handling, the app-CSS Ketcher
+  overrides, the Vitest/CSS contract tests, the `playwright.config.ts`/
+  `e2e/support/` viewport matrix projects and policy tests, the
+  `e2e/responsive.spec.ts` matrix and the manual checklist entries. Changing a
+  breakpoint, minimum window, touch target minimum, safe-area/keyboard rule,
+  reflow rule or Ketcher override boundary needs a new ADR.
 
 ## 9. Open questions
 

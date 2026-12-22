@@ -20,6 +20,14 @@
  *
  * Ketcher bump check: re-verify the mapped hashed class names and the teal
  * literals above before moving the dependency (ADR 0011).
+ *
+ * Responsive Ketcher boundary (ADR 0021, `docs/planning/contracts.md` §5.3.4):
+ * Ketcher 3.21's own responsive toolbar/wrapping is used first. The minimal
+ * "Responsive Ketcher boundary" block at the bottom of this file only stops
+ * the toolbar from clipping or forcing page horizontal overflow on narrow
+ * viewports and enlarges touch targets under `(pointer: coarse)`. It never
+ * hides, removes or replaces a tool, and no own/forked compact toolbar or
+ * Ketcher patch is added. Re-check that block on any Ketcher upgrade.
  */
 
 /*
@@ -331,4 +339,94 @@ dialog[data-testid="info-modal-window"] form input[type="text"]:hover {
 [data-testid="mark-as-connection-point"] svg [stroke="#43B5C0"],
 [class*="ContextMenu-module_contextMenu"] svg [stroke="#43B5C0"] {
   stroke: var(--zuro-accent-light-hover) !important;
+}
+
+/* ---------------------------------------------------------------------------
+ * Responsive Ketcher boundary (ADR 0021, contracts §5.3.4)
+ *
+ * Ketcher 3.21 already collapses its top toolbar and resizes controls with
+ * container queries; these minimal rules only stop the toolbar from clipping
+ * or forcing page horizontal overflow on narrow viewports, keep every tool
+ * reachable by letting the toolbar rows wrap (a horizontal scroll container
+ * would clip Ketcher's own collapsed custom-buttons dropdown), and widen the
+ * side toolbars so coarse pointer targets stay 44px. Nothing is hidden or
+ * removed; no own compact toolbar or Ketcher patch is added.
+ * ------------------------------------------------------------------------- */
+
+@media (max-width: 1023px) {
+  [class*="App-module_app"] {
+    grid-template-columns:
+      minmax(36px, max-content) minmax(0, 1fr)
+      minmax(36px, max-content) !important;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  /* Wrap the toolbar rows instead of horizontally scrolling them: Ketcher's
+     custom-buttons dropdown is absolutely positioned inside the toolbar, so
+     an overflow-x scroll container would clip it. */
+  [data-testid="top-toolbar"] {
+    min-width: 0;
+    max-width: 100%;
+    height: auto !important;
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+    row-gap: 0 !important;
+    padding: 2px 8px !important;
+  }
+
+  [data-testid="top-toolbar"] > div {
+    flex-wrap: wrap !important;
+    min-width: 0;
+    max-width: 100%;
+    height: auto !important;
+  }
+
+  [data-testid="bottom-toolbar"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 599px) {
+  [data-testid="top-toolbar"] {
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+  }
+
+  [data-testid="bottom-toolbar"] > div {
+    max-width: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  [class*="App-module_app"] {
+    grid-template-columns:
+      minmax(44px, max-content) minmax(0, 1fr)
+      minmax(44px, max-content) !important;
+  }
+
+  [data-testid="top-toolbar"],
+  [data-testid="bottom-toolbar"] {
+    height: auto !important;
+    min-height: 48px;
+  }
+
+  [data-testid="top-toolbar"] button,
+  [data-testid="bottom-toolbar"] button {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+
+  [class*="LeftToolbar-module_root"],
+  [class*="RightToolbar-module_root"] {
+    width: 48px !important;
+    min-width: 48px !important;
+  }
+
+  [data-testid="left-toolbar"] button,
+  [data-testid="right-toolbar"] button {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
 }

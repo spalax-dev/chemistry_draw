@@ -1,0 +1,91 @@
+@startuml
+title Zuro — Responsive layout, touch, safe areas, keyboard and viewport verification
+
+actor "User" as user
+participant "Tauri window\n(default 1280x800, min 360x480)" as window
+participant "Responsive shell / CSS\n(breakpoints, reflow, safe areas)" as shell
+participant "App chrome\n(backstage, tabs, grid, table, dialogs)" as chrome
+participant "Ketcher 3.21 editor\n(own responsive toolbar/canvas)" as ketcher
+participant "Playwright viewport matrix\n(mocked boundaries, verification)" as matrix
+
+== Startup and breakpoint selection ==
+window -> shell: open window (1280x800 default) or resize/rotate
+shell -> shell: classify layout viewport width in CSS px
+alt width < 600 (compact)
+  shell --> chrome: single-column/single-pane reflow; section nav; 1-col templates
+  shell --> ketcher: narrow layout; minimal app CSS overrides only if needed
+  note right of shell
+    Breakpoints: compact <600, medium 600-1023,
+    desktop >=1024, wide >=1440.
+    Reference sizes: 360x640, 640x360, 768x1024,
+    900x600, 1280x800, 1920x1080.
+  end note
+else width 600-1023 (medium)
+  shell --> chrome: narrow reflow below desktop; dialogs near-full-screen if clipped
+  shell --> ketcher: rely on Ketcher responsive toolbar/wrapping first
+else width >= 1024 (desktop) and >= 1440 (wide)
+  shell --> chrome: existing desktop rail/pane, strip, table and centered dialogs
+  shell --> ketcher: unchanged desktop 1280x800 behavior and performance
+end
+
+== Reflow on resize or orientation change ==
+user -> window: resize window or rotate phone (360x640 to 640x360)
+window -> shell: new viewport width/height and env(safe-area-inset-*)
+shell -> shell: re-evaluate tier and safe-area padding
+shell -> chrome: collapse/expand backstage, scroll tabs, drop grid columns, stack recent table, resize dialogs
+shell -> ketcher: app CSS overrides only where clipped/overflowing/canvas loss
+note right of shell
+  Resize/rotation never remounts the editor, never calls
+  setMolecule, and preserves tabs, dirty flags, undo history,
+  dialog/input state. Portrait and landscape both supported.
+end note
+
+== Touch targets and pointer behavior ==
+alt (pointer: coarse)
+  shell -> chrome: interactive targets >=44x44 CSS px; touch scrolling; mobile input behavior
+  shell -> ketcher: touch-friendly controls from Ketcher + app CSS; all tools reachable
+else pointer: fine
+  shell -> chrome: existing desktop density and mouse behavior unchanged
+end
+note right of shell
+  No interaction-mode switch: layout follows viewport size,
+  density follows pointer media query independently.
+end note
+
+== Safe areas and on-screen keyboard ==
+user -> chrome: focus input / textarea / select / contenteditable
+shell -> shell: track visualViewport resize/scroll (where available)
+shell -> chrome: scroll focused field into visible area above keyboard
+chrome --> user: dialog body scrolls; sticky actions stay reachable; field not covered
+note right of shell
+  index.html carries viewport-fit=cover; shell, chrome and
+  sticky actions respect env(safe-area-inset-*). Desktop insets
+  are zero and leave the layout unchanged.
+end note
+
+== Backstage, dialogs and Models reflow ==
+user -> chrome: open Backstage or dialog (including Models/Search)
+alt compact or medium (<1024px or short viewport would clip)
+  chrome --> user: single pane + compact selectable section nav; dialogs near-full-screen with scrollable body and sticky actions
+  note right of chrome
+    All sections (Welcome, Open, Models, About) reachable;
+    Models still opens the real dialog above the backstage;
+    role=dialog, accessible name, focus trap and Escape unchanged.
+  end note
+else desktop or wide
+  chrome --> user: existing rail + pane and centered dialogs (900x600 still fits)
+end
+
+== Verify reference viewports ==
+matrix -> shell: load app at 360x640, 640x360, 768x1024, 900x600, 1280x800, 1920x1080
+matrix -> shell: deterministic viewport/orientation/coarse-pointer emulation
+shell --> matrix: no page horizontal overflow; controls visible/reachable
+shell --> matrix: reflow rules, usable canvas/tools, >=44px coarse targets
+note over matrix
+  Source/CSS and policy contracts pin breakpoints, 360x480
+  minimum, viewport-fit=cover, reflow rules and Ketcher override
+  boundary. Real soft keyboards, notches/safe areas and OS
+  minimum window stay manual checklist entries.
+end note
+
+@enduml

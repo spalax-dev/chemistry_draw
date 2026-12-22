@@ -7,10 +7,17 @@
  * render data or a handler owned by that hook. `namingForTab` carries the
  * resolved automatic/file tab names and layer tooltips into the tab strip and
  * the backstage panes, which render them without renaming anything.
+ *
+ * Responsive shell (ADR 0021): the root `.zuro-app-shell` follows the visual
+ * viewport height and respects `env(safe-area-inset-*)`; `responsive.css` owns
+ * the breakpoint reflow, touch sizing and safe-area padding, while Ketcher's
+ * own responsive toolbar is only minimally adjusted by `overrides.css`. The
+ * editor stays mounted once across resizes and orientation changes.
  */
 
 import "ketcher-react/dist/index.css";
 import "./overrides.css";
+import "./responsive.css";
 
 import { Editor } from "ketcher-react";
 
@@ -109,10 +116,11 @@ export function AppView({ shell }: AppViewProps) {
       <style>{PALETTE_CSS}</style>
       <style>{TOOLBAR_ICON_STYLES}</style>
       <div
+        className="zuro-app-shell"
         style={{
           display: "flex",
           flexDirection: "column",
-          height: "100vh",
+          height: "var(--zuro-viewport-height, 100vh)",
           overflow: "hidden",
         }}
       >
@@ -133,7 +141,10 @@ export function AppView({ shell }: AppViewProps) {
           onClose={(id) => void closeTabById(id)}
           onNew={() => void startNewDocument()}
         />
-        <div style={{ flex: 1, minHeight: 0, position: "relative" }}>
+        <div
+          className="zuro-editor-region"
+          style={{ flex: 1, minHeight: 0, minWidth: 0, position: "relative", overflow: "hidden" }}
+        >
           {provider && (
             <Editor
               staticResourcesUrl={"."}

@@ -15,8 +15,8 @@
         "title": "Zuro",
         "width": 1280,
         "height": 800,
-        "minWidth": 900,
-        "minHeight": 600,
+        "minWidth": 360,
+        "minHeight": 480,
         "devtools": true
       }
     ],

@@ -4,6 +4,11 @@
  *
  * Presentational only: it renders `FILE_MENU_ITEMS` and the recent list and
  * reports the chosen id or path; `App` owns the actions.
+ *
+ * Responsive popup (ADR 0021): the fixed popup stays inside the viewport on
+ * every edge, respects the safe-area insets and the visual viewport height,
+ * and scrolls when the viewport is short. Under `(pointer: coarse)` its items
+ * are 44px touch targets.
  */
 
 import {
@@ -84,6 +89,11 @@ interface PopupPosition {
   top: number;
   left: number;
 }
+
+type PopupStyle = CSSProperties & {
+  "--zuro-file-menu-left": string;
+  "--zuro-file-menu-top": string;
+};
 
 const POPUP: CSSProperties = {
   // The strip clips vertically (`overflowY: hidden`), so the popup cannot be an
@@ -333,6 +343,20 @@ export function FileMenu({
     changeOpen(false);
   }
 
+  const popupStyle: PopupStyle | null =
+    position === null
+      ? null
+      : {
+          ...POPUP,
+          top: position.top,
+          left: position.left,
+          "--zuro-file-menu-left": `${position.left}px`,
+          "--zuro-file-menu-top": `${position.top}px`,
+          // A long list or a short window must scroll, never run off-screen.
+          maxHeight: `calc(var(--zuro-viewport-height, 100vh) - ${position.top}px - ${VIEWPORT_MARGIN}px - env(safe-area-inset-bottom))`,
+          overflowY: "auto",
+        };
+
   return (
     <div ref={wrapperRef} style={WRAPPER}>
       <button
@@ -371,21 +395,15 @@ export function FileMenu({
         File
       </button>
 
-      {open && position ? (
+      {open && popupStyle ? (
         <div
           ref={menuRef}
           id={menuId}
+          className="zuro-file-menu"
           role="menu"
           aria-label="File"
           onKeyDown={handleMenuKeyDown}
-          style={{
-            ...POPUP,
-            top: position.top,
-            left: position.left,
-            // A long list or a short window must scroll, never run off-screen.
-            maxHeight: `calc(100vh - ${position.top}px - ${VIEWPORT_MARGIN}px)`,
-            overflowY: "auto",
-          }}
+          style={popupStyle}
         >
           {FILE_MENU_ITEMS.map((item) => (
             <button

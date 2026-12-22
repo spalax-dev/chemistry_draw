@@ -1,6 +1,6 @@
 /**
  * Playwright configuration for the committed browser UI integration suite
- * (ADR 0017, `docs/testing.md` §3 and §6.3).
+ * (ADR 0017, ADR 0021, `docs/testing.md` §3, §6.3 and §6.9).
  *
  * The suite drives the React app under the Vite dev server in Chromium and
  * mocks only the app boundary (`e2e/support/`): Tauri IPC and sidecar `/v2/*`
@@ -8,8 +8,23 @@
  * downloads a model or contacts the network. The dev server binds deterministically
  * on `127.0.0.1:1420` (matching `vite.config.ts`), and CI installs Chromium and
  * runs `pnpm test:e2e`.
+ *
+ * Responsive coverage (US-006, `docs/planning/contracts.md` §5.3) keeps the
+ * default `chromium` project at `1280×800` for every existing spec and adds one
+ * viewport-matrix project per contract reference viewport (`360×640`,
+ * `640×360`, `768×1024`, `900×600`, `1280×800`, `1920×1080`) scoped to
+ * `e2e/responsive.spec.ts`. The matrix projects use deterministic viewport,
+ * orientation and coarse-pointer/touch options from `e2e/support/responsive.ts`,
+ * so the existing suite is not multiplied sixfold.
  */
 import { defineConfig, devices } from "@playwright/test";
+
+import {
+  RESPONSIVE_SPEC_GLOB,
+  referenceViewport,
+  responsiveMatrixProjects,
+  responsiveProjectUse,
+} from "./e2e/support/responsive";
 
 /** Fixed loopback origin for the deterministic Vite dev server. */
 const BASE_URL = "http://127.0.0.1:1420";
@@ -20,6 +35,9 @@ const BASE_URL = "http://127.0.0.1:1420";
  * existing server is reused locally, never in CI.
  */
 const VITE_COMMAND = "pnpm dev --host 127.0.0.1 --port 1420 --strictPort";
+
+/** Default contract viewport preserved for the existing desktop suite and matrix. */
+const DEFAULT_VIEWPORT = referenceViewport("1280x800");
 
 export default defineConfig({
   testDir: "./e2e",
@@ -51,10 +69,17 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      // Chromium-only project with a deterministic 1280x800 viewport (the
-      // manual checklist's dialog minimum is 900x600).
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
+      // Chromium-only default project with the preserved 1280x800 desktop
+      // viewport; the responsive matrix spec runs in the viewport projects.
+      testIgnore: RESPONSIVE_SPEC_GLOB,
+      use: {
+        ...devices["Desktop Chrome"],
+        ...responsiveProjectUse(DEFAULT_VIEWPORT),
+      },
     },
+    // One project per contract reference viewport, scoped to
+    // e2e/responsive.spec.ts (including 1280x800).
+    ...responsiveMatrixProjects(),
   ],
   webServer: {
     command: VITE_COMMAND,

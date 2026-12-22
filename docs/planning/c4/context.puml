@@ -3,11 +3,11 @@
 
 title Zuro (1.x line) — System Context
 
-Person(user, "Chemist, teacher or student", "Draws structures, searches known molecules locally or online, reads tab names from a common-name or descriptor layer, saves .ket documents, exports formats and recognizes structures from images")
+Person(user, "Chemist, teacher or student", "Draws structures, searches known molecules locally or online, reads tab names from a common-name or descriptor layer, saves .ket documents, exports formats and recognizes structures from images on a phone, tablet or desktop window")
 
-System(zuro, "Zuro", "Offline desktop chemical structure editor (bundle dev.spalax.zuro, Trazo logo, Ultramar tokens): Tauri v2 shell, backstage and document tabs over an embedded Ketcher 3.21 editor, native Indigo 1.49.0 sidecar, local ONNX inference, a local-first molecule search and tab naming with sidecar PubChem proxies")
+System(zuro, "Zuro", "Offline desktop chemical structure editor (bundle dev.spalax.zuro, Trazo logo, Ultramar tokens): Tauri v2 shell, responsive backstage and document tabs over an embedded Ketcher 3.21 editor, native Indigo 1.49.0 sidecar, local ONNX inference, a local-first molecule search and tab naming with sidecar PubChem proxies")
 
-System_Ext(os_runtime, "Desktop OS runtime", "Window, WebView (WebView2 on Windows, WebKitGTK on Linux), file dialogs, app-data and log directories, process control")
+System_Ext(os_runtime, "Desktop OS runtime", "Window (default 1280x800, minimum 360x480), WebView (WebView2 on Windows, WebKitGTK on Linux), file dialogs, app-data and log directories, process control, safe-area/notch insets and on-screen keyboard")
 
 System_Ext(host_libs, "Host font and image libraries", "fontconfig, freetype, expat, libpng and libbrotli resolved from the distribution for PNG/SVG rendering")
 
@@ -34,6 +34,10 @@ note right of zuro
   index, cached/online PubChem common name, formula/component descriptor or
   Untitled. Only canonical SMILES identity leaves the machine; local layers
   work offline. The webview never calls PubChem directly.
+  Responsive layout (ADR 0021): phone/tablet/narrow desktop/wide viewports
+  (breakpoints <600 compact, 600-1023 medium, >=1024 desktop, >=1440 wide),
+  coarse-pointer 44px targets, safe-area/keyboard handling and minimal
+  app-CSS Ketcher overrides; desktop 1280x800 stays unchanged.
 end note
 
 LAYOUT_WITH_LEGEND()

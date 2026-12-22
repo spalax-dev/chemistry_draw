@@ -8,9 +8,10 @@
 > (ADR 0009), the US-002 Zuro identity sources (ADR 0016), the US-001
 > Playwright test layout (ADR 0017), the US-003 support diagnostics,
 > feedback and observability homes (ADR 0018), the US-004 local-first molecule
-> search, cache and placement homes (ADR 0019) and the US-005 tab naming,
-> curated index, cache and Save As suggestion homes (ADR 0020). Paths are
-> relative to the repository root.
+> search, cache and placement homes (ADR 0019), the US-005 tab naming,
+> curated index, cache and Save As suggestion homes (ADR 0020) and the US-006
+> responsive layout, viewport matrix and touch/safe-area homes (ADR 0021).
+> Paths are relative to the repository root.
 
 ## 1. Tree
 
@@ -21,7 +22,7 @@
 ├── Cargo.toml                    workspace: src-tauri + src-tauri/sidecar
 ├── Cargo.lock
 ├── Taskfile.yml                  task libs / run / packages / harness
-├── index.html                    Vite entry
+├── index.html                    Vite entry (viewport meta with viewport-fit=cover)
 ├── package.json                  frontend manifest and scripts
 ├── pnpm-lock.yaml
 ├── pnpm-workspace.yaml           patchedDependencies (Ketcher)
@@ -32,7 +33,7 @@
 ├── tsconfig.node.json            Vite config type-check
 ├── vite.config.ts                React, node polyfills, file-saver alias
 ├── vitest.config.ts              node environment, src/**/*.test.ts
-├── playwright.config.ts          Playwright: Vite dev server, Chromium, mocked boundaries
+├── playwright.config.ts          Playwright: Vite dev server, Chromium, mocked boundaries, viewport matrix projects
 ├── eslint.config.js
 ├── .prettierrc.json / .prettierignore
 ├── .opencode/                    agent roles and the harness-guard plugin
@@ -43,7 +44,7 @@
 │   └── raphael.min.js
 ├── src/                          frontend source and colocated tests
 │   ├── app/                      App.tsx composition, hooks and shell integration
-│   │   └── hooks/                useSearch (dialog/search wiring), useTabNaming (naming wiring), library, recents, support
+│   │   └── hooks/                useSearch (dialog/search wiring), useTabNaming (naming wiring), library, recents, support, responsive viewport/keyboard-focus wiring
 │   ├── controllers/              backstage, close, editor lifecycle, file, save, tab, search controllers; Save As naming suggestion wiring
 │   ├── core/                     pure helpers and source contracts
 │   │   ├── diagnostics.ts        diagnostics summary/redaction and recent-error buffer
@@ -70,6 +71,7 @@
 │   ├── ui/                       presentational components and tokens
 │   │   ├── tokens.ts             Zuro Ultramar palette, including accent/success
 │   │   ├── paletteCss.ts         token-derived CSS variables injected at runtime
+│   │   ├── responsive tokens/CSS breakpoint, touch-target, safe-area and reflow rules (planned ACT-03) + minimal Ketcher overrides
 │   │   ├── SearchDialog.tsx      own Search dialog, disclosure, results, cache controls
 │   │   ├── search/               result card, preview, first-use notice, alerts
 │   │   ├── tabs/                 TabStrip/HomeButton with naming layer tooltip and accessible label
@@ -79,8 +81,8 @@
 │   │   └── ...                   editorButtons, toolbarIcons (+ zuro:search), toolbar hooks
 │   └── *.test.ts                 Vitest suites, colocated with their module
 ├── e2e/                          Playwright UI integration tests (Vite dev server)
-│   ├── support/                  mocked Tauri IPC, /v2 fixtures and search/naming cache and result helpers
-│   └── *.spec.ts                 file workflow, backstage, models dialog, recognition, support, search, tab-naming
+│   ├── support/                  mocked Tauri IPC, /v2 fixtures, search/naming cache/result helpers and deterministic viewport/orientation/coarse-pointer helpers (ACT-02)
+│   └── *.spec.ts                 file workflow, backstage, models dialog, recognition, support, search, tab-naming and responsive viewport matrix (ACT-04)
 ├── src-tauri/
 │   ├── src/
 │   │   ├── main.rs               binary entry
@@ -107,7 +109,7 @@
 │   ├── capabilities/
 │   │   └── default.json          the webview's only permission source
 │   ├── icons/                    Trazo icon set (PNG sizes, ico, icns, Windows logos)
-│   ├── tauri.conf.json           common config
+│   ├── tauri.conf.json           common config (default window 1280×800, minimum 360×480)
 │   ├── tauri.linux.conf.json
 │   ├── tauri.windows.conf.json
 │   └── lib/                      generated native libs (gitignored)
@@ -136,8 +138,8 @@
 │       ├── structure.md
 │       ├── contracts.md
 │       ├── c4/                   context, container, component
-│       ├── sequences/            recognition, model setup, backstage/file workflow, support, molecule search, tab naming
-│       └── adr/                  decisions 0001-0020
+│       ├── sequences/            recognition, model setup, backstage/file workflow, support, molecule search, tab naming, responsive layout
+│       └── adr/                  decisions 0001-0021
 ├── .harness/scripts/             harness engine, lib, spec, bootstrap, CLIs
 ├── scripts/                      packaging, native-lib tooling
 │   ├── docsgen.sh                TypeDoc + rustdoc
@@ -149,7 +151,7 @@
 │   ├── check-native-libs.sh / check-libs.sh / check-deps.sh
 │   ├── repack-native-payload.sh / bundle-libs.sh
 │   ├── model-parity.mjs          Phase D parity harness
-│   └── lib/                      Node contract tests and policy logic
+│   └── lib/                      Node contract tests and policy logic (incl. responsive viewport/breakpoint policy contracts, ACT-02)
 ├── .harness/backlog.json, history.json   stories + durable record (tracked, via CLIs)
 ├── models/                       downloaded models (ignored)
 ├── .ort/                         developer ONNX Runtime (ignored)
@@ -161,28 +163,28 @@
 
 ## 2. What lives where
 
-| Folder                              | Holds                                                                                                                                                                                              | Does not hold                                    |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `src/`                              | React/Ketcher integration, pure helpers (`core/`), thin adapters (`services/`), in-app dialogs, colocated tests                                                                                    | native calls, Node-only APIs, a second test tree |
-| `src/core/`                         | Pure search index/identity/merge/cache/disclosure helpers, tab naming layer/descriptor/cache/scheduler helpers and shipped `commonNames.json`, template library, diagnostics and other pure models | Tauri, HTTP, DOM or React rendering              |
-| `src/services/`                     | Thin adapters including sidecar search/naming clients, app-data search/naming-cache files, local Indigo describe and placement/Ketcher seams                                                       | business rules or React components               |
-| `src/controllers/`                  | Command controllers including search dialog orchestration, placement state and Save As naming suggestion wiring                                                                                    | Tauri or network I/O inline                      |
-| `src/ui/`                           | Presentational shell plus `SearchDialog` and search result cards, tab strip naming layer tooltip/accessible labels; search toolbar glyph                                                           | direct fetch, fs or cache logic                  |
-| `src-tauri/src/`                    | Tauri host: lifecycle, commands, support info, log wiring                                                                                                                                          | cheminformatics or inference                     |
-| `src-tauri/tests/`                  | Host integration tests for pure host helpers and lifecycle logic                                                                                                                                   | UI code, sidecar HTTP tests                      |
-| `src-tauri/sidecar/`                | the whole HTTP service and its ML/native layers                                                                                                                                                    | UI code, packaging scripts                       |
-| `src-tauri/sidecar/src/transport/`  | HTTP parsing, media-type/body-cap/query/identity validation, status codes (including `search.rs`, `names.rs`)                                                                                      | business logic, direct FFI                       |
-| `src-tauri/sidecar/src/service/`    | orchestration, domain errors, the job store, `search` PubChem client/identity helper, `names` common-name lookup client                                                                            | HTTP types                                       |
-| `src-tauri/sidecar/src/service/ml/` | ONNX sessions, registry, catalog, downloader, preprocessing                                                                                                                                        | HTTP handlers, `unsafe`                          |
-| `src-tauri/sidecar/src/ffi/`        | `extern "C"` bindings, the only `unsafe` code                                                                                                                                                      | HTTP or ML logic                                 |
-| `src-tauri/sidecar/src/tests/`      | sidecar integration tests, one module per domain (`search.rs` for the search proxy, `names.rs` for name lookup)                                                                                    | fixtures outside `fixtures/`                     |
-| `e2e/`                              | Playwright UI integration specs and mocked boundary support (ADR 0017); `search.spec.ts` for search/placement, `tab-naming.spec.ts` for naming/tooltip/Save As                                     | production code, packaged-app or real-model runs |
-| `scripts/`                          | harness, packaging, native-lib tooling, Node contract tests                                                                                                                                        | product logic, inline CI-only scripts            |
-| `docs/planning/`                    | foundation documents and diagrams (hand written)                                                                                                                                                   | feature changelogs, generated output             |
-| `src-tauri/icons/`                  | Trazo app icon set (PNG sizes, `icon.ico`, `icon.icns`, Windows logos)                                                                                                                             | runtime-generated or ignored assets              |
-| `docs/assets/`                      | backstage and editor screenshots used by the README                                                                                                                                                | generated or benchmark output                    |
-| `docs/benchmarks/`                  | measured model reports and their protocols                                                                                                                                                         | generated benchmark JSON (lives under `build/`)  |
-| `patches/`                          | one Ketcher patch per package version                                                                                                                                                              | edits under `node_modules/`                      |
+| Folder                              | Holds                                                                                                                                                                                                                                                                    | Does not hold                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| `src/`                              | React/Ketcher integration, pure helpers (`core/`), thin adapters (`services/`), in-app dialogs, colocated tests                                                                                                                                                          | native calls, Node-only APIs, a second test tree |
+| `src/core/`                         | Pure search index/identity/merge/cache/disclosure helpers, tab naming layer/descriptor/cache/scheduler helpers and shipped `commonNames.json`, template library, diagnostics and other pure models                                                                       | Tauri, HTTP, DOM or React rendering              |
+| `src/services/`                     | Thin adapters including sidecar search/naming clients, app-data search/naming-cache files, local Indigo describe and placement/Ketcher seams                                                                                                                             | business rules or React components               |
+| `src/controllers/`                  | Command controllers including search dialog orchestration, placement state and Save As naming suggestion wiring                                                                                                                                                          | Tauri or network I/O inline                      |
+| `src/ui/`                           | Presentational shell plus `SearchDialog` and search result cards, tab strip naming layer tooltip/accessible labels; search toolbar glyph; responsive breakpoint/touch/safe-area tokens and reflow CSS with minimal app-owned Ketcher overrides                           | direct fetch, fs or cache logic                  |
+| `src-tauri/src/`                    | Tauri host: lifecycle, commands, support info, log wiring; plans 1280×800 default / 360×480 minimum window config                                                                                                                                                        | cheminformatics or inference                     |
+| `src-tauri/tests/`                  | Host integration tests for pure host helpers and lifecycle logic                                                                                                                                                                                                         | UI code, sidecar HTTP tests                      |
+| `src-tauri/sidecar/`                | the whole HTTP service and its ML/native layers                                                                                                                                                                                                                          | UI code, packaging scripts                       |
+| `src-tauri/sidecar/src/transport/`  | HTTP parsing, media-type/body-cap/query/identity validation, status codes (including `search.rs`, `names.rs`)                                                                                                                                                            | business logic, direct FFI                       |
+| `src-tauri/sidecar/src/service/`    | orchestration, domain errors, the job store, `search` PubChem client/identity helper, `names` common-name lookup client                                                                                                                                                  | HTTP types                                       |
+| `src-tauri/sidecar/src/service/ml/` | ONNX sessions, registry, catalog, downloader, preprocessing                                                                                                                                                                                                              | HTTP handlers, `unsafe`                          |
+| `src-tauri/sidecar/src/ffi/`        | `extern "C"` bindings, the only `unsafe` code                                                                                                                                                                                                                            | HTTP or ML logic                                 |
+| `src-tauri/sidecar/src/tests/`      | sidecar integration tests, one module per domain (`search.rs` for the search proxy, `names.rs` for name lookup)                                                                                                                                                          | fixtures outside `fixtures/`                     |
+| `e2e/`                              | Playwright UI integration specs and mocked boundary support (ADR 0017); `search.spec.ts` for search/placement, `tab-naming.spec.ts` for naming/tooltip/Save As, responsive viewport matrix and deterministic viewport/orientation/coarse-pointer helpers (ACT-02/ACT-04) | production code, packaged-app or real-model runs |
+| `scripts/`                          | harness, packaging, native-lib tooling, Node contract tests (including responsive viewport/breakpoint policy contracts)                                                                                                                                                  | product logic, inline CI-only scripts            |
+| `docs/planning/`                    | foundation documents and diagrams (hand written)                                                                                                                                                                                                                         | feature changelogs, generated output             |
+| `src-tauri/icons/`                  | Trazo app icon set (PNG sizes, `icon.ico`, `icon.icns`, Windows logos)                                                                                                                                                                                                   | runtime-generated or ignored assets              |
+| `docs/assets/`                      | backstage and editor screenshots used by the README                                                                                                                                                                                                                      | generated or benchmark output                    |
+| `docs/benchmarks/`                  | measured model reports and their protocols                                                                                                                                                                                                                               | generated benchmark JSON (lives under `build/`)  |
+| `patches/`                          | one Ketcher patch per package version                                                                                                                                                                                                                                    | edits under `node_modules/`                      |
 
 ### 2.1 Build and release layout
 
@@ -218,15 +220,16 @@ the 0.1.8 input (ADR 0009).
 
 ### 3.1 Identity and asset sources
 
-| Item              | Source / location                                                                  |
-| ----------------- | ---------------------------------------------------------------------------------- |
-| Product name      | **Zuro** (`package.json`, `index.html`, Tauri config, About sources)               |
-| Bundle identifier | `dev.spalax.zuro`; legacy `dev.spalax.ChemistryDraw` only as migration input       |
-| Logo              | **Trazo**; kit under `build/design/zuro-logo/`, Tauri set in `src-tauri/icons/`    |
-| Accent palette    | Ultramar `#3B82F6` in `src/ui/tokens.ts`; CSS variables via `src/ui/paletteCss.ts` |
-| Ketcher accent    | Overridden in `src/ui/overrides.css`; never in `node_modules/` or vendor bundles   |
-| About sources     | `package.json` + `/v2/info`, keeping Ketcher/Indigo/model attribution              |
-| External URLs     | Hugging Face `spalax-dev/chemistry-draw-ocsr` and GitHub URLs stay unchanged       |
+| Item              | Source / location                                                                                                                                                                                                 |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Product name      | **Zuro** (`package.json`, `index.html`, Tauri config, About sources)                                                                                                                                              |
+| Bundle identifier | `dev.spalax.zuro`; legacy `dev.spalax.ChemistryDraw` only as migration input                                                                                                                                      |
+| Logo              | **Trazo**; kit under `build/design/zuro-logo/`, Tauri set in `src-tauri/icons/`                                                                                                                                   |
+| Accent palette    | Ultramar `#3B82F6` in `src/ui/tokens.ts`; CSS variables via `src/ui/paletteCss.ts`                                                                                                                                |
+| Ketcher accent    | Overridden in `src/ui/overrides.css`; never in `node_modules/` or vendor bundles                                                                                                                                  |
+| Responsive layout | Breakpoint/touch/safe-area tokens and reflow CSS in `src/ui/`; viewport meta in `index.html`; default 1280×800 / minimum 360×480 window in `src-tauri/tauri.conf.json`; app-CSS-only Ketcher overrides (ADR 0021) |
+| About sources     | `package.json` + `/v2/info`, keeping Ketcher/Indigo/model attribution                                                                                                                                             |
+| External URLs     | Hugging Face `spalax-dev/chemistry-draw-ocsr` and GitHub URLs stay unchanged                                                                                                                                      |
 
 The logo kit under `build/design/` is source input and is ignored by git; the
 committed artifacts are the files under `src-tauri/icons/` (ADR 0016).
@@ -283,6 +286,16 @@ transport/  →  service/  →  ffi/
   PubChem client, and naming never changes tab paths, content or dirty state.
   Curated index and cache schemas/grammar are pure `src/core/` helpers so
   Vitest runs without Tauri.
+- Responsive layout is a one-way presentation path too: breakpoint
+  (`<600` compact, `600–1023` medium, `>=1024` desktop, `>=1440` wide),
+  `(pointer: coarse)`, safe-area and reflow rules live in `src/ui/` tokens/CSS
+  and `src/app/` shell composition, never in the sidecar or host logic. The
+  Tauri host carries only the `src-tauri/tauri.conf.json` default/minimum
+  window and `index.html` carries the viewport meta. Ketcher 3.21's own
+  responsive toolbar is used first; app-level overrides stay in app-owned CSS,
+  never `node_modules/` or a Ketcher patch, and no own compact toolbar is
+  added. Resize/orientation never remounts the editor or calls `setMolecule`
+  (ADR 0021).
 - A cross-package import requires an explicit export in that package's manifest.
 
 ## 5. Generated documentation
@@ -301,13 +314,18 @@ transport/  →  service/  →  ffi/
 
 1. Update this document and `docs/planning/architecture.md` in the same activity.
 2. Add the test in the documented location: `src/<module>.test.ts` (or
-   `src/core/<module>.test.ts`) for a pure helper,
-   `src-tauri/sidecar/src/tests/<domain>.rs` for a sidecar behaviour,
+   `src/core/<module>.test.ts`/`src/ui/<module>.test.ts`/`src/app/<module>.test.ts`)
+   for a pure helper or source/CSS contract (including responsive
+   breakpoint/touch/safe-area/reflow/Ketcher-override contracts),
+   `scripts/lib/*.test.mjs` for viewport-matrix/breakpoint/Tauri-window policy
+   contracts, `src-tauri/sidecar/src/tests/<domain>.rs` for a sidecar behaviour,
    `src-tauri/tests/<domain>.rs` for a host behaviour and `e2e/<flow>.spec.ts`
    for a browser UI integration flow (Playwright with mocked Tauri/sidecar
    boundaries in `e2e/support/`; support coverage uses `e2e/support.spec.ts`,
    search/placement coverage uses `e2e/search.spec.ts`, tab-naming/tooltip/Save
-   As coverage uses `e2e/tab-naming.spec.ts`).
+   As coverage uses `e2e/tab-naming.spec.ts` and the responsive viewport matrix
+   uses `e2e/responsive.spec.ts` with the `playwright.config.ts`/`e2e/support/`
+   reference-viewport projects and helpers).
 3. Implement in the documented home.
 4. Update `docs/planning/contracts.md` when the change touches a boundary.
 5. Run the activity gate.
@@ -323,4 +341,6 @@ If the file does not fit, the architecture is wrong, not the folder.
 - Committing `src-tauri/lib/`, `target/`, `dist/`, `build/`, `models/`, `.ort/`,
   `docs/generated/`, session state or any `.so`/DLL.
 - Editing `node_modules/` or a published Ketcher bundle outside `patches/`.
+- Forking an own/compact Ketcher toolbar for narrow layouts, adding a Ketcher
+  responsiveness patch, or hiding/removing tools on narrow viewports (ADR 0021).
 - Secrets, environment files or model weights in the tree.
