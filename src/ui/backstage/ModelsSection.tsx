@@ -29,12 +29,12 @@ export function ModelsSection({ onOpenModels }: ModelsSectionProps) {
       </h2>
       {onOpenModels === undefined ? (
         <p style={EMPTY_HINT}>
-          Use the Models entry in the editor toolbar to manage the OCSR models.
+          Use the Models entry in the editor toolbar to manage the recognition models.
         </p>
       ) : (
         <>
           <p style={EMPTY_HINT}>
-            Download, verify and repair the local OCSR models in the model setup dialog.
+            Download, verify and repair the local recognition models in the Models dialog.
           </p>
           <Button onClick={onOpenModels}>Open model setup</Button>
         </>

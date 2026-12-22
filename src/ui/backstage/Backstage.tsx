@@ -26,6 +26,7 @@ import { Button } from "../Button";
 import { AboutSection } from "./AboutSection";
 import { ModelsSection } from "./ModelsSection";
 import { OpenSection } from "./OpenSection";
+import type { SupportSectionProps } from "./SupportSection";
 import { WelcomeSection } from "./WelcomeSection";
 import { tokens } from "../tokens";
 
@@ -67,6 +68,10 @@ export interface BackstageProps {
   /** The actually bound sidecar port from `api_path`. */
   indigoPort: number | null;
   appVersion: string;
+  /** Local diagnostics, log location, recent errors and feedback actions. */
+  support?: SupportSectionProps;
+  /** Reports that the user opened the About pane so support data can refresh. */
+  onAboutOpen?: () => void;
 }
 
 const FOCUSABLE = [
@@ -287,6 +292,8 @@ export function Backstage({
   indigoVersion,
   indigoPort,
   appVersion,
+  support,
+  onAboutOpen,
 }: BackstageProps) {
   const titleId = useId();
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -350,6 +357,7 @@ export function Backstage({
     const count = BACKSTAGE_SECTIONS.length;
     const target = BACKSTAGE_SECTIONS[(index + count) % count];
     setSection(target.id);
+    if (target.id === "about") onAboutOpen?.();
     railRefs.current[(index + count) % count]?.focus();
   }
 
@@ -397,6 +405,7 @@ export function Backstage({
             appVersion={appVersion}
             indigoVersion={indigoVersion}
             indigoPort={indigoPort}
+            support={support}
           />
         );
       case "welcome":
@@ -465,7 +474,10 @@ export function Backstage({
                   type="button"
                   aria-current={active ? "page" : undefined}
                   tabIndex={active ? 0 : -1}
-                  onClick={() => setSection(entry.id)}
+                  onClick={() => {
+                    setSection(entry.id);
+                    if (entry.id === "about") onAboutOpen?.();
+                  }}
                   onKeyDown={(event) => handleRailKeyDown(event, index)}
                   style={railButtonStyle(active)}
                 >

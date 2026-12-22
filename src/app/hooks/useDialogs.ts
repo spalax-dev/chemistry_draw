@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 
 import type { ClosePrompt } from "../../controllers/closeController";
+import { logFrontendError } from "../../services/logging";
 
 /** The state, refs and setters the dialog surfaces need. */
 export interface UseDialogsResult {
@@ -71,7 +72,11 @@ export function useDialogs({ backstageOpen }: { backstageOpen: boolean }): UseDi
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const fileMenuOpenRef = useRef(false);
 
-  const showError = useCallback((text: string) => setErrorText(text), []);
+  /** Shows an inline error and records it as a recent structured frontend error. */
+  const showError = useCallback((text: string) => {
+    setErrorText(text);
+    logFrontendError(text, "error");
+  }, []);
 
   /** Keeps the rendered File menu and the shortcut handler in sync. */
   const handleFileMenuOpenChange = useCallback((open: boolean) => {

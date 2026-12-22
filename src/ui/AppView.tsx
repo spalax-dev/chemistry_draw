@@ -69,6 +69,7 @@ export function AppView({ shell }: AppViewProps) {
     handleBackstageRemoveRecent,
     handleBackstageSwitchTab,
     indigoInfo,
+    support,
     startupNotice,
     dismissStartupNotice,
     modelsOpen,
@@ -157,6 +158,8 @@ export function AppView({ shell }: AppViewProps) {
           indigoVersion={indigoInfo.version}
           indigoPort={indigoInfo.port}
           appVersion={packageJson.version}
+          support={support}
+          onAboutOpen={support.refresh}
         />
       )}
       {modelsOpen && (

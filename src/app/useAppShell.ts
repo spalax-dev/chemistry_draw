@@ -23,6 +23,7 @@ import { useEditorSession } from "./hooks/useEditorSession";
 import { useLibrary } from "./hooks/useLibrary";
 import { useModelIntegration } from "./useModelIntegration";
 import { useRecents } from "./hooks/useRecents";
+import { useSupport } from "./hooks/useSupport";
 import { useShellEffects } from "./useShellEffects";
 import { useTabs } from "./hooks/useTabs";
 
@@ -53,6 +54,7 @@ export function useAppShell() {
   } = useEditorSession();
 
   const { templates, renderTemplatePreview } = useLibrary({ ready, backstageOpen, ketcherRef });
+  const support = useSupport({ apiBase, port: indigoInfo.port });
 
   const { tabSet, tabsRef, nextTabIdRef, restorePromise, setTabs, allocateTabId } = useTabs();
 
@@ -235,6 +237,7 @@ export function useAppShell() {
     handleBackstageRemoveRecent,
     handleBackstageSwitchTab,
     indigoInfo,
+    support,
     startup,
     startupNotice,
     dismissStartupNotice,
