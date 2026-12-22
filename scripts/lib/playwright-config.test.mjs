@@ -92,6 +92,8 @@ test("e2e/support mocks every approved Tauri IPC command and sidecar /v2 route",
   const tauri = read("e2e/support/tauri.ts");
   for (const command of [
     "indigo_port",
+    "log_dir",
+    "support_info",
     "plugin:dialog|open",
     "plugin:dialog|save",
     "plugin:fs|read_text_file",

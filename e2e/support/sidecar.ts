@@ -26,8 +26,23 @@ import type { Page, Route } from "@playwright/test";
 /** Default loopback port the mocked sidecar reports and serves. */
 export const SIDECAR_PORT = 9321;
 
-/** Indigo version echoed by the mocked `/v2/info`. */
+/** Indigo version echoed by the mocked `/v2/info` and `/v2/health`. */
 export const INDIGO_VERSION = "1.49.0";
+
+/** Sidecar version echoed by the mocked `/v2/health`. */
+export const SIDECAR_VERSION = "0.1.8";
+
+/** Process id echoed by the mocked `/v2/health`. */
+export const SIDECAR_PID = 4242;
+
+/** ONNX Runtime label echoed by the mocked `/v2/health`. */
+export const ONNXRUNTIME_VERSION = "onnxruntime api 1.31.0 (ort 2.0.0-rc.15)";
+
+/** Model ids echoed by `/v2/health` when the mocked install is ready. */
+export const READY_MODEL_IDS = [
+  "image-classifier@Iagea/d21f4cb",
+  "ocsr-handdrawn@zenodo:10781330",
+] as const;
 
 /** Deterministic V3000 molfile text returned by `POST /v2/indigo/convert`. */
 export const EXPORT_V3000_MOLFILE = `\n  zuro-e2e\n\n  0  0  0  0  0  0  0  0  0  0999 V3000\nM  V30 BEGIN CTAB\nM  V30 COUNTS 0 0 0 0 0\nM  V30 END CTAB\nM  END\n`;
@@ -297,6 +312,80 @@ export interface UploadRecord {
   contentType: string;
   /** Request body bytes, base64 encoded. */
   base64: string;
+}
+
+/** The `GET /v2/info` response body (`docs/planning/contracts.md` §3.1). */
+export interface SidecarInfo {
+  /** Linked Indigo version nested under the Indigo key. */
+  Indigo: { version: string };
+  /** Linked Indigo version. */
+  indigo_version: string;
+  /** Loopback API base built from the bound port. */
+  api_path: string;
+  /** Synthetic capability list; `["local-ocsr"]` only when models are ready. */
+  imago_versions: string[];
+}
+
+/** The `GET /v2/health` response body (`docs/planning/contracts.md` §3.1). */
+export interface SidecarHealth {
+  /** Health status; always `ok` in the fixture. */
+  status: "ok";
+  /** Sidecar version. */
+  version: string;
+  /** Process id. */
+  pid: number;
+  /** Bound loopback port. */
+  port: number;
+  /** Sidecar uptime in seconds. */
+  uptime_seconds: number;
+  /** Linked Indigo version. */
+  indigo_version: string;
+  /** ONNX Runtime API generation label. */
+  onnxruntime_version: string;
+  /** Model ids whose required artifacts exist. */
+  models: string[];
+}
+
+/**
+ * Builds a deterministic `GET /v2/info` body shaped like contracts §3.1.
+ *
+ * @param options - loopback port, Indigo version and capability list.
+ * @returns a fresh `/v2/info` response body.
+ */
+export function sidecarInfoFixture(
+  options: { port?: number; indigoVersion?: string; imagoVersions?: readonly string[] } = {},
+): SidecarInfo {
+  const port = options.port ?? SIDECAR_PORT;
+  const indigoVersion = options.indigoVersion ?? INDIGO_VERSION;
+  return {
+    Indigo: { version: indigoVersion },
+    indigo_version: indigoVersion,
+    api_path: `http://127.0.0.1:${port}/v2`,
+    imago_versions: [...(options.imagoVersions ?? [])],
+  };
+}
+
+/**
+ * Builds a deterministic `GET /v2/health` body shaped like contracts §3.1.
+ *
+ * @param options - loopback port, Indigo version and present model ids.
+ * @returns a fresh `/v2/health` response body.
+ */
+export function sidecarHealthFixture(
+  options: { port?: number; indigoVersion?: string; models?: readonly string[] } = {},
+): SidecarHealth {
+  const port = options.port ?? SIDECAR_PORT;
+  const indigoVersion = options.indigoVersion ?? INDIGO_VERSION;
+  return {
+    status: "ok",
+    version: SIDECAR_VERSION,
+    pid: SIDECAR_PID,
+    port,
+    uptime_seconds: 0,
+    indigo_version: indigoVersion,
+    onnxruntime_version: ONNXRUNTIME_VERSION,
+    models: [...(options.models ?? [])],
+  };
 }
 
 /** Options seeded into the sidecar mock before the first request. */
@@ -815,28 +904,24 @@ export async function installSidecarMock(
     if (await applyFailure(route, key)) return;
 
     if (key === "info") {
-      await fulfillJson(route, 200, {
-        Indigo: { version: indigoVersion },
-        indigo_version: indigoVersion,
-        api_path: `http://127.0.0.1:${port}/v2`,
-        imago_versions: imagoVersions(models),
-      });
+      await fulfillJson(
+        route,
+        200,
+        sidecarInfoFixture({ port, indigoVersion, imagoVersions: imagoVersions(models) }),
+      );
       return;
     }
 
     if (key === "health") {
-      await fulfillJson(route, 200, {
-        status: "ok",
-        version: "0.1.8",
-        pid: 4242,
-        port,
-        uptime_seconds: 0,
-        indigo_version: indigoVersion,
-        onnxruntime_version: "onnxruntime api 1.31.0 (ort 2.0.0-rc.15)",
-        models: models.ready
-          ? ["image-classifier@Iagea/d21f4cb", "ocsr-handdrawn@zenodo:10781330"]
-          : [],
-      });
+      await fulfillJson(
+        route,
+        200,
+        sidecarHealthFixture({
+          port,
+          indigoVersion,
+          models: models.ready ? READY_MODEL_IDS : [],
+        }),
+      );
       return;
     }
 
