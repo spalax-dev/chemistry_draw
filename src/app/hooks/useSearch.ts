@@ -31,6 +31,7 @@ import {
 import { searchPubChem } from "../../services/searchClient";
 import { loadSearchCache, saveSearchCache } from "../../services/searchCacheStore";
 import { dismissSearchNotice, isSearchNoticeSeen } from "../../services/searchDisclosure";
+import { loadLibraryTemplates } from "../../services/structureLibrary";
 
 /** Shell inputs the search hook reads. */
 export interface UseSearchOptions {
@@ -38,7 +39,11 @@ export interface UseSearchOptions {
   apiBase: string | null;
   /** Local Structure Library templates, or `null` while still loading. */
   templates: readonly LibraryTemplate[] | null;
-  /** Whether the Search dialog is open; cache/notice work loads on open. */
+  /**
+   * Whether the Search dialog is open. State stays mounted with the shell; the
+   * cache is read lazily for a non-empty query so opening with an empty query
+   * performs no cache read or network call.
+   */
   open?: boolean;
 }
 
@@ -70,8 +75,13 @@ export interface SearchController {
   dismissNotice: () => void;
   /** Stars or unstars an online/cached result and persists the cache. */
   toggleStar: (result: SearchResult) => Promise<void>;
-  /** Records a placed PubChem result in the recent cache with the query alias. */
-  recordPlacement: (result: SearchResult) => Promise<void>;
+  /**
+   * Records a placed PubChem result in the recent cache with the query alias.
+   *
+   * @param result - placed online/cached result.
+   * @param query - query that retrieved it; defaults to the current query.
+   */
+  recordPlacement: (result: SearchResult, query?: string) => Promise<void>;
   /** Clears both cache lists, persists the empty schema and drops cached hits. */
   clearCache: () => Promise<void>;
 }
@@ -99,7 +109,7 @@ function syncResultCacheFlags(
  * @param options - sidecar base, current library templates and dialog-open flag.
  * @returns search/cache/notice state and actions for the Search dialog.
  */
-export function useSearch({ apiBase, templates, open = true }: UseSearchOptions): SearchController {
+export function useSearch({ apiBase, templates }: UseSearchOptions): SearchController {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [stage, setStage] = useState<SearchStage>("empty");
@@ -128,21 +138,6 @@ export function useSearch({ apiBase, templates, open = true }: UseSearchOptions)
     apiBaseRef.current = apiBase;
   }, [apiBase]);
 
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    void loadSearchCache()
-      .then((doc) => {
-        if (!cancelled) setCache(doc);
-      })
-      .catch(() => {
-        if (!cancelled) setCache(emptySearchCache(new Date(0)));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, setCache]);
-
   const search = useCallback(
     async (rawQuery: string): Promise<void> => {
       const trimmed = normalizeSearchQuery(rawQuery);
@@ -162,8 +157,17 @@ export function useSearch({ apiBase, templates, open = true }: UseSearchOptions)
 
       setLoading(true);
       try {
+        let library = templatesRef.current;
+        if (library === null) {
+          // The deferred library build may still be in flight when a local
+          // query arrives; awaiting the shared promise keeps local hits ahead
+          // of the cache/PubChem fallback.
+          library = await loadLibraryTemplates();
+          templatesRef.current = library;
+          if (requestIdRef.current !== requestId) return;
+        }
         const outcome = await searchLocalFirst(trimmed, {
-          library: templatesRef.current ?? [],
+          library: library ?? [],
           loadCache: async () => {
             const doc = await loadSearchCache();
             if (requestIdRef.current === requestId) setCache(doc);
@@ -192,6 +196,7 @@ export function useSearch({ apiBase, templates, open = true }: UseSearchOptions)
   );
 
   const clearSearch = useCallback(() => {
+    // cancel any in-flight search response by advancing the request id.
     requestIdRef.current += 1;
     queryRef.current = "";
     setQuery("");
@@ -228,9 +233,10 @@ export function useSearch({ apiBase, templates, open = true }: UseSearchOptions)
   );
 
   const recordPlacement = useCallback(
-    async (result: SearchResult): Promise<void> => {
+    async (result: SearchResult, query?: string): Promise<void> => {
       if (result.source !== "pubchem") return;
-      const next = updateSearchCacheRecent(cacheRef.current, result, queryRef.current, new Date());
+      const alias = query ?? queryRef.current;
+      const next = updateSearchCacheRecent(cacheRef.current, result, alias, new Date());
       setCache(next);
       setResults((list) => syncResultCacheFlags(list, next));
       await saveSearchCache(next);

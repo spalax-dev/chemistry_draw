@@ -24,7 +24,7 @@ const ROOT_FOLDERS = ["app", "controllers", "contracts", "core", "services", "ui
 
 /**
  * Every folder that may exist anywhere under `src/`, relative to it. The five
- * module folders add a `hooks/` under `app/` and the four `ui/` surfaces;
+ * module folders add a `hooks/` under `app/` and the five `ui/` surfaces;
  * `contracts/` is a flat suite folder.
  */
 const SRC_FOLDERS = [
@@ -38,6 +38,7 @@ const SRC_FOLDERS = [
   "ui/backstage",
   "ui/dialogs",
   "ui/menu",
+  "ui/search",
   "ui/tabs",
 ] as const;
 

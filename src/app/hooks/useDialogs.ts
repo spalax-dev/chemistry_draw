@@ -3,9 +3,10 @@
  *
  * It owns only the overlay flags the shell renders and the keydown handler
  * consults: the export dialog, the close prompt, the error banner, the notice,
- * the File popup and the dialog-open mirror. It contains no domain decisions:
- * it never decides what to export, whether a tab is dirty or which file to
- * write; the command modules own those rules and only read or set this state.
+ * the Search dialog, the File popup and the dialog-open mirror. It contains no
+ * domain decisions: it never decides what to export, whether a tab is dirty or
+ * which file to write; the command modules own those rules and only read or set
+ * this state.
  *
  * `backstageOpen` is an input because the backstage is the start surface and
  * the shell owns it; the derived `dialogsOpen` folds it into the other flags.
@@ -48,6 +49,10 @@ export interface UseDialogsResult {
   fileMenuOpenRef: MutableRefObject<boolean>;
   /** Keeps the rendered File menu and the shortcut handler in sync. */
   handleFileMenuOpenChange: (open: boolean) => void;
+  /** The own Search dialog is open. */
+  searchOpen: boolean;
+  /** Opens or closes the Search dialog. */
+  setSearchOpen: (open: boolean) => void;
   /** Mirrors `dialogsOpen` for the keydown handler. */
   dialogOpenRef: MutableRefObject<boolean>;
   /** Any overlay that should swallow document shortcuts is open. */
@@ -66,6 +71,8 @@ export function useDialogs({ backstageOpen }: { backstageOpen: boolean }): UseDi
   const [errorText, setErrorText] = useState<string | null>(null);
   /** Already-open notice (§5.10); the caller supplies title and message. */
   const [notice, setNotice] = useState<{ title: string; message: string } | null>(null);
+  /** The own Search dialog; counts as an app dialog while open. */
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const dialogOpenRef = useRef(false);
   /** The File popup is open; keyboard shortcuts close it like a dialog. */
@@ -90,7 +97,12 @@ export function useDialogs({ backstageOpen }: { backstageOpen: boolean }): UseDi
 
   // Keep the keydown handler aware of the dialogs without re-subscribing.
   const dialogsOpen =
-    backstageOpen || exportOpen || closePrompt !== null || errorText !== null || notice !== null;
+    backstageOpen ||
+    exportOpen ||
+    closePrompt !== null ||
+    errorText !== null ||
+    notice !== null ||
+    searchOpen;
   useEffect(() => {
     dialogOpenRef.current = dialogsOpen;
   }, [dialogsOpen]);
@@ -111,6 +123,8 @@ export function useDialogs({ backstageOpen }: { backstageOpen: boolean }): UseDi
     fileMenuOpenRef,
     setFileMenuOpen,
     handleFileMenuOpenChange,
+    searchOpen,
+    setSearchOpen,
     dialogOpenRef,
     dialogsOpen,
   };

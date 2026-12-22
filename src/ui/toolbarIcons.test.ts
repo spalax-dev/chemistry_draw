@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { CUSTOM_BUTTONS, TOOLBAR_ICON_STYLES, TRANSPARENT_ICON } from "./toolbarIcons";
 
-const ALTS = ["Save", "New", "Export", "Models"] as const;
+const ALTS = ["Save", "New", "Export", "Models", "Search"] as const;
 
 const EXPECTED_BUTTONS = [
   { id: "zuro:save", title: "Save" },
   { id: "zuro:new", title: "New" },
   { id: "zuro:export", title: "Export" },
   { id: "zuro:models", title: "Models" },
+  { id: "zuro:search", title: "Search" },
 ];
 
 const selectorFor = (alt: (typeof ALTS)[number]): string => `img[alt="${alt}"]`;
@@ -43,8 +44,8 @@ describe("TRANSPARENT_ICON", () => {
 });
 
 describe("CUSTOM_BUTTONS", () => {
-  it("has exactly the four stable ids and titles", () => {
-    expect(CUSTOM_BUTTONS).toHaveLength(4);
+  it("has exactly the five stable ids and titles", () => {
+    expect(CUSTOM_BUTTONS).toHaveLength(5);
     expect(CUSTOM_BUTTONS.map((button) => button.id)).toEqual(EXPECTED_BUTTONS.map((b) => b.id));
     expect(CUSTOM_BUTTONS.map((button) => button.title)).toEqual(
       EXPECTED_BUTTONS.map((button) => button.title),
@@ -52,12 +53,9 @@ describe("CUSTOM_BUTTONS", () => {
   });
 
   it("uses the transparent icon for every button", () => {
-    expect(CUSTOM_BUTTONS.map((button) => button.imageLink)).toEqual([
-      TRANSPARENT_ICON,
-      TRANSPARENT_ICON,
-      TRANSPARENT_ICON,
-      TRANSPARENT_ICON,
-    ]);
+    expect(CUSTOM_BUTTONS.map((button) => button.imageLink)).toEqual(
+      EXPECTED_BUTTONS.map(() => TRANSPARENT_ICON),
+    );
   });
 
   it("uses the zuro command namespace for every id", () => {
@@ -112,12 +110,12 @@ describe("TOOLBAR_ICON_STYLES", () => {
     }
   });
 
-  it("parses into four rules with four distinct mask data URIs", () => {
-    expect(TOOLBAR_ICON_STYLES.match(/(?<!-webkit-)mask-image:/g)).toHaveLength(4);
-    expect(TOOLBAR_ICON_STYLES.match(/\{[^}]*\}/g)).toHaveLength(4);
+  it("parses into five rules with five distinct mask data URIs", () => {
+    expect(TOOLBAR_ICON_STYLES.match(/(?<!-webkit-)mask-image:/g)).toHaveLength(5);
+    expect(TOOLBAR_ICON_STYLES.match(/\{[^}]*\}/g)).toHaveLength(5);
 
     const uris = maskUris();
-    expect(uris).toHaveLength(4);
-    expect(new Set(uris).size).toBe(4);
+    expect(uris).toHaveLength(5);
+    expect(new Set(uris).size).toBe(5);
   });
 });

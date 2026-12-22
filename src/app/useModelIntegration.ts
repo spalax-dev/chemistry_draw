@@ -47,6 +47,8 @@ export interface UseModelIntegrationOptions {
   startNewDocument: () => Promise<void>;
   /** Opens the Export dialog. */
   setExportOpen: (open: boolean) => void;
+  /** Opens the app's own Search dialog from the toolbar. */
+  openSearch: () => void;
 }
 
 /** The model surface plus the editor-error reporter the shell exposes. */
@@ -74,6 +76,7 @@ export function useModelIntegration({
   saveActiveTab,
   startNewDocument,
   setExportOpen,
+  openSearch,
 }: UseModelIntegrationOptions): UseModelIntegrationResult {
   /** Live mirror of `apiBase` for callbacks that must not re-subscribe. */
   const apiBaseRef = useRef<string | null>(null);
@@ -143,6 +146,9 @@ export function useModelIntegration({
         case "zuro:models":
           openModels();
           return;
+        case "zuro:search":
+          openSearch();
+          return;
         default:
           return;
       }
@@ -161,6 +167,7 @@ export function useModelIntegration({
     startNewDocument,
     setExportOpen,
     openModels,
+    openSearch,
   ]);
 
   // Hide the Models toolbar wrapper in place (keeping its event intact) on a
