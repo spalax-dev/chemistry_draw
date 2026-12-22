@@ -9,11 +9,13 @@
 > for the US-01 port of the `main` 0.1.8 backstage/file workflow (ADR 0009) and
 > for the US-002 Zuro identity contract (ADR 0016), for the US-001 Playwright
 > test boundary (ADR 0017), for the US-003 privacy-safe support diagnostics,
-> feedback and structured logging contract (ADR 0018) and for the US-004
+> feedback and structured logging contract (ADR 0018), for the US-004
 > local-first molecule search, PubChem proxy, cache and placement contract
-> (ADR 0019); the sidecar and model contracts are unchanged apart from the
-> identity migration, storage keys, the support command/log privacy rules and
-> the additive `/v2/search/pubchem` route.
+> (ADR 0019) and for the US-005 tab naming, curated common-name index, naming
+> cache, tooltip and Save As suggestion contract (ADR 0020); the sidecar and
+> model contracts are unchanged apart from the identity migration, storage keys,
+> the support command/log privacy rules and the additive `/v2/search/pubchem`
+> and `/v2/names/pubchem` routes.
 >
 > Sources: `docs/architecture.md` §5 (backstage, tabs, documents), §6 (API
 > surface), §7 (ONNX and models), §8–§9 (native libraries and packaging) and §10
@@ -25,28 +27,32 @@
 
 ## 1. Contract inventory
 
-| Contract                    | Producer                         | Consumer                                 | Transport                                                                       | Version             |
-| --------------------------- | -------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------- | ------------------- |
-| Sidecar HTTP API            | `indigo-server`                  | Ketcher webview; support tooling         | HTTP/1.1 on `127.0.0.1:<port>`                                                  | `/v2`               |
-| Model catalog and manifest  | Sidecar (compiled + generated)   | Sidecar registry; setup UI               | Embedded JSON + `<model root>/manifest.json`                                    | schema 1            |
-| Ketcher job protocol        | Sidecar (shim)                   | Ketcher `RemoteStructService`            | HTTP POST + poll (`/v2/imago/uploads`)                                          | Ketcher 3.21        |
-| Tauri IPC commands          | Tauri host                       | Ketcher webview                          | `invoke` over Tauri IPC                                                         | Tauri v2            |
-| Host ↔ sidecar process      | Tauri host                       | `indigo-server`                          | Spawn, environment, stdout, stdin                                               | —                   |
-| Sidecar ↔ Indigo            | `libindigo` / renderer           | `ffi/`                                   | C ABI                                                                           | Indigo platform pin |
-| Sidecar ↔ ONNX Runtime      | ONNX Runtime 1.31.0              | `service/ml/` through `ort`              | Dynamic library load (`ORT_DYLIB_PATH`)                                         | `api-31`            |
-| Model download              | Hugging Face                     | Sidecar downloader                       | HTTPS GET with `Range`                                                          | pinned by catalog   |
-| Document format             | Ketcher                          | User, fs plugin, tabs                    | `.ket` (UTF-8 JSON), one per tab                                                | Ketcher-owned       |
-| Tab workspace               | Ketcher webview                  | User; File menu; backstage               | Tab strip + one mounted editor                                                  | 1.x                 |
-| Recovery snapshots          | Ketcher webview                  | Next launch                              | `<appDataDir>/recovery/tabs/` files under `dev.spalax.zuro`                     | 1.x                 |
-| Recent documents list       | Ketcher webview                  | File menu; backstage Open                | `localStorage["zuro.recent"]` JSON array                                        | —                   |
-| App-data identity           | Tauri host + webview             | Next launch; model store                 | `<app_data>` for `dev.spalax.zuro`; legacy `dev.spalax.ChemistryDraw` migration | ADR 0016            |
-| Playwright test boundary    | `e2e/support/` mocks             | Zuro webview under Vite dev              | Mocked Tauri IPC + intercepted `/v2/*` HTTP                                     | ADR 0017            |
-| Support diagnostics summary | Webview support snapshot builder | Backstage About support view; saved JSON | In-memory JSON (`schema_version: 1`), saved/copied manually                     | ADR 0018            |
-| Feedback issue link         | Webview feedback URL builder     | System browser (GitHub)                  | HTTPS URL opened by the user; no app network or backend                         | ADR 0018            |
-| Structured log events       | Host, sidecar and frontend       | Rotating log file; support flow          | Tagged `key=value` text lines in `<appDataDir>/logs/zuro.log`                   | ADR 0018            |
-| Molecule search proxy       | `indigo-server`                  | Search dialog (webview)                  | `POST /v2/search/pubchem` on `127.0.0.1:<port>`                                 | ADR 0019            |
-| Search result cache         | Webview cache adapter            | Search dialog; offline/repeat lookup     | `<appDataDir>/search-cache.json` (schema 1)                                     | ADR 0019            |
-| Search dialog and placement | Search UI + placement adapter    | User; active Ketcher editor              | Toolbar `zuro:search` dialog + Ketcher `template` tool                          | ADR 0019            |
+| Contract                        | Producer                         | Consumer                                 | Transport                                                                       | Version             |
+| ------------------------------- | -------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------- | ------------------- |
+| Sidecar HTTP API                | `indigo-server`                  | Ketcher webview; support tooling         | HTTP/1.1 on `127.0.0.1:<port>`                                                  | `/v2`               |
+| Model catalog and manifest      | Sidecar (compiled + generated)   | Sidecar registry; setup UI               | Embedded JSON + `<model root>/manifest.json`                                    | schema 1            |
+| Ketcher job protocol            | Sidecar (shim)                   | Ketcher `RemoteStructService`            | HTTP POST + poll (`/v2/imago/uploads`)                                          | Ketcher 3.21        |
+| Tauri IPC commands              | Tauri host                       | Ketcher webview                          | `invoke` over Tauri IPC                                                         | Tauri v2            |
+| Host ↔ sidecar process          | Tauri host                       | `indigo-server`                          | Spawn, environment, stdout, stdin                                               | —                   |
+| Sidecar ↔ Indigo                | `libindigo` / renderer           | `ffi/`                                   | C ABI                                                                           | Indigo platform pin |
+| Sidecar ↔ ONNX Runtime          | ONNX Runtime 1.31.0              | `service/ml/` through `ort`              | Dynamic library load (`ORT_DYLIB_PATH`)                                         | `api-31`            |
+| Model download                  | Hugging Face                     | Sidecar downloader                       | HTTPS GET with `Range`                                                          | pinned by catalog   |
+| Document format                 | Ketcher                          | User, fs plugin, tabs                    | `.ket` (UTF-8 JSON), one per tab                                                | Ketcher-owned       |
+| Tab workspace                   | Ketcher webview                  | User; File menu; backstage               | Tab strip + one mounted editor                                                  | 1.x                 |
+| Recovery snapshots              | Ketcher webview                  | Next launch                              | `<appDataDir>/recovery/tabs/` files under `dev.spalax.zuro`                     | 1.x                 |
+| Recent documents list           | Ketcher webview                  | File menu; backstage Open                | `localStorage["zuro.recent"]` JSON array                                        | —                   |
+| App-data identity               | Tauri host + webview             | Next launch; model store                 | `<app_data>` for `dev.spalax.zuro`; legacy `dev.spalax.ChemistryDraw` migration | ADR 0016            |
+| Playwright test boundary        | `e2e/support/` mocks             | Zuro webview under Vite dev              | Mocked Tauri IPC + intercepted `/v2/*` HTTP                                     | ADR 0017            |
+| Support diagnostics summary     | Webview support snapshot builder | Backstage About support view; saved JSON | In-memory JSON (`schema_version: 1`), saved/copied manually                     | ADR 0018            |
+| Feedback issue link             | Webview feedback URL builder     | System browser (GitHub)                  | HTTPS URL opened by the user; no app network or backend                         | ADR 0018            |
+| Structured log events           | Host, sidecar and frontend       | Rotating log file; support flow          | Tagged `key=value` text lines in `<appDataDir>/logs/zuro.log`                   | ADR 0018            |
+| Molecule search proxy           | `indigo-server`                  | Search dialog (webview)                  | `POST /v2/search/pubchem` on `127.0.0.1:<port>`                                 | ADR 0019            |
+| Search result cache             | Webview cache adapter            | Search dialog; offline/repeat lookup     | `<appDataDir>/search-cache.json` (schema 1)                                     | ADR 0019            |
+| Search dialog and placement     | Search UI + placement adapter    | User; active Ketcher editor              | Toolbar `zuro:search` dialog + Ketcher `template` tool                          | ADR 0019            |
+| Common-name lookup proxy        | `indigo-server`                  | Tab naming client (webview)              | `POST /v2/names/pubchem` on `127.0.0.1:<port>`                                  | ADR 0020            |
+| Shipped common-name index       | Frontend bundle (`src/core/`)    | Tab naming resolver                      | Read-only `src/core/commonNames.json` (schema 1)                                | ADR 0020            |
+| Tab naming cache                | Webview cache adapter            | Tab naming resolver; offline/repeat use  | `<appDataDir>/naming-cache.json` (schema 1)                                     | ADR 0020            |
+| Tab naming, tooltip and Save As | Naming resolver + tab UI         | User; tab strip; Save As dialog          | Layer labels/tooltip + sanitized `.ket` filename suggestion                     | ADR 0020            |
 
 A contract without a consumer is not a contract; delete it.
 
@@ -65,14 +71,15 @@ A contract without a consumer is not a contract; delete it.
   with one of `400`, `404`, `409`, `422`, `500`, `503`. The `413` from axum's
   `DefaultBodyLimit` is the documented exception: its body is plain text
   (`Failed to buffer the request body`), not JSON. The additive
-  `POST /v2/search/pubchem` route keeps the envelope and adds `code` and
-  `retry_after_seconds` fields; it may also answer `429` for its own rate limit
-  (§3.7). Existing routes and statuses are unchanged.
+  `POST /v2/search/pubchem` and `POST /v2/names/pubchem` routes keep the
+  envelope and add `code` and `retry_after_seconds` fields; they may also
+  answer `429` for their own rate limits (§3.7, §3.8). Existing routes and
+  statuses are unchanged.
 - **Idempotency:** `GET` routes are read-only. `POST /v2/models/download` is
   idempotent in the artifact sense; model operations and download runs are not
-  otherwise retryable without a new request. `POST /v2/search/pubchem` is a
-  read-only proxy lookup: it mutates no document or cache state and repeated
-  queries may be rate-limited (§3.7).
+  otherwise retryable without a new request. `POST /v2/search/pubchem` and
+  `POST /v2/names/pubchem` are read-only proxy lookups: they mutate no document
+  or cache state and repeated requests may be rate-limited (§3.7, §3.8).
 - **Versioning:** the `/v2` prefix is the contract generation. Additive fields and
   new routes are allowed; removing or renaming a field is breaking and needs a new
   version plus an ADR.
@@ -428,6 +435,90 @@ Request body (the only accepted field is `query`):
   PubChem or any real host. A contract change to this route updates the mock
   fixture and tests in the same activity (§6.5).
 
+### 3.8 Common-name lookup proxy (ADR 0020)
+
+`POST /v2/names/pubchem` is the single sidecar route for the online PubChem
+common-name lookup used by tab naming. It is additive: existing Indigo, filter,
+OCSR, model, compatibility and search routes keep their shapes and failure
+modes. The sidecar owns the network client, headers, timeout, rate limit and
+response normalization; the webview never calls PubChem directly.
+
+Request body (the only accepted field is `identity`):
+
+```json
+{ "identity": "smiles:CC(=O)Oc1ccccc1C(=O)O" }
+```
+
+- `identity` is a required string, trimmed before validation and use. It must
+  start with the `smiles:` namespace prefix followed by a non-empty canonical
+  SMILES string; it must be 1–4096 Unicode characters overall and must not
+  contain whitespace/control characters outside the canonical SMILES alphabet.
+  Missing, non-string, empty, malformed-prefix or over-long input is `400` with
+  `code: "invalid_identity"`. Other fields in the request body are ignored and
+  never forwarded.
+- **Identity scope:** the canonical SMILES is the structure identity of the
+  whole current canvas. Only this identity leaves the machine, and only through
+  this sidecar route. Documents (`.ket` text), images, file paths, tab names,
+  labels, logs and secrets are never sent; identities are never derived from
+  file names.
+- **Upstream:** the sidecar sends only the canonical SMILES part of the identity
+  to PubChem's public PUG REST API over HTTPS at
+  `https://pubchem.ncbi.nlm.nih.gov/rest/pug/` (structure identity/SMILES
+  lookup; at most one logical lookup per request), with a fixed
+  `User-Agent: Zuro/<version>` and `Accept: application/json`, no cookies, no
+  credentials and no redirects away from the PubChem host.
+- **Bounds and rate limit:** **5 s total** timeout across the upstream exchange;
+  at most one upstream name lookup in flight per sidecar process and at least
+  **1 s** between upstream starts. A request arriving while one is in flight or
+  inside the cooldown answers `429` without making an upstream request, with
+  `retry_after_seconds` rounded up to the remaining wait. An upstream `429`
+  maps to `429` with `Retry-After` parsed in seconds (clamped to `0..60`,
+  default `5` when missing/invalid). The window is in-memory; a sidecar restart
+  clears it.
+- **Normalization:** `200` returns exactly these fields (unknown future fields
+  are additive; consumers ignore them):
+
+```json
+{
+  "identity": "smiles:CC(=O)Oc1ccccc1C(=O)O",
+  "source": "pubchem",
+  "name": "Aspirin"
+}
+```
+
+`identity` echoes the normalized request identity; `source` is `"pubchem"`;
+`name` is the single normalized common/INN name chosen from the PubChem
+record (a non-empty string bounded to 256 characters) or `null` when no
+match exists. No match (including an upstream "no result" response) is a
+normal `200` with `name: null`, not an error. The sidecar never invents
+chemistry, returns no systematic-name fallback and does not return raw
+upstream payloads.
+
+- **Errors:** the standard `{ "error": "..." }` envelope gains the additive
+  `code` and `retry_after_seconds` fields on this route (`retry_after_seconds`
+  is a non-negative integer or `null`). `error` is actionable and never
+  contains the identity/SMILES, raw upstream body, complete upstream URL or
+  structure text.
+
+| Condition                                                        | HTTP | `code`             | `retry_after_seconds`        |
+| ---------------------------------------------------------------- | ---- | ------------------ | ---------------------------- |
+| Missing/empty/malformed/too-long/non-string `identity`, bad JSON | 400  | `invalid_identity` | `null`                       |
+| Sidecar in-flight/cooldown limit or upstream HTTP 429            | 429  | `rate_limited`     | remaining wait / parsed hint |
+| 5 s total upstream timeout                                       | 503  | `timeout`          | `null`                       |
+| Offline, DNS, connection refused, TLS or unreachable host        | 503  | `unavailable`      | `null`                       |
+| Upstream 5xx, malformed or unusable upstream body                | 503  | `upstream_error`   | `null`                       |
+
+- **Logging/privacy:** name-lookup failures log a structured event without the
+  identity/SMILES, upstream URL or raw body, with stable fields
+  `event=name_lookup_failed`, `code=<code>` and `upstream_status=<status>`.
+  Successful lookups never log identities, canonical SMILES, names or
+  structures. No secrets, image bytes, document content, file paths or tab
+  names enter the naming path or logs.
+- **Fixture contract:** e2e mocks and sidecar tests supply deterministic found
+  and no-match results and each normalized error code; automated tests never
+  contact PubChem or any real host. A contract change to this route updates the
+  mock fixture and tests in the same activity (§6.5).
+
 ## 4. Model catalog and manifest
 
 ### 4.1 Catalog
@@ -543,8 +634,10 @@ ADR 0009. The rules that must not be broken are:
   `exportImage` is not used because it supports only SVG, while `generateImage`
   covers both formats.
 - The window title and dialog copy use the active tab's title: the base name
-  without `.ket` (`benzene`), then `name`, then `Untitled`, plus `*` while dirty
-  (`benzene*`). The strip paints a dot instead of the asterisk.
+  without `.ket` (`benzene`), then imported/file-context `name`, then the
+  resolved automatic name from §5.2 for a non-empty canvas, then `Untitled`,
+  plus `*` while dirty (`benzene*`). The strip paints a dot instead of the
+  asterisk and shows the naming layer on hover/tooltip (§5.2.5).
 - **One editor, many tabs.** A tab is file state (`id`, `name`, `path`, committed
   `ket`, `dirty`) over the single mounted editor. Switching serializes the
   outgoing tab (`getKet`), flushes its snapshot, sets a loading flag, loads the
@@ -795,6 +888,178 @@ interface SearchResult {
   through the existing in-app error surface and leaves tabs, paths, document
   content and undo history unchanged.
 
+### 5.2 Tab naming layers, cache, tooltip and Save As (ADR 0020)
+
+Tab naming is additive to the tab/document contract in §5 and to the search
+contract in §5.1: it never changes a document's path/content/format, never
+creates or removes tabs, never blocks drawing or saving and never sends
+document content or file context off the machine.
+
+#### 5.2.1 Naming layers and precedence
+
+- A tab's visible name is resolved by fixed precedence, first usable layer
+  wins; there is no candidate list or cycling UI:
+  1. **File context / manual layer:** the base name of a saved/opened `.ket`
+     `path` (without `.ket`), or the source file base name of an imported
+     path-less tab (`name`). This layer wins over all automatic names.
+  2. **Curated local common name:** exact structure-identity match in the
+     shipped common-name index (§5.2.2).
+  3. **Cached/online common name:** cached positive PubChem lookup result for
+     the identity, or a live online result once found. A cached positive or
+     no-match entry is checked before any new request; a live result replaces
+     a displayed descriptor.
+  4. **Local descriptor:** deterministic formula + disconnected-component
+     count (§5.2.2), for example `C9H8O4` or `3 structures · C8H10N4O2`.
+  5. **`Untitled`:** an empty canvas, or the fallback when no local structure
+     layer is available and no previous automatic name exists.
+- There is **no inline rename UI** in this story. A manual name is established
+  by saving the file: Save As (or first Save) sets the tab's path and base-name
+  file context, which then wins for that tab. A file-context tab needs no
+  automatic extraction or lookup.
+- The resolved name feeds the tab label, accessible name/tooltip, window title
+  and document dialogs. The existing dirty marker behavior is unchanged (`*`
+  in the window title, a dot in the strip). Automatic naming never changes
+  `path`, `ket`, `dirty` or the saved file.
+- Automatic naming is honest: it never invents chemistry, systematic IUPAC
+  names, aliases or a common name that is not in the curated index/cache/
+  upstream response.
+
+#### 5.2.2 Structure identity, local descriptor and curated index
+
+- **Canonical structure identity:** `smiles:<canonical SMILES>`, where
+  `<canonical SMILES>` is the trimmed Indigo canonical SMILES
+  (`chemical/x-daylight-smiles`) of the whole current canvas content, produced
+  through the local sidecar's existing Indigo capability. The identity is the
+  key for the curated index, the naming cache and the sidecar/PubChem lookup
+  (§3.8). Bundled Indigo 1.49 exposes no InChIKey C ABI, so the app never
+  synthesizes an InChIKey; `inchikey:<KEY>` remains an additive upgrade path
+  if Indigo later exposes derivation.
+- **Empty canvas:** the existing empty-KET check (whitespace, or a KET root
+  with no nodes) yields `Untitled`, layer `untitled`, with no extraction, cache
+  read or lookup.
+- **Local descriptor grammar:** the molecular formula is Indigo's gross formula
+  for the canvas structure. The disconnected-component count is the number of
+  dot-separated components in the canonical SMILES. One component renders
+  `<formula>` (for example `C9H8O4`); more than one renders
+  `<n> structures · <formula>` with base-10 `n`, a middle dot and the formula
+  (for example `3 structures · C8H10N4O2`). If extraction cannot produce a
+  usable formula/identity (for example the sidecar is unavailable) and there is
+  no previous automatic name, the tab falls back to `Untitled`.
+- **Shipped curated index:** `src/core/commonNames.json` is read-only data
+  bundled with the frontend (`schema_version: 1`) mapping exact
+  `smiles:<canonical SMILES>` identities to one common/INN name each:
+
+```json
+{
+  "schema_version": 1,
+  "entries": [{ "identity": "smiles:CC(=O)Oc1ccccc1C(=O)O", "name": "Aspirin" }]
+}
+```
+
+Each entry has a unique valid `smiles:` identity (at most 4096 characters)
+and a non-empty common/INN name (at most 256 characters; trimmed). The index
+is small (common drugs and laboratory molecules), shipped in the app, never
+written at runtime, expanded incrementally by adding entries, and looked up
+by exact identity match. Malformed shipped entries are ignored; the app never
+guesses an entry.
+
+- **Privacy:** only the canonical SMILES structure identity is sent to the
+  sidecar/PubChem. KET/document content, images, file paths, tab names, labels,
+  logs and secrets never leave the machine for naming.
+
+#### 5.2.3 Naming cache file
+
+- **Path:** `<appDataDir>/naming-cache.json` under the `dev.spalax.zuro`
+  app-data directory. No new Tauri command, capability or fs scope is needed
+  (`$APPDATA/**` already covers it; §6.2).
+- **Schema version 1** (UTF-8, app-owned JSON):
+
+```json
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-22T12:00:00.000Z",
+  "entries": [
+    {
+      "identity": "smiles:CC(=O)Oc1ccccc1C(=O)O",
+      "name": "Aspirin",
+      "cached_at": "2026-12-22T12:00:00.000Z"
+    }
+  ]
+}
+```
+
+- `entries` is newest-first, unique by `identity`, capped at **200** entries;
+  each entry stores `identity` (valid `smiles:` identity, ≤4096 characters),
+  `name` (a non-empty common name ≤256 characters, or `null` for a completed
+  no-match lookup) and ISO-8601 UTC `cached_at`. The whole serialized file
+  stays at or below **262,144 bytes**; oldest entries are evicted if needed.
+- A live `200` lookup with a non-null `name` stores/updates the positive entry;
+  a live `200` with `name: null` stores/updates the negative entry so repeat
+  drawing/offline use does not re-query. Timeout, offline, rate-limit and
+  upstream errors are never cached as negative entries, leaving retry possible.
+- Reads validate `schema_version: 1` and each field; a missing, malformed,
+  wrong-schema, oversized or unreadable file degrades to an empty cache
+  (never guessed, never blocks). Writes are atomic (temporary file then rename)
+  and failure is logged (scrubbed) and non-fatal, leaving an in-memory session
+  cache. The cache stores no documents, images, logs, paths, tab names or
+  secrets and is not migrated from legacy `dev.spalax.ChemistryDraw` data.
+- Bounds/constants are contract values:
+  `TAB_NAMING_DEBOUNCE_MS = 500`,
+  `TAB_NAMING_CACHE_FILE_NAME = "naming-cache.json"`,
+  `TAB_NAMING_CACHE_SCHEMA_VERSION = 1`,
+  `TAB_NAMING_CACHE_MAX_ENTRIES = 200`,
+  `TAB_NAMING_CACHE_MAX_BYTES = 262144`,
+  `TAB_NAMING_IDENTITY_MAX_CHARS = 4096`,
+  `TAB_NAMING_NAME_MAX_CHARS = 256`.
+
+#### 5.2.4 Background naming, debounce and failure behavior
+
+- All open tabs are named in the background from their committed `ket` state,
+  not only the active tab. A content change or tab creation/restore schedules
+  that tab's naming after **500 ms** (`TAB_NAMING_DEBOUNCE_MS`); switching
+  tabs, drawing, saving, switching and closing never wait for extraction,
+  lookup or cache I/O and are never blocked by naming errors.
+- Local phase after the debounce: derive identity and descriptor through the
+  local Indigo capability, check the curated index and then the naming cache.
+  Curated hit wins; else cached positive name wins; else the local descriptor
+  is displayed immediately. Only when there is no curated hit and no cached
+  entry (positive or negative) does the app enqueue the sidecar lookup for that
+  identity.
+- The online lookup is deduplicated in memory per structure identity: tabs with
+  the same current identity share one pending request, and a result updates
+  every tab whose current identity matches it. A live common name replaces the
+  displayed descriptor and updates the cache (§5.2.3).
+- On failure, timeout, offline or rate-limit, the tab's current automatic
+  name/local descriptor stays; the failure never clears the name back to
+  `Untitled`, never blocks the editor and never caches a negative entry.
+  Failed lookups are not retried in a tight loop; a later content change,
+  debounce cycle or explicit retry path can attempt again.
+- Automatic naming never modifies a tab's `path`, `ket`, `dirty`, saved file,
+  tab order or active id.
+
+#### 5.2.5 Tooltip layer and Save As filename interaction
+
+- **Tooltip/layer:** every tab exposes which layer supplied its visible name,
+  at least on hover, with distinct labels for saved file context, curated local
+  common name, cached common name, live online common name, local descriptor
+  and `Untitled`. The same layer text is available to assistive technology on
+  the tab; it is not a rename affordance and adds no candidate picker.
+- **Save As suggestion:** for a tab with `path: null`, Save As (and the first
+  Save that falls through to Save As) suggests a `.ket` filename derived from
+  the current automatic name (or `Untitled`): sanitize filesystem-invalid
+  characters (`< > : " / \ | ? *`, control characters) and trailing dots/spaces,
+  collapse whitespace, fall back to `untitled` when empty, and append `.ket`.
+  The native save dialog's filename remains editable; the document format
+  stays `.ket` and the suggestion is not a committed name.
+- **Saving establishes manual context:** choosing a path commits the tab's
+  path and base-name file context, so the saved filename wins over automatic
+  naming for that tab and no further automatic extraction/lookup is needed for
+  its visible label. Editing the suggested filename to another name is the
+  rename mechanism; there is no inline rename UI.
+- **Offline/private:** curated and descriptor layers name tabs with no network;
+  failures leave the previous automatic name/descriptor and never introduce a
+  blocking dialog or status bar for naming.
+
 ## 6. Host contracts
 
 ### 6.1 Tauri commands
@@ -819,11 +1084,11 @@ surface is exactly the file pickers: `dialog:allow-open` and
 `dialog:default` set, because the app owns its dialogs (ADR 0010,
 `docs/conventions.md` §6).
 
-| Scope         | Grants                                   | Why                                                                                                                                  |
-| ------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `$APPDATA/**` | the `dev.spalax.zuro` app-data directory | Per-tab snapshots (`recovery/tabs/`) and previews are written without a dialog; legacy migration runs in the host before the webview |
-| `$HOME/**`    | the user's home directory recursively    | A document reopened in a later session, or restored from a snapshot, is saved without a dialog                                       |
-| runtime       | one picked file/directory                | Dialog `open`/`save` grants that path for the session                                                                                |
+| Scope         | Grants                                   | Why                                                                                                                                                                      |
+| ------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `$APPDATA/**` | the `dev.spalax.zuro` app-data directory | Per-tab snapshots (`recovery/tabs/`), previews, the search cache and the naming cache are written without a dialog; legacy migration runs in the host before the webview |
+| `$HOME/**`    | the user's home directory recursively    | A document reopened in a later session, or restored from a snapshot, is saved without a dialog                                                                           |
+| runtime       | one picked file/directory                | Dialog `open`/`save` grants that path for the session                                                                                                                    |
 
 The fs commands are listed explicitly (`readTextFile`, `writeTextFile`,
 `readFile`, `writeFile`, `mkdir`, `rename`, `remove`, `stat`, `exists`). Scope
@@ -879,9 +1144,14 @@ app, a real sidecar, the user's filesystem or the network.
   rate-limit (`429` with `retry_after_seconds`), upstream error and
   offline/abort, plus the mocked app-data cache file; search responses carry
   only normalized public molecule fields and error codes, and the mocked Tauri
-  fs boundary records cache reads/writes. Automated tests never download
-  models, contact Hugging Face, PubChem or GitHub, upload diagnostics or run
-  ONNX inference.
+  fs boundary records cache reads/writes. Tab-naming fixtures cover curated
+  common-name identities, canonical SMILES/formula/component data,
+  `POST /v2/names/pubchem` found/no-match/timeout/rate-limit/upstream-error/
+  offline responses, the mocked `<appDataDir>/naming-cache.json` file and the
+  tab tooltip/Save As suggestion flow; naming fixtures carry only structure
+  identity/name/error-code fields and never documents, images, paths, logs or
+  secrets. Automated tests never download models, contact Hugging Face, PubChem
+  or GitHub, upload diagnostics or run ONNX inference.
 - **Drift rule:** when a contract in §3 or §6 changes, the affected e2e mock and
   fixture change in the same activity. The real boundary remains covered by the
   sidecar suite, packaging contract tests and the manual/packaged checks.
@@ -889,7 +1159,8 @@ app, a real sidecar, the user's filesystem or the network.
   About view (diagnostics copy/save, log location/files, recent errors and the
   feedback prefilled URL), the search toolbar/dialog (local-first, cached
   offline, online fallback, disclosure, cache controls, errors and
-  click-to-arm placement) and the recognition states above are automated.
+  click-to-arm placement), tab naming (layers, tooltip, background naming,
+  cache and Save As suggestion) and the recognition states above are automated.
   Packaged-app checks (installer, first-run, real sidecar, real model
   download/verify/repair/recognition, uninstall) and one real-model smoke stay
   manual or gated; Windows and Linux VM validation is user-run with evidence in
@@ -1112,6 +1383,12 @@ ADR.
   user data and a `BREAKING CHANGE` marker in the release notes (ADR 0016).
   The Ketcher accent override lives in app CSS/variables only; never edit
   `node_modules/` or a vendored Ketcher bundle for the palette.
+- Tab naming, tooltip and Save As suggestion (ADR 0020) are additive UI
+  contracts: automatic names never change a tab's path, document content,
+  saved file or dirty flag; saved-file/manual context always wins; no inline
+  rename UI or candidate cycling is added. Changing the layer precedence,
+  identity scheme, cache schema/bounds/negative-caching rule, tooltip layer
+  meaning or Save As sanitizer rule needs a new ADR or schema version.
 
 ## 8. Ownership and review
 
@@ -1153,6 +1430,19 @@ ADR.
   `e2e/support/` search fixtures and `e2e/search.spec.ts`. Changing a field,
   error code, cache schema/limits, disclosure text rule, identity precedence
   or the no-new-tab placement contract needs a new ADR or schema version.
+- **Tab naming, tooltip and Save As suggestion (ADR 0020):** owned by the tab
+  naming contract; a change is reviewed against the sidecar
+  `transport/names.rs`/`service/names.rs` and `tests/names.rs`, the shipped
+  curated index `src/core/commonNames.json`, the pure
+  `src/core/tabNaming.ts`/`namingCache.ts`/`namingScheduler.ts` modules and
+  their Vitest suites, `src/services/namingClient.ts`,
+  `src/services/namingCacheStore.ts` and `src/services/namingDescribe.ts`, the
+  tab strip/window title/Save As UI and app wiring, the cache schema in
+  `<appDataDir>/naming-cache.json`, the `e2e/support/` naming fixtures and
+  `e2e/tab-naming.spec.ts`. Changing layer precedence, identity scheme,
+  descriptor grammar, curated index/cache schema or bounds, negative-caching
+  rule, tooltip layer meaning or Save As sanitizer rule needs a new ADR or
+  schema version.
 
 ## 9. Open questions
 

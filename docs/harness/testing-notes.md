@@ -278,6 +278,37 @@ seams.
   more than the query, or deduping only by id when an InChIKey is derivable must
   each fail a test. No test uses a real network or PubChem.
 
+### 4.7 Common-name lookup proxy for tab naming
+
+US-005 adds the additive `POST /v2/names/pubchem` route and its lookup service
+(`src-tauri/sidecar/src/tests/names.rs` → `transport/names.rs`,
+`service/names.rs`). Tests are deterministic and never contact PubChem: they
+use `test_app()` with a loopback HTTP stub or injected client/clock/rate-limit
+seams.
+
+- **Found/no-match normalization:** asserts the exact `200` shape
+  `{ identity, source: "pubchem", name }` with the echoed identity and one
+  common/INN name; an upstream "no result" is `200` with `name: null`, never an
+  error; the name is bounded to 256 characters and raw upstream payloads are not
+  returned.
+- **Identity validation and errors:** missing/empty/whitespace/non-string/
+  over-4096-char identity, an identity without the `smiles:` prefix, or
+  malformed JSON → `400 invalid_identity` with no upstream request; stalled
+  upstream → `503 timeout`; connection refused/offline → `503 unavailable`;
+  upstream 5xx/malformed body → `503 upstream_error`; local in-flight/1 s
+  cooldown or upstream 429 → `429 rate_limited` with bounded
+  `retry_after_seconds` and no upstream call when limited locally.
+- **Privacy/logging:** error bodies and captured structured logs carry no
+  identity/SMILES, upstream URL with identity, raw upstream body, document
+  content, images, paths or secrets; failures log `event=name_lookup_failed`
+  without the identity. Existing Indigo, health, model and search routes stay
+  unchanged while name lookup fails.
+- **Mutation rule:** dropping a normalized/error field or `code`, sending the
+  whole request body or non-identity fields upstream, letting the identity or
+  name appear in logs/errors, skipping timeout/rate-limit handling, treating
+  no-match as an error or returning a guessed name must each fail a test. No
+  test uses a real network or PubChem.
+
 ---
 
 ## 5. Frontend
@@ -293,8 +324,9 @@ script and a harness block) before the first helper test is written. Tests live
 next to the module as `src/<module>.test.ts` and cover **only** pure functions
 and constants from `src/core/tabs.ts`, `src/core/document.ts`, `src/core/autosave.ts`,
 `src/core/saveRoute.ts`, `src/core/recentList.ts`, `src/core/fileMenu.ts`, `src/core/backstage.ts`,
-`src/core/templateLibrary.ts`, `src/core/diagnostics.ts`, `src/core/feedback.ts`
-and `src/ui/tokens.ts` — no DOM, no React rendering.
+`src/core/templateLibrary.ts`, `src/core/diagnostics.ts`, `src/core/feedback.ts`,
+`src/core/tabNaming.ts`, `src/core/namingCache.ts`,
+`src/core/namingScheduler.ts` and `src/ui/tokens.ts` — no DOM, no React rendering.
 `src/services/tabStore.test.ts` is the single documented exception: it mocks the Tauri
 fs/path/core modules with an in-memory filesystem (§5.1 rules).
 
@@ -452,16 +484,21 @@ contracts, and Playwright owns rendered flows.
   or raw document content. Search fixtures cover `POST /v2/search/pubchem`
   normalized results, empty results, timeout, rate-limit (`429` with
   `retry_after_seconds`), upstream error and offline/abort plus the mocked
-  `<appDataDir>/search-cache.json` file; no fixture contains documents, images,
-  logs or secrets. The suite never downloads models, contacts Hugging Face,
-  PubChem or GitHub, uploads diagnostics, launches a real sidecar or runs ONNX
-  inference.
+  `<appDataDir>/search-cache.json` file; tab-naming fixtures cover curated local
+  identities, canonical SMILES/gross-formula/component data,
+  `POST /v2/names/pubchem` found/no-match/timeout/rate-limit/upstream-error/
+  offline responses and the mocked `<appDataDir>/naming-cache.json` file; no
+  fixture contains documents, images, file paths, logs or secrets. The suite
+  never downloads models, contacts Hugging Face, PubChem or GitHub, uploads
+  diagnostics, launches a real sidecar or runs ONNX inference.
 - **Coverage:** file workflow (new/open/save/export and close guard), backstage
   (Welcome/Open/Models/About navigation and recent/template surfaces), the About
   support view (diagnostics copy/save, log location/files, recent errors and the
   prefilled GitHub feedback URL), Models dialog states, the recognition states
-  above and the search toolbar/dialog (local-first, cached offline, online
-  fallback, disclosure, cache controls, errors and click-to-arm placement).
+  above, the search toolbar/dialog (local-first, cached offline, online
+  fallback, disclosure, cache controls, errors and click-to-arm placement) and
+  tab naming (layers, layer tooltip, background naming, content-change debounce,
+  cached/offline behavior, multi-component descriptor and Save As suggestion).
 - **CI vs manual:** Ubuntu CI installs Chromium explicitly and runs
   `pnpm test:e2e` without adding packaged-app or real-model checks.
   Packaged-app checks (installer, first-run, real sidecar, real model download/
@@ -545,6 +582,52 @@ US-004's frontend coverage mirrors `docs/testing.md` §6.7 and
   disclosure/first-use notice, merging without InChIKey when derivable,
   creating a tab/`setMolecule` on placement, or letting a remote failure hide
   local results must each fail a test.
+
+### 5.6 Tab naming layers, cache, tooltip and Save As suggestion
+
+US-005's frontend coverage mirrors `docs/testing.md` §6.8 and
+`docs/planning/contracts.md` §5.2:
+
+- **Vitest pure modules and contract suites.** `tabNaming.test.ts` covers layer
+  precedence (empty/file context/curated/cached/online/descriptor/Untitled), no
+  inline rename/candidate cycling, `smiles:<canonical SMILES>` identity,
+  descriptor grammar (`C9H8O4` and `3 structures · C8H10N4O2`), component
+  counting, tooltip layer labels and Save As sanitizer/`.ket` fallback.
+  `namingCache.test.ts` covers schema 1 parse/serialize/validation, 200-entry
+  and 262,144-byte caps, identity/name caps, positive/negative entries,
+  no-caching of timeout/offline/rate-limit/upstream errors, atomic-write
+  non-fatal fallback and no legacy migration. `namingScheduler.test.ts` covers
+  the 500 ms debounce, background naming of all open tabs from committed `ket`,
+  per-identity dedupe, stale-result cancellation and never blocking or mutating
+  `path`/`ket`/`dirty`. `src/contracts/tabNamingContracts.test.ts` pins the
+  shipped curated `src/core/commonNames.json` schema/unique identities/bounds
+  and keeps the naming client free of Tauri imports and direct PubChem hosts.
+- **Source/contract tests.** The tab-strip/search UI source suites pin the
+  layer tooltip/accessible label, no inline rename or candidate picker, Save As
+  using the sanitized automatic name and the network boundary (only
+  `/v2/names/pubchem` with `{ identity }`; no PubChem host in webview files).
+- **Playwright (`e2e/tab-naming.spec.ts`).** With mocked Tauri IPC/fs
+  (`<appDataDir>/naming-cache.json`), mocked Indigo describe/render fixtures and
+  `/v2/names/pubchem` found/no-match/error fixtures: empty canvas shows
+  `Untitled`; curated molecule shows its exact local name with no lookup
+  request; unknown molecule shows the descriptor immediately, including a
+  multi-component label, then upgrades to the online name and updates the
+  tooltip; seeded cache serves cached positive/no-match offline without a
+  request; live found/no-match updates the cache file; timeout/429/503/offline
+  keep the editor interactive and retain the previous automatic name/descriptor
+  without a negative cache write; content edits debounce and rename; all open
+  tabs name in the background; saved/opened filenames win over later edits; Save
+  As prefills an editable sanitized `.ket` filename and the chosen/edited filename
+  becomes the manual file-context name. No test contacts PubChem or any real
+  host.
+- **Mutation rule:** reversing layer precedence, letting automatic names
+  override a saved filename, inventing common/IUPAC names, dropping the
+  `smiles:` identity prefix, changing descriptor grammar/component counting,
+  sending document content/paths in the lookup body, negative-caching transient
+  failures, missing debounce/background all-tab naming, clearing a name on
+  lookup failure, blocking drawing/saving/switching on naming, adding inline
+  rename/candidate cycling or changing the Save As sanitizer/`.ket` suggestion
+  must each fail a test.
 
 ---
 

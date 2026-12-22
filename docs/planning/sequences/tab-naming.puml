@@ -1,0 +1,132 @@
+@startuml
+title Zuro — Tab naming layers, background lookup, cache and Save As suggestion
+
+actor "User" as user
+participant "TabStrip / Save As UI\n+ tooltip/accessible layer" as ui
+participant "Naming app hook/scheduler\n(core tabNaming, namingCache,\nnamingScheduler)" as naming
+participant "services/namingDescribe\n(local Indigo routes)" as describe
+database "Curated index\nsrc/core/commonNames.json" as curated
+database "Naming cache\n<appDataDir>/naming-cache.json" as cache
+participant "services/namingClient\n(+6 s abort)" as client
+participant "indigo-server\ntransport/names + service/names" as sidecar
+participant "PubChem PUG REST API\n(public HTTPS)" as pubchem
+
+== Resolve visible name for every open tab (background) ==
+naming -> naming: schedule all open tabs from committed ket (debounced 500 ms)
+note right of naming
+  All open tabs are named in the background, not only the
+  active tab. Drawing, switching, saving and closing never
+  wait for extraction, lookup or cache I/O.
+end note
+
+alt tab has saved/opened .ket path or imported file context
+  naming --> ui: name = file base name, layer = saved file context
+  note right of naming
+    File context/manual layer wins over every automatic name.
+    No extraction, cache read or network request is needed.
+  end note
+else tab canvas is empty
+  naming --> ui: name = Untitled, layer = untitled
+  note right of naming
+    Empty-KET check only: no extraction, cache read or lookup.
+  end note
+else non-empty canvas without file context
+  naming -> describe: canonical SMILES + gross formula via local Indigo
+  describe --> naming: canonical SMILES, formula
+  naming -> naming: identity = smiles:<canonical SMILES>
+  naming -> naming: component count = dot-separated components
+  naming -> naming: descriptor = formula or "<n> structures · <formula>"
+  naming -> curated: exact identity lookup
+  alt curated local common/INN name found
+    curated --> naming: common name
+    naming --> ui: name = curated name, layer = curated common name (local index)
+    note right of naming
+      Curated local layer wins before cache and online lookup;
+      no cache read and no PubChem request.
+    end note
+  else no curated match
+    naming -> cache: read naming cache (schema 1) by identity
+    cache --> naming: positive name, negative entry or missing
+    alt cached positive common name
+      cache --> naming: common name
+      naming --> ui: name = cached name, layer = cached common name
+    else cached no-match entry
+      cache --> naming: name = null
+      naming --> ui: name = descriptor, layer = local descriptor
+      note right of naming
+        Completed no-match is cached as negative; no new request.
+      end note
+    else no cache entry
+      naming --> ui: name = descriptor immediately, layer = local descriptor
+      naming -> naming: dedupe/queue online lookup per identity
+      naming -> client: lookupCommonName(identity)
+      client -> sidecar: POST /v2/names/pubchem { identity }
+      sidecar -> sidecar: validate smiles:<canonical SMILES> (1-4096 chars)
+      alt rate limited locally or upstream 429
+        sidecar --> client: 429 { error, code: rate_limited, retry_after_seconds }
+        client --> naming: normalized rate-limited error
+        naming --> ui: keep descriptor/previous automatic name (no cache write)
+      else allowed upstream call
+        sidecar -> pubchem: HTTPS GET PUG REST by canonical SMILES (fixed User-Agent, 5 s timeout, identity only)
+        alt common name found
+          pubchem --> sidecar: molecule record
+          sidecar -> sidecar: normalize one common/INN name (<=256 chars)
+          sidecar --> client: 200 { identity, source: pubchem, name }
+          client --> naming: live common name
+          naming -> cache: atomic bounded write (positive entry, <=200 entries / 256 KiB)
+          naming --> ui: if identity still current, name = online name, layer = online common name
+        else no match
+          pubchem --> sidecar: no result response
+          sidecar --> client: 200 { identity, source: pubchem, name: null }
+          client --> naming: no-match result
+          naming -> cache: atomic bounded write (negative entry, name = null)
+          naming --> ui: keep descriptor/previous automatic name
+        else timeout, offline or upstream failure
+          pubchem --> sidecar: timeout / connection failure / 5xx
+          sidecar -> sidecar: log event=name_lookup_failed without identity/SMILES
+          sidecar --> client: 503 { error, code: timeout|unavailable|upstream_error }
+          client --> naming: normalized error
+          naming --> ui: keep descriptor/previous automatic name (no cache write)
+        end
+      end
+      note over client,sidecar
+        The webview never calls PubChem. Only the canonical
+        SMILES structure identity leaves the machine; KET content,
+        images, file paths, tab names, logs and secrets never do.
+        Error bodies never echo the identity, URL or raw body.
+      end note
+    end
+  end
+end
+
+== Name follows canvas content ==
+user -> ui: edit canvas
+ui -> naming: committed ket content changed
+naming -> naming: debounce 500 ms; cancel/ignore stale identity results
+naming --> ui: local descriptor/curated/cache name replaces old automatic name
+note right of naming
+  Automatic naming never changes path, ket, dirty or the saved
+  file. A failed/offline lookup retains the current automatic
+  name/descriptor instead of clearing the tab back to Untitled.
+end note
+
+== Tooltip shows the supplying layer ==
+user -> ui: hover/focus tab
+ui --> user: tooltip/accessible label names layer: saved file, curated common name, cached common name, online common name, descriptor or Untitled
+
+== Save As for an unsaved tab ==
+user -> ui: File -> Save As… (or Save falling through) on path=null tab
+ui -> naming: suggest sanitized filename from automatic name
+naming --> ui: <sanitized automatic name>.ket (editable; untitled fallback)
+ui -> user: native save dialog prefilled with suggested .ket filename
+user -> ui: accept or edit filename
+ui -> ui: write .ket; commit path and base-name file context
+ui --> user: tab name = saved filename, layer = saved file context
+note right of naming
+  Saving establishes the manual/file-context layer, which wins
+  over automatic names and stops further automatic work for
+  that tab. There is no inline rename UI or candidate cycling;
+  renaming happens by saving with another name via Save As.
+end note
+
+@enduml
