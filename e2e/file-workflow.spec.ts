@@ -67,7 +67,10 @@ async function openEthanolKet(page: Page, tauri: TauriMockController): Promise<v
   await tauri.queueOpenResult(ETHANOL_KET_PATH);
   await chooseFileAction(page, "Open…");
   await expect(documentTabs(page)).toHaveCount(1);
-  await expect(documentTabs(page).first()).toHaveAttribute("aria-label", "ethanol");
+  await expect(documentTabs(page).first()).toHaveAttribute(
+    "aria-label",
+    "ethanol, Name source: Saved file",
+  );
   await expect.poll(() => editorAtomCount(page)).toBe(3);
 }
 
@@ -90,24 +93,30 @@ test.describe("file workflow", () => {
     await openEditor(page, sidecar);
 
     await expect(documentTabs(page)).toHaveCount(1);
-    await expect(documentTabs(page).first()).toHaveAttribute("aria-label", "Untitled");
+    await expect(documentTabs(page).first()).toHaveAttribute(
+      "aria-label",
+      "Untitled, Name source: Untitled",
+    );
     expect(await editorAtomCount(page)).toBe(0);
 
     await chooseFileAction(page, "New");
     await expect(documentTabs(page)).toHaveCount(1);
-    await expect(documentTabs(page).first()).toHaveAttribute("aria-label", "Untitled");
+    await expect(documentTabs(page).first()).toHaveAttribute(
+      "aria-label",
+      "Untitled, Name source: Untitled",
+    );
 
     await drawBond(page);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, unsaved changes");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", /, unsaved changes$/);
 
     await chooseFileAction(page, "New");
     await expect(documentTabs(page)).toHaveCount(2);
-    await expect(documentTabs(page).nth(0)).toHaveAttribute(
+    await expect(documentTabs(page).nth(0)).toHaveAttribute("aria-label", /, unsaved changes$/);
+    await expect(documentTabs(page).nth(1)).toHaveAttribute(
       "aria-label",
-      "Untitled, unsaved changes",
+      "Untitled, Name source: Untitled",
     );
-    await expect(documentTabs(page).nth(1)).toHaveAttribute("aria-label", "Untitled");
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, Name source: Untitled");
     await expect.poll(() => editorAtomCount(page)).toBe(0);
   });
 
@@ -131,7 +140,10 @@ test.describe("file workflow", () => {
     );
 
     await expect(documentTabs(page)).toHaveCount(1);
-    await expect(documentTabs(page).first()).toHaveAttribute("aria-label", "Untitled");
+    await expect(documentTabs(page).first()).toHaveAttribute(
+      "aria-label",
+      "Untitled, Name source: Untitled",
+    );
     expect(await editorAtomCount(page)).toBe(0);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
@@ -149,7 +161,10 @@ test.describe("file workflow", () => {
 
     await expect.poll(async () => (await tauri.snapshot()).openCalls.length).toBe(1);
     await expect(documentTabs(page)).toHaveCount(1);
-    await expect(documentTabs(page).first()).toHaveAttribute("aria-label", "ethanol");
+    await expect(documentTabs(page).first()).toHaveAttribute(
+      "aria-label",
+      "ethanol, Name source: Saved file",
+    );
     await expect.poll(() => editorAtomCount(page)).toBe(3);
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem("zuro.recent")))
@@ -170,7 +185,10 @@ test.describe("file workflow", () => {
     await recent.click();
 
     await expect(documentTabs(page)).toHaveCount(1);
-    await expect(documentTabs(page).first()).toHaveAttribute("aria-label", "ethanol");
+    await expect(documentTabs(page).first()).toHaveAttribute(
+      "aria-label",
+      "ethanol, Name source: Saved file",
+    );
     await expect.poll(() => editorAtomCount(page)).toBe(3);
   });
 
@@ -202,7 +220,10 @@ test.describe("file workflow", () => {
     await gotoApp(page);
     await openEditor(page, sidecar);
     await drawBond(page);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, unsaved changes");
+    await expect(activeTab(page)).toHaveAttribute(
+      "aria-label",
+      "Ethanol, Name source: Online common name, unsaved changes",
+    );
 
     await tauri.queueSaveResult("/docs/saved.ket");
     await chooseFileAction(page, "Save");
@@ -210,7 +231,7 @@ test.describe("file workflow", () => {
     await expect.poll(async () => (await tauri.snapshot()).saveCalls.length).toBe(1);
     expect((await tauri.snapshot()).saveCalls[0]).toMatchObject({
       title: "Save structure",
-      defaultPath: "untitled.ket",
+      defaultPath: "Ethanol.ket",
     });
     await expect.poll(() => tauri.getFile("/docs/saved.ket")).not.toBeNull();
     const saved = JSON.parse((await tauri.getFile("/docs/saved.ket")) ?? "{}") as {
@@ -218,7 +239,10 @@ test.describe("file workflow", () => {
     };
     expect(saved.root?.nodes?.length ?? 0).toBeGreaterThan(0);
 
-    await expect(documentTabs(page).first()).toHaveAttribute("aria-label", "saved");
+    await expect(documentTabs(page).first()).toHaveAttribute(
+      "aria-label",
+      "saved, Name source: Saved file",
+    );
     await expect.poll(async () => (await tauri.snapshot()).windowTitle).toBe("saved");
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem("zuro.recent")))
@@ -238,7 +262,7 @@ test.describe("file workflow", () => {
     await chooseFileAction(page, "Save");
     await expect.poll(async () => (await tauri.snapshot()).saveCalls.length).toBe(1);
 
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, unsaved changes");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", /, unsaved changes$/);
     expect(await tauri.getFile("/docs/saved.ket")).toBeNull();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
@@ -252,7 +276,10 @@ test.describe("file workflow", () => {
     await openEditor(page, sidecar);
     await openEthanolKet(page, tauri);
     await drawBond(page);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "ethanol, unsaved changes");
+    await expect(activeTab(page)).toHaveAttribute(
+      "aria-label",
+      "ethanol, Name source: Saved file, unsaved changes",
+    );
 
     await chooseFileAction(page, "Save");
     await expect
@@ -264,7 +291,10 @@ test.describe("file workflow", () => {
     };
     expect(saved.root?.nodes?.length ?? 0).toBeGreaterThan(0);
     expect((await tauri.snapshot()).saveCalls).toEqual([]);
-    await expect(documentTabs(page).first()).toHaveAttribute("aria-label", "ethanol");
+    await expect(documentTabs(page).first()).toHaveAttribute(
+      "aria-label",
+      "ethanol, Name source: Saved file",
+    );
     await expect.poll(async () => (await tauri.snapshot()).windowTitle).toBe("ethanol");
   });
 
@@ -293,7 +323,10 @@ test.describe("file workflow", () => {
     expect(saved.root?.nodes?.length ?? 0).toBeGreaterThan(0);
     expect(await tauri.getFile(ETHANOL_KET_PATH)).toBe(ETHANOL_KET);
 
-    await expect(documentTabs(page).first()).toHaveAttribute("aria-label", "ethanol-copy");
+    await expect(documentTabs(page).first()).toHaveAttribute(
+      "aria-label",
+      "ethanol-copy, Name source: Saved file",
+    );
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem("zuro.recent")))
       .toBe(JSON.stringify(["/docs/ethanol-copy.ket", ETHANOL_KET_PATH]));
@@ -385,7 +418,10 @@ test.describe("file workflow", () => {
       });
       await exportCase.verify(page, tauri);
 
-      await expect(activeTab(page)).toHaveAttribute("aria-label", "ethanol, unsaved changes");
+      await expect(activeTab(page)).toHaveAttribute(
+        "aria-label",
+        "ethanol, Name source: Saved file, unsaved changes",
+      );
       await expect(documentTabs(page)).toHaveCount(1);
       expect(await editorAtomCount(page)).toBe(atomsBefore);
       await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -412,7 +448,7 @@ test.describe("file workflow", () => {
       defaultPath: "untitled.smi",
     });
     await expect.poll(() => tauri.getFile("/exports/untitled.smi")).toBe(EXPORT_SMILES);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, unsaved changes");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", /, unsaved changes$/);
   });
 
   test("window close on a clean document destroys the window without prompting", async ({
@@ -436,18 +472,25 @@ test.describe("file workflow", () => {
     await gotoApp(page);
     await openEditor(page, sidecar);
     await drawBond(page);
+    await expect(activeTab(page)).toHaveAttribute(
+      "aria-label",
+      "Ethanol, Name source: Online common name, unsaved changes",
+    );
 
     await tauri.emitWindowCloseRequested();
     const prompt = page.getByRole("dialog", { name: "Save changes?" });
     await expect(prompt).toBeVisible();
-    await expect(prompt).toContainText("Untitled has unsaved changes.");
+    await expect(prompt).toContainText("Ethanol has unsaved changes.");
     await expect(prompt).toContainText("Do you want to save them before closing?");
     await expect(prompt.getByRole("button")).toHaveText(["Save", "Discard", "Cancel"]);
 
     await prompt.getByRole("button", { name: "Cancel" }).click();
     await expect(prompt).toBeHidden();
     expect((await tauri.snapshot()).windowDestroyed).toBe(false);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, unsaved changes");
+    await expect(activeTab(page)).toHaveAttribute(
+      "aria-label",
+      "Ethanol, Name source: Online common name, unsaved changes",
+    );
 
     await tauri.queueSaveResult("/docs/closed.ket");
     await tauri.emitWindowCloseRequested();
@@ -492,23 +535,31 @@ test.describe("file workflow", () => {
     await gotoApp(page);
     await openEditor(page, sidecar);
     await drawBond(page);
+    await expect(activeTab(page)).toHaveAttribute(
+      "aria-label",
+      "Ethanol, Name source: Online common name, unsaved changes",
+    );
 
     const tabList = page.getByRole("tablist", { name: "Documents" });
-    await tabList.getByRole("button", { name: "Close Untitled", exact: true }).click();
+    await tabList.getByRole("button", { name: "Close Ethanol", exact: true }).click();
     const prompt = page.getByRole("dialog", { name: "Save changes?" });
     await expect(prompt).toBeVisible();
+    await expect(prompt).toContainText("Ethanol has unsaved changes.");
     await prompt.getByRole("button", { name: "Cancel" }).click();
     await expect(prompt).toBeHidden();
     await expect(documentTabs(page)).toHaveCount(1);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, unsaved changes");
+    await expect(activeTab(page)).toHaveAttribute(
+      "aria-label",
+      "Ethanol, Name source: Online common name, unsaved changes",
+    );
 
-    await tabList.getByRole("button", { name: "Close Untitled", exact: true }).click();
+    await tabList.getByRole("button", { name: "Close Ethanol", exact: true }).click();
     await expect(prompt).toBeVisible();
     await prompt.getByRole("button", { name: "Discard" }).click();
     await expect(prompt).toBeHidden();
 
     await expect(documentTabs(page)).toHaveCount(1);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, Name source: Untitled");
     await expect.poll(() => editorAtomCount(page)).toBe(0);
     expect((await tauri.snapshot()).windowDestroyed).toBe(false);
   });

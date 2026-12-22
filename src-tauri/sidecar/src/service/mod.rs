@@ -6,6 +6,7 @@
 pub mod indigo_ops;
 pub mod jobs;
 pub mod ml;
+pub mod names;
 pub mod recognition;
 pub mod search;
 pub mod search_identity;

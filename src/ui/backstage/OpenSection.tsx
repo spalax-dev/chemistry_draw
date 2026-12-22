@@ -1,13 +1,15 @@
 /**
  * Backstage → Open: the shared **Recent structures** table with an added
  * **Remove** action, then the tabs that are open right now. Presentational
- * only; `App` owns open/remove/switch (`docs/architecture.md` §5.11). The table
- * is the single loader-backed source shared with Welcome, so this pane never
- * builds a second list and never renders artwork of its own.
+ * only; `App` owns open/remove/switch (`docs/architecture.md` §5.11). Open tab
+ * rows use the resolved tab naming when supplied (ADR 0020, §5.2.1) so a
+ * path-less tab shows its automatic name and falls back to `tabDisplayName`.
+ * The table is the single loader-backed source shared with Welcome, so this
+ * pane never builds a second list and never renders artwork of its own.
  */
 
 import type { RecentRow } from "../../services/recentLoader";
-import { tabDisplayName, type TabSet } from "../../core/tabs";
+import { tabDisplayName, type TabSet, type TabState } from "../../core/tabs";
 import { Button } from "../Button";
 import { RecentStructuresTable } from "./RecentStructuresTable";
 import {
@@ -34,6 +36,8 @@ export interface OpenSectionProps {
   onOpenRecent: (path: string) => void;
   onRemoveRecent: (path: string) => void;
   tabs: TabSet;
+  /** Resolves the visible tab name; falls back to `tabDisplayName`. */
+  resolveTabName?: (tab: TabState) => string;
   onSwitchTab: (id: string) => void;
 }
 
@@ -48,6 +52,7 @@ export function OpenSection({
   onOpenRecent,
   onRemoveRecent,
   tabs,
+  resolveTabName,
   onSwitchTab,
 }: OpenSectionProps) {
   return (
@@ -68,11 +73,12 @@ export function OpenSection({
       <ul style={CARD}>
         {tabs.tabs.map((tab, index) => {
           const active = tab.id === tabs.activeId;
+          const name = resolveTabName !== undefined ? resolveTabName(tab) : tabDisplayName(tab);
           return (
             <li key={tab.id} style={{ ...ROW, ...(index === 0 ? {} : { borderTop: ROW_DIVIDER }) }}>
               <span style={ROW_TEXT}>
                 <span style={ROW_NAME}>
-                  {tabDisplayName(tab)}
+                  {name}
                   {tab.dirty ? " •" : ""}
                 </span>
                 <span style={ROW_META}>

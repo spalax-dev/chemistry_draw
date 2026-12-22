@@ -3,13 +3,19 @@
  * (`docs/conventions.md` §6.6). It manages tabs only — it never mounts a second
  * editor and never runs a document command.
  *
- * Labels come from `tabTitle` without its `*`: the strip shows a dirty dot
- * instead, while the window title and dialog copy keep the asterisk.
+ * Labels come from the resolved tab naming supplied by the shell (ADR 0020,
+ * `docs/planning/contracts.md` §5.2): saved file context wins over the
+ * automatic curated/cached/online/descriptor layers, and an empty canvas reads
+ * `Untitled`. The strip shows a dirty dot instead of `tabTitle`'s asterisk.
+ * The `title` tooltip and the tab's accessible label both name the layer that
+ * supplied the visible name; there is no inline rename field or candidate
+ * picker — the user renames by saving through Save As.
  */
 
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 
-import { tabTitle, type TabSet, type TabState } from "../../core/tabs";
+import { namingTooltip, type ResolvedTabNaming } from "../../core/tabNaming";
+import type { TabSet, TabState } from "../../core/tabs";
 import { HomeButton } from "./HomeButton";
 import { tokens } from "../tokens";
 
@@ -23,6 +29,11 @@ export interface TabStripProps {
   /** Rendered after the home button, before the tabs (the File button). */
   leading?: ReactNode;
   tabSet: TabSet;
+  /**
+   * Resolves the visible tab name and the layer that supplied it (saved file,
+   * curated/cached/online common name, local descriptor or `Untitled`).
+   */
+  namingForTab: (tab: TabState) => ResolvedTabNaming;
   onActivate: (id: string) => void;
   onClose: (id: string) => void;
   onNew: () => void;
@@ -91,13 +102,10 @@ const DOT: CSSProperties = {
   background: tokens.tab.dirty,
 };
 
-/** The visible title: `tabTitle` minus its dirty asterisk. */
-function stripLabel(tab: TabState): string {
-  return tabTitle(tab).replace(/\*$/, "");
-}
-
 interface TabItemProps {
   tab: TabState;
+  /** Resolved visible name and supplying naming layer. */
+  naming: ResolvedTabNaming;
   active: boolean;
   onActivate: () => void;
   onClose: () => void;
@@ -106,10 +114,15 @@ interface TabItemProps {
   register: (node: HTMLDivElement | null) => void;
 }
 
-function TabItem({ tab, active, onActivate, onClose, onNavigate, register }: TabItemProps) {
+function TabItem({ tab, naming, active, onActivate, onClose, onNavigate, register }: TabItemProps) {
   const [hovered, setHovered] = useState(false);
   const [closeHovered, setCloseHovered] = useState(false);
-  const label = stripLabel(tab);
+  const label = naming.name;
+  const layerText = namingTooltip(naming);
+  const ariaLabel = tab.dirty
+    ? `${label}, ${layerText}, unsaved changes`
+    : `${label}, ${layerText}`;
+  const title = tab.dirty ? `${label} — ${layerText} — unsaved changes` : `${label} — ${layerText}`;
   const closeVisible = active || hovered || closeHovered;
 
   const style: CSSProperties = {
@@ -143,9 +156,9 @@ function TabItem({ tab, active, onActivate, onClose, onNavigate, register }: Tab
       ref={register}
       role="tab"
       aria-selected={active}
-      aria-label={tab.dirty ? `${label}, unsaved changes` : label}
+      aria-label={ariaLabel}
       tabIndex={active ? 0 : -1}
-      title={tab.dirty ? `${label} — unsaved changes` : label}
+      title={title}
       style={style}
       onClick={onActivate}
       onMouseEnter={() => setHovered(true)}
@@ -241,6 +254,7 @@ export function TabStrip({
   onOpenBackstage,
   leading,
   tabSet,
+  namingForTab,
   onActivate,
   onClose,
   onNew,
@@ -268,6 +282,7 @@ export function TabStrip({
           <TabItem
             key={tab.id}
             tab={tab}
+            naming={namingForTab(tab)}
             active={tab.id === tabSet.activeId}
             onActivate={() => onActivate(tab.id)}
             onClose={() => onClose(tab.id)}

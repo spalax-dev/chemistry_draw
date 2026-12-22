@@ -203,3 +203,64 @@ describe("saveRoutedBlob", () => {
     expect(getTabSet().tabs[0]).toMatchObject({ path: "/docs/a.ket", ket: "OLD", dirty: true });
   });
 });
+
+describe("saveActiveTab: Save As filename suggestion", () => {
+  it("pre-fills an unsaved tab with the sanitized automatic .ket suggestion", async () => {
+    const set: TabSet = {
+      tabs: [createTab("tab-1", { ket: "KET", dirty: true })],
+      activeId: "tab-1",
+    };
+    const saveDialog = vi.fn(async () => null);
+    const suggestSaveAsName = vi.fn(() => "Aspirin.ket");
+    const { deps } = harness(set, { saveDialog, suggestSaveAsName });
+
+    const outcome = await createSaveCommands(deps).saveActiveTab("save-as");
+
+    expect(outcome).toBe("cancelled");
+    expect(suggestSaveAsName).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "tab-1", path: null }),
+    );
+    expect(saveDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Save structure as",
+        defaultPath: "Aspirin.ket",
+        filters: [{ name: "Ketcher files", extensions: ["ket"] }],
+      }),
+    );
+  });
+
+  it("keeps the saved path as defaultPath and never suggests an automatic name for a saved tab", async () => {
+    const saveDialog = vi.fn(async () => null);
+    const suggestSaveAsName = vi.fn(() => "ShouldNotUse.ket");
+    const { deps } = harness(twoDirtyTabs(), { saveDialog, suggestSaveAsName });
+
+    await createSaveCommands(deps).saveActiveTab("save-as");
+
+    expect(suggestSaveAsName).not.toHaveBeenCalled();
+    expect(saveDialog).toHaveBeenCalledWith(
+      expect.objectContaining({ defaultPath: "/docs/a.ket" }),
+    );
+  });
+
+  it("uses the edited destination path and establishes the file-context name on save", async () => {
+    const set: TabSet = {
+      tabs: [createTab("tab-1", { ket: "KET", dirty: true })],
+      activeId: "tab-1",
+    };
+    const { deps, getTabSet } = harness(set, {
+      saveDialog: vi.fn(async () => "/docs/custom-name.ket"),
+      suggestSaveAsName: () => "Aspirin.ket",
+    });
+
+    const outcome = await createSaveCommands(deps).saveActiveTab("save");
+
+    expect(outcome).toBe("saved");
+    expect(deps.saveDialog).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Save structure", defaultPath: "Aspirin.ket" }),
+    );
+    expect(getTabSet().tabs[0]).toMatchObject({
+      path: "/docs/custom-name.ket",
+      dirty: false,
+    });
+  });
+});

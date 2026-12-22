@@ -8,13 +8,16 @@
  * `/v2/health`, `/v2/models` plus the download/cancel/verify actions, the
  * Ketcher-compatible `/v2/imago/uploads` job protocol, the direct
  * `/v2/ocsr/recognize` and `/v2/filter/classify` routes and the additive
- * `/v2/search/pubchem` molecule-search proxy. `/v2/indigo/convert` and
- * `/v2/indigo/render` return deterministic export payloads (V3000 molfile,
- * SMILES, InChI, SVG text and a 1x1 PNG), while `/v2/indigo/check` keeps the
- * backstage previews and validation rows deterministic. The convert fixture is
- * intentionally structure-independent for document export; for known search
- * result SMILES it returns the deterministic KET/molfile placement inputs from
- * `e2e/support/search.ts`.
+ * `/v2/search/pubchem` molecule-search proxy plus `/v2/names/pubchem`
+ * common-name lookup proxy. `/v2/indigo/convert` and `/v2/indigo/render`
+ * return deterministic export payloads (V3000 molfile, SMILES, InChI, SVG text
+ * and a 1x1 PNG), `/v2/indigo/calculate` returns gross formulas for the naming
+ * describe fixtures, while `/v2/indigo/check` keeps the backstage previews and
+ * validation rows deterministic. The convert fixture is intentionally
+ * structure-independent for document export; for known search result SMILES it
+ * returns the deterministic KET/molfile placement inputs from
+ * `e2e/support/search.ts` and for known naming fixtures it returns the
+ * canonical SMILES/formula data from `e2e/support/naming.ts`.
  *
  * Responses always carry permissive CORS headers because the webview origin
  * (`http://127.0.0.1:1420`) differs from the sidecar origin. Each test gets a
@@ -37,6 +40,12 @@ import {
   type PubChemSearchResult,
   type SearchFixture,
 } from "./search.ts";
+import {
+  namingDescribeForStructure,
+  namingErrorFixture,
+  namingMockResponse,
+  type NamingFixture,
+} from "./naming.ts";
 
 export { CAFFEINE_MOLFILE, CAFFEINE_SMILES };
 
@@ -256,7 +265,9 @@ export type SidecarRouteKey =
   | "indigo/convert"
   | "indigo/render"
   | "indigo/check"
-  | "search/pubchem";
+  | "indigo/calculate"
+  | "search/pubchem"
+  | "names/pubchem";
 
 /** Failure injection for one mocked sidecar route. */
 export interface RouteFailure {
@@ -391,6 +402,8 @@ export interface SidecarMockOptions {
   classify?: Partial<ClassifyFixture>;
   /** `POST /v2/search/pubchem` fixture; defaults to the Aspirin success result. */
   search?: Partial<SearchFixture>;
+  /** `POST /v2/names/pubchem` fixture; defaults to a found Ethanol result. */
+  naming?: Partial<NamingFixture>;
 }
 
 /** Controls and reads the mocked sidecar boundary during a test. */
@@ -420,6 +433,10 @@ export interface SidecarMockController {
   setSearch(fixture: Partial<SearchFixture>): void;
   /** Replaces the normalized `/v2/search/pubchem` results with a success outcome. */
   setSearchResults(results: PubChemSearchResult[]): void;
+  /** Replaces the `/v2/names/pubchem` fixture, merging with the current state. */
+  setNaming(fixture: Partial<NamingFixture>): void;
+  /** Sets the `/v2/names/pubchem` result to found (`name`) or no-match (`null`). */
+  setNamingName(name: string | null): void;
   /** Sets the `/v2/info.imago_versions` capability list. */
   setImagoVersions(versions: string[]): void;
   /** Sets the port reported by `/v2/info.api_path`. */
@@ -744,6 +761,17 @@ function normalizeSearch(input: Partial<SearchFixture> = {}): SearchFixture {
   };
 }
 
+function normalizeNaming(input: Partial<NamingFixture> = {}): NamingFixture {
+  return {
+    outcome: input.outcome ?? "found",
+    ...(input.identity === undefined ? {} : { identity: input.identity }),
+    ...(input.name === undefined ? {} : { name: input.name }),
+    ...(input.retryAfterSeconds === undefined
+      ? {}
+      : { retryAfterSeconds: input.retryAfterSeconds }),
+  };
+}
+
 function recognitionTerminal(fixture: RecognitionFixture): Record<string, unknown> {
   if (fixture.outcome === "success") {
     return {
@@ -778,7 +806,9 @@ function routeKeyFor(method: string, pathname: string): SidecarRouteKey | null {
   if (method === "POST" && pathname === "/v2/indigo/convert") return "indigo/convert";
   if (method === "POST" && pathname === "/v2/indigo/render") return "indigo/render";
   if (method === "POST" && pathname === "/v2/indigo/check") return "indigo/check";
+  if (method === "POST" && pathname === "/v2/indigo/calculate") return "indigo/calculate";
   if (method === "POST" && pathname === "/v2/search/pubchem") return "search/pubchem";
+  if (method === "POST" && pathname === "/v2/names/pubchem") return "names/pubchem";
   return null;
 }
 
@@ -833,6 +863,7 @@ export async function installSidecarMock(
   let ocsr = normalizeOcsr(options.ocsr);
   let classify = normalizeClassify(options.classify);
   let search = normalizeSearch(options.search);
+  let naming = normalizeNaming(options.naming);
   let downloadResponses: MockResponse[] = [];
   let cancelResponses: MockResponse[] = [];
   const failures = new Map<SidecarRouteKey, RouteFailure>();
@@ -901,7 +932,11 @@ export async function installSidecarMock(
         ? searchErrorFixture(
             status === 429 ? "rate_limited" : status === 400 ? "invalid_query" : "unavailable",
           )
-        : { error: `e2e sidecar failure for ${key}` };
+        : key === "names/pubchem"
+          ? namingErrorFixture(
+              status === 429 ? "rate_limited" : status === 400 ? "invalid_identity" : "unavailable",
+            )
+          : { error: `e2e sidecar failure for ${key}` };
     await fulfillJson(route, status, failure.body ?? defaultBody);
     return true;
   }
@@ -1134,6 +1169,30 @@ export async function installSidecarMock(
       return;
     }
 
+    if (key === "names/pubchem" && method === "POST") {
+      let requestIdentity = "";
+      try {
+        const raw = request.postData();
+        if (raw) {
+          const body = JSON.parse(raw) as { identity?: unknown };
+          if (typeof body.identity === "string") requestIdentity = body.identity;
+        }
+      } catch {
+        requestIdentity = "";
+      }
+      const response = namingMockResponse(naming, requestIdentity);
+      if (response.kind === "abort") {
+        await route.abort("failed");
+        return;
+      }
+      if (response.kind === "raw") {
+        await fulfillText(route, response.status, response.body, response.contentType);
+        return;
+      }
+      await fulfillJson(route, response.status, response.body);
+      return;
+    }
+
     if (key === "indigo/convert" && method === "POST") {
       let body: { struct?: unknown; output_format?: unknown; options?: Record<string, unknown> } =
         {};
@@ -1154,7 +1213,7 @@ export async function installSidecarMock(
         if (searchMolfile !== null) struct = searchMolfile;
         else struct = molfileMode === "3000" ? EXPORT_V3000_MOLFILE : input;
       } else if (outputFormat === "chemical/x-daylight-smiles") {
-        struct = EXPORT_SMILES;
+        struct = namingDescribeForStructure(input)?.canonicalSmiles ?? EXPORT_SMILES;
       } else if (outputFormat === "chemical/x-inchi") {
         struct = EXPORT_INCHI;
       } else if (outputFormat === "chemical/x-indigo-ket") {
@@ -1165,6 +1224,33 @@ export async function installSidecarMock(
       }
 
       await fulfillJson(route, 200, { struct, format: outputFormat });
+      return;
+    }
+
+    if (key === "indigo/calculate" && method === "POST") {
+      let properties: string[] = ["molecular-weight"];
+      let input = "";
+      try {
+        const raw = request.postData();
+        if (raw) {
+          const body = JSON.parse(raw) as { struct?: unknown; properties?: unknown };
+          if (typeof body.struct === "string") input = body.struct;
+          if (
+            Array.isArray(body.properties) &&
+            body.properties.every((entry) => typeof entry === "string")
+          ) {
+            properties = [...body.properties];
+          }
+        }
+      } catch {
+        input = "";
+      }
+      const describe = namingDescribeForStructure(input);
+      const result: Record<string, string> = {};
+      if (properties.includes("gross")) {
+        result.gross = describe?.formula ?? "C2H6O";
+      }
+      await fulfillJson(route, 200, result);
       return;
     }
 
@@ -1236,6 +1322,16 @@ export async function installSidecarMock(
     },
     setSearchResults(results) {
       search = normalizeSearch({ ...search, outcome: "success", results });
+    },
+    setNaming(fixture) {
+      naming = normalizeNaming({ ...naming, ...fixture });
+    },
+    setNamingName(name) {
+      naming = normalizeNaming(
+        name === null
+          ? { ...naming, outcome: "no_match", name: null }
+          : { ...naming, outcome: "found", name },
+      );
     },
     setImagoVersions(versions) {
       imagoVersionsOverride = [...versions];

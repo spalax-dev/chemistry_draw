@@ -1,15 +1,9 @@
 /**
- * The application shell: every piece of state, ref, effect and command wiring
- * the app owns, returned as one typed object.
- *
- * It keeps the Ketcher mount and lifecycle, the tab set and dirty tracking, the
- * debounced per-tab autosave, the window/tab close guards, the recent-document
- * list and the backstage data. The command controllers are instantiated by
- * `useAppCommands`; this hook composes that result with the state hooks and the
- * binding effects in `useShellEffects`. `App.tsx` is only a composition root: it
- * calls this hook and hands the result to the presentational `AppView`. I/O
- * stays in the imported modules; the shell hooks wire them to the editor and
- * the window.
+ * The application shell: state, refs, effects and command wiring composed for
+ * `AppView`. It binds `useTabNaming` to every open tab (background automatic
+ * naming, tooltip layers and the Save As suggestion), hands the naming helpers
+ * to the commands/effects and returns the view model (`App.tsx` is only a
+ * composition root; I/O stays in the imported modules).
  */
 
 import { useCallback, useState } from "react";
@@ -23,6 +17,7 @@ import { useRecents } from "./hooks/useRecents";
 import { useSearchIntegration } from "./useSearchIntegration";
 import { useSupport } from "./hooks/useSupport";
 import { useShellEffects } from "./useShellEffects";
+import { useTabNaming } from "./hooks/useTabNaming";
 import { useTabs } from "./hooks/useTabs";
 
 /**
@@ -55,6 +50,7 @@ export function useAppShell() {
   const support = useSupport({ apiBase, port: indigoInfo.port });
 
   const { tabSet, tabsRef, nextTabIdRef, restorePromise, setTabs, allocateTabId } = useTabs();
+  const { namingForTab, suggestedSaveAsName } = useTabNaming({ tabs: tabSet.tabs, apiBase });
 
   const {
     exportOpen,
@@ -151,6 +147,8 @@ export function useAppShell() {
     showError,
     setBackstageOpen,
     updateRecent,
+    namingForTab,
+    suggestedSaveAsName,
   });
 
   const {
@@ -208,11 +206,13 @@ export function useAppShell() {
     dialogOpenRef,
     fileMenuOpenRef,
     setFileMenuOpen,
+    namingForTab,
   });
 
   return {
     ...search,
     tabSet,
+    namingForTab,
     recent,
     fileMenuOpen,
     handleFileMenuOpenChange,

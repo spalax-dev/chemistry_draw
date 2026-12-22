@@ -41,6 +41,7 @@ import { createEditorLifecycle } from "../controllers/editorLifecycle";
 import { createFileCommands } from "../controllers/fileController";
 import { createSaveCommands } from "../controllers/saveController";
 import { createTabCommands } from "../controllers/tabController";
+import type { ResolvedTabNaming } from "../core/tabNaming";
 import type { TabSet, TabState } from "../core/tabs";
 
 /** The shared state, refs and handlers the command controllers bind. */
@@ -75,6 +76,10 @@ export interface UseAppCommandsOptions {
   setBackstageOpen: (open: boolean) => void;
   /** Applies a recent-list change and persists it. */
   updateRecent: (transform: (list: string[]) => string[]) => void;
+  /** Resolves the visible name/layer of one tab for dialog copy. */
+  namingForTab: (tab: TabState) => ResolvedTabNaming;
+  /** Builds the editable Save As `.ket` filename suggestion for one tab. */
+  suggestedSaveAsName: (tab: TabState) => string;
 }
 
 /** The command handlers the shell renders and the effects bind. */
@@ -159,6 +164,8 @@ export function useAppCommands({
   showError,
   setBackstageOpen,
   updateRecent,
+  namingForTab,
+  suggestedSaveAsName,
 }: UseAppCommandsOptions): UseAppCommandsResult {
   /** Holds the resolver of the pending close prompt. */
   const closeChoiceRef = useRef<((choice: CloseChoice) => void) | null>(null);
@@ -228,8 +235,18 @@ export function useAppCommands({
         writeTabSnapshot,
         showError,
         now: Date.now,
+        suggestSaveAsName: suggestedSaveAsName,
       }),
-    [busyRef, ketcherRef, setTabs, showError, updateRecent, setNotice, tabsRef],
+    [
+      busyRef,
+      ketcherRef,
+      setTabs,
+      showError,
+      suggestedSaveAsName,
+      updateRecent,
+      setNotice,
+      tabsRef,
+    ],
   );
   const saveActiveTab = useCallback(
     (mode: "save" | "save-as") => makeSaveCommands().saveActiveTab(mode),
@@ -474,6 +491,7 @@ export function useAppCommands({
         restartScheduler,
         window: { destroy: () => getCurrentWindow().destroy() },
         showError,
+        displayNameForTab: (tab) => namingForTab(tab).name,
       }),
     [
       activateTabById,
@@ -482,6 +500,7 @@ export function useAppCommands({
       closingRef,
       loadTabIntoEditor,
       loadingRef,
+      namingForTab,
       restartScheduler,
       saveActiveTab,
       schedulerRef,

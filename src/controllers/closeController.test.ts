@@ -299,3 +299,51 @@ describe("destroyWindow", () => {
     expect(deps.showError).toHaveBeenCalledWith(expect.stringContaining("Could not close"));
   });
 });
+
+describe("close prompts with resolved tab naming", () => {
+  it("names the dirty tab with the resolved automatic name when wired", async () => {
+    const { deps } = harness(
+      {
+        tabs: [createTab("tab-1", { ket: "OLD", dirty: true })],
+        activeId: "tab-1",
+      },
+      { displayNameForTab: () => "Aspirin" },
+    );
+    const controller = createCloseCommands(deps);
+
+    const run = controller.handleCloseRequest(closeEvent());
+    await drain();
+
+    expect(deps.setClosePrompt).toHaveBeenCalledWith({
+      kind: "window",
+      documentName: "Aspirin",
+      dirtyCount: 1,
+      allowSave: true,
+    });
+
+    controller.answerCloseChoice("cancel");
+    await run;
+  });
+
+  it("uses the resolved automatic name for a per-tab close prompt", async () => {
+    const { deps } = harness(
+      {
+        tabs: [createTab("tab-1", { ket: "OLD", dirty: true })],
+        activeId: "tab-1",
+      },
+      { displayNameForTab: () => "C2H6O" },
+    );
+    const controller = createCloseCommands(deps);
+
+    const run = controller.closeTabById("tab-1");
+    await drain();
+
+    expect(deps.setClosePrompt).toHaveBeenCalledWith({
+      kind: "tab",
+      documentName: "C2H6O",
+    });
+
+    controller.answerCloseChoice("cancel");
+    await run;
+  });
+});

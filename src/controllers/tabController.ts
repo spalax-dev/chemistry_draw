@@ -22,7 +22,8 @@
  * `restoredTabSet` picks the restored set or a fresh empty one, and
  * `highestTabNumber` keeps newly allocated ids ahead of the restored ones.
  * `windowTitleTarget` decides whether a title is written at all: only the
- * desktop shell mirrors the active tab.
+ * desktop shell mirrors the active tab, using the resolved automatic/file
+ * naming when supplied and keeping the dirty `*` marker.
  */
 
 import type { Ketcher } from "ketcher-core";
@@ -119,11 +120,25 @@ export function highestTabNumber(set: TabSet): number {
 
 /**
  * The window title to write for the active tab, or `null` outside the desktop
- * shell. Keeps `tabTitle`'s dirty marker; `App.tsx` skips the window call when
- * this is `null`.
+ * shell. Uses the supplied resolved tab name (ADR 0020, §5.2.1) when given,
+ * otherwise the path/imported `tabTitle` fallback, and keeps the dirty `*`
+ * marker. `useShellEffects` skips the window call when this is `null`.
+ *
+ * @param set - current tab set.
+ * @param desktop - whether the desktop shell should mirror the title.
+ * @param resolveName - optional resolved visible name (without `*`) for one tab.
+ * @returns the title string, or `null` outside the desktop shell.
  */
-export function windowTitleTarget(set: TabSet, desktop: boolean): string | null {
-  return desktop ? tabTitle(activeTab(set)) : null;
+export function windowTitleTarget(
+  set: TabSet,
+  desktop: boolean,
+  resolveName?: (tab: TabState) => string,
+): string | null {
+  if (!desktop) return null;
+  if (resolveName === undefined) return tabTitle(activeTab(set));
+  const tab = activeTab(set);
+  const base = resolveName(tab);
+  return tab.dirty ? `${base}*` : base;
 }
 
 /** Serialises an unknown throwable into a readable message. */

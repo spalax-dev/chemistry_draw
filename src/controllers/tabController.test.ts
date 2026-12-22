@@ -232,4 +232,20 @@ describe("pure restore and title decisions", () => {
     expect(windowTitleTarget(set, true)).toBe("a*");
     expect(windowTitleTarget(set, false)).toBeNull();
   });
+
+  it("uses the resolved automatic name with the dirty marker when supplied", () => {
+    const set: TabSet = {
+      tabs: [createTab("tab-1", { ket: "KET", dirty: true })],
+      activeId: "tab-1",
+    };
+    expect(windowTitleTarget(set, true, () => "Ethanol")).toBe("Ethanol*");
+    expect(windowTitleTarget(set, true, () => "Ethanol")).not.toBe("Untitled*");
+    expect(
+      windowTitleTarget(
+        { tabs: [createTab("tab-1", { ket: "KET" })], activeId: "tab-1" },
+        true,
+        () => "Ethanol",
+      ),
+    ).toBe("Ethanol");
+  });
 });

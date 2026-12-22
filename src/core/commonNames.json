@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "identity": "smiles:CC(=O)Oc1ccccc1C(=O)O",
+      "name": "Aspirin"
+    },
+    {
+      "identity": "smiles:CN1C=NC2=C1C(=O)N(C)C(=O)N2C",
+      "name": "Caffeine"
+    }
+  ]
+}

@@ -3,9 +3,9 @@
 
 title Zuro (1.x line) — System Context
 
-Person(user, "Chemist, teacher or student", "Draws structures, searches known molecules locally or online, saves .ket documents, exports formats and recognizes structures from images")
+Person(user, "Chemist, teacher or student", "Draws structures, searches known molecules locally or online, reads tab names from a common-name or descriptor layer, saves .ket documents, exports formats and recognizes structures from images")
 
-System(zuro, "Zuro", "Offline desktop chemical structure editor (bundle dev.spalax.zuro, Trazo logo, Ultramar tokens): Tauri v2 shell, backstage and document tabs over an embedded Ketcher 3.21 editor, native Indigo 1.49.0 sidecar, local ONNX inference and a local-first molecule search with sidecar PubChem proxy")
+System(zuro, "Zuro", "Offline desktop chemical structure editor (bundle dev.spalax.zuro, Trazo logo, Ultramar tokens): Tauri v2 shell, backstage and document tabs over an embedded Ketcher 3.21 editor, native Indigo 1.49.0 sidecar, local ONNX inference, a local-first molecule search and tab naming with sidecar PubChem proxies")
 
 System_Ext(os_runtime, "Desktop OS runtime", "Window, WebView (WebView2 on Windows, WebKitGTK on Linux), file dialogs, app-data and log directories, process control")
 
@@ -15,14 +15,14 @@ System_Ext(huggingface, "Hugging Face model repository", "spalax-dev/chemistry-d
 
 System_Ext(github_issues, "GitHub issue tracker", "spalax-dev/chemistry_draw: prefilled feedback issue reviewed and submitted by the user in the browser")
 
-System_Ext(pubchem, "PubChem PUG REST API", "Public NIH molecule database; queried by name through the local sidecar only when local library and cache have no match")
+System_Ext(pubchem, "PubChem PUG REST API", "Public NIH molecule database; queried by search text only when local library and cache miss, or by canonical SMILES structure identity for tab naming after local layers")
 
-Rel(user, zuro, "Draws, searches molecules, saves, exports, recognizes, views support diagnostics")
+Rel(user, zuro, "Draws, searches molecules, reads tab names, saves, exports, recognizes, views support diagnostics")
 Rel(zuro, os_runtime, "Uses window, WebView, dialogs, files and logs")
 Rel(zuro, host_libs, "Renders images with", "dynamic linking")
 Rel(zuro, huggingface, "Downloads pinned model artifacts on request", "HTTPS")
 Rel(user, github_issues, "Reviews and submits prefilled feedback issue opened from About", "Browser; no automatic upload")
-Rel(zuro, pubchem, "Sends only the trimmed search query when local match is unavailable", "HTTPS via sidecar proxy")
+Rel(zuro, pubchem, "Sends only the trimmed search query or canonical SMILES structure identity when local layers miss", "HTTPS via sidecar proxy")
 
 note right of zuro
   Unofficial packaging of Ketcher (EPAM, Apache 2.0), not an EPAM product.
@@ -30,7 +30,10 @@ note right of zuro
   non-destructive migration from dev.spalax.ChemistryDraw.
   Search (ADR 0019): local Structure Library names+aliases first, then the
   bounded app-data recent+starred cache, then PubChem with only the query.
-  The webview never calls PubChem directly; local search works offline.
+  Tab naming (ADR 0020): saved filename wins; then curated local common/INN
+  index, cached/online PubChem common name, formula/component descriptor or
+  Untitled. Only canonical SMILES identity leaves the machine; local layers
+  work offline. The webview never calls PubChem directly.
 end note
 
 LAYOUT_WITH_LEGEND()

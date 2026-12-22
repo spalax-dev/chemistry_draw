@@ -63,17 +63,20 @@ end note
 user -> strip: File → Save (Ctrl+S) or Save As… (Ctrl+Shift+S)
 strip -> app: run the command on the active tab
 alt untitled tab
-  app -> fs: show the save dialog prefilled <name>.ket
+  app -> app: suggest sanitized filename from automatic tab name (ADR 0020)
+  app -> fs: show the save dialog prefilled <sanitized automatic name>.ket (editable)
   fs --> app: chosen .ket path
 end
 app -> ketcher: getKet()
 app -> fs: write the .ket text
 app -> app: dirty = false; adopt the path on Save As
+app -> app: saved filename establishes the manual file-context name layer
 app -> store: rewrite the tab's clean snapshot
 app -> ls: record the recent path under zuro.recent (legacy fallback)
 note right of app
   Export never touches path or format;
   it writes a separate Molfile/SMILES/InChI/SVG/PNG file.
+  Tab naming layers, tooltip and background lookup: ADR 0020.
 end note
 
 == Close ==
@@ -108,6 +111,8 @@ note right of app
   dispatch the same active-tab commands. Ctrl+S, Ctrl+Shift+S, Ctrl+O,
   Ctrl+N, Ctrl+W, Ctrl+T and Ctrl+Tab are capture-phase and never
   reach Ketcher; dialogs and the backstage consume the command.
+  A tab with a saved/opened/imported file context shows that name;
+  unsaved tabs use the automatic naming layers (ADR 0020).
 end note
 
 @enduml

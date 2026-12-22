@@ -7,12 +7,14 @@
  * Library, passed in as `templates`, so every card is a structure the editor
  * can load. The visible subset always samples exactly `TEMPLATE_CARD_COUNT`
  * entries on mount. Previews are rendered by Ketcher through the injected
- * `renderPreview`.
+ * `renderPreview`. The Back to editor label uses the resolved tab naming when
+ * supplied (ADR 0020, §5.2.1), keeping the dirty `*` marker, and falls back to
+ * `tabTitle` otherwise.
  */
 
 import { useMemo, useState, type CSSProperties } from "react";
 
-import { activeTab, isUntouchedTab, tabTitle, type TabSet } from "../../core/tabs";
+import { activeTab, isUntouchedTab, tabTitle, type TabSet, type TabState } from "../../core/tabs";
 import type { RecentRow } from "../../services/recentLoader";
 import {
   sampleTemplates,
@@ -127,6 +129,8 @@ export interface WelcomeSectionProps {
    * real document (not an untouched empty tab, see `isUntouchedTab`).
    */
   tabs: TabSet;
+  /** Resolves the active tab's visible name (automatic naming); falls back to `tabTitle`. */
+  resolveTabName?: (tab: TabState) => string;
   /** Closes the overlay only; the editor already shows the active tab. */
   onBackToEditor: () => void;
   /** The real Structure Library entries; the only source of cards. */
@@ -183,6 +187,7 @@ export function WelcomeSection({
   onTemplate,
   onMoreTemplates,
   tabs,
+  resolveTabName,
   onBackToEditor,
   templates,
   templatesLoading = false,
@@ -200,6 +205,13 @@ export function WelcomeSection({
     [templates, random],
   );
   const hasDocument = tabs.tabs.some((tab) => !isUntouchedTab(tab));
+  const active = activeTab(tabs);
+  const activeTitle =
+    resolveTabName !== undefined
+      ? active.dirty
+        ? `${resolveTabName(active)}*`
+        : resolveTabName(active)
+      : tabTitle(active);
 
   return (
     <section aria-labelledby="backstage-welcome-title">
@@ -210,7 +222,7 @@ export function WelcomeSection({
       <div style={ACTION_LIST}>
         {hasDocument ? (
           <Button variant="primary" style={ACTION_BUTTON} onClick={onBackToEditor}>
-            Back to editor — {tabTitle(activeTab(tabs))}
+            Back to editor — {activeTitle}
           </Button>
         ) : null}
         <Button

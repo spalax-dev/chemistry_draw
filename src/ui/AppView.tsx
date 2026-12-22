@@ -4,7 +4,9 @@
  *
  * It owns no state and runs no commands. `App.tsx` builds the shell with
  * `useAppShell()` and passes it as the only prop; every value here is read-only
- * render data or a handler owned by that hook.
+ * render data or a handler owned by that hook. `namingForTab` carries the
+ * resolved automatic/file tab names and layer tooltips into the tab strip and
+ * the backstage panes, which render them without renaming anything.
  */
 
 import "ketcher-react/dist/index.css";
@@ -42,6 +44,7 @@ export interface AppViewProps {
 export function AppView({ shell }: AppViewProps) {
   const {
     tabSet,
+    namingForTab,
     recent,
     fileMenuOpen,
     handleFileMenuOpenChange,
@@ -125,6 +128,7 @@ export function AppView({ shell }: AppViewProps) {
             />
           }
           tabSet={tabSet}
+          namingForTab={namingForTab}
           onActivate={(id) => void activateTabById(id)}
           onClose={(id) => void closeTabById(id)}
           onNew={() => void startNewDocument()}
@@ -160,6 +164,7 @@ export function AppView({ shell }: AppViewProps) {
           onOpenRecent={handleBackstageOpenRecent}
           onRemoveRecent={handleBackstageRemoveRecent}
           tabs={tabSet}
+          resolveTabName={(tab) => namingForTab(tab).name}
           onSwitchTab={handleBackstageSwitchTab}
           indigoVersion={indigoInfo.version}
           indigoPort={indigoInfo.port}

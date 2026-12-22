@@ -18,9 +18,13 @@ Container_Boundary(sidecar, "indigo-server (Rust, axum 0.7)") {
 
   Component(search_api, "transport/search", "axum handler", "POST /v2/search/pubchem; validates the 1-256 char query and maps timeout/rate-limit/upstream errors")
 
+  Component(names_api, "transport/names", "axum handler", "POST /v2/names/pubchem; validates smiles:<canonical SMILES> identity and maps timeout/rate-limit/upstream errors")
+
   Component(indigo_ops, "service/indigo_ops", "Rust service", "Orchestrates Indigo sessions, formats and rendering")
 
   Component(search_service, "service/search (+search_identity)", "Rust service", "PubChem client with fixed User-Agent, 5 s timeout, rate limit, result normalization, InChIKey identity and source:id fallback")
+
+  Component(names_service, "service/names", "Rust service", "PubChem common-name lookup by canonical SMILES identity with fixed User-Agent, 5 s timeout, rate limit, found/no-match normalization and privacy-safe logs")
 
   Component(recognition, "service/recognition", "Rust service", "Filter gate, OCSR gate, SMILES to V2000 molfile, failure mapping")
 
@@ -34,7 +38,7 @@ Container_Boundary(sidecar, "indigo-server (Rust, axum 0.7)") {
 Component_Ext(indigo, "libindigo and libindigo-renderer", "C++ native libraries", "Cheminformatics and rendering")
 Component_Ext(onnx_runtime, "ONNX Runtime 1.31.0", "Native shared library", "CPU inference, loaded through ort")
 Component_Ext(huggingface, "Hugging Face model repository", "HTTPS", "Pinned artifacts")
-Component_Ext(pubchem, "PubChem PUG REST API", "HTTPS public API", "Online name search fallback; receives only the query text")
+Component_Ext(pubchem, "PubChem PUG REST API", "HTTPS public API", "Online search and common-name fallback; receives only the query text or canonical SMILES structure identity")
 ComponentDb(models, "Model store", "Filesystem", "manifest.json and artifacts")
 
 Rel(info_health, ml, "Reads capability and model presence")
@@ -45,6 +49,8 @@ Rel(models_api, ml, "Reads status, starts download, verifies")
 Rel(search_api, search_service, "Validates and calls")
 Rel(search_service, pubchem, "Sends only the trimmed query text", "HTTPS GET, timeout/rate limit")
 Rel(search_service, indigo_ops, "Derives/validates InChIKey when available")
+Rel(names_api, names_service, "Validates and calls")
+Rel(names_service, pubchem, "Sends only the canonical SMILES identity", "HTTPS GET, timeout/rate limit")
 Rel(imago_api, jobs, "Creates and reads jobs")
 Rel(jobs, recognition, "Runs the pipeline on a blocking worker")
 Rel(recognition, ml, "Filter and OCSR")
@@ -60,8 +66,12 @@ note right of sidecar
   Model artifact URLs keep the Hugging Face
   spalax-dev/chemistry-draw-ocsr path (ADR 0016).
   Search (ADR 0019) is additive: service/search owns the
-  single PubChem client and identity helper; no other layer
-  calls PubChem or logs the query/structures.
+  single PubChem search client and identity helper.
+  Tab naming (ADR 0020): service/names owns the single PubChem
+  common-name lookup client keyed by smiles:<canonical SMILES>
+  identity with 5 s timeout, rate limit and no-match = 200 null.
+  No other layer calls PubChem or logs queries/identities/names/
+  structures.
 end note
 
 LAYOUT_WITH_LEGEND()

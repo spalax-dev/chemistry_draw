@@ -21,7 +21,7 @@ import {
 } from "../../core/backstage";
 import type { LibraryTemplate } from "../../core/templateLibrary";
 import type { RecentRow } from "../../services/recentLoader";
-import type { TabSet } from "../../core/tabs";
+import type { TabSet, TabState } from "../../core/tabs";
 import { Button } from "../Button";
 import { AboutSection } from "./AboutSection";
 import { ModelsSection } from "./ModelsSection";
@@ -62,6 +62,8 @@ export interface BackstageProps {
   onOpenRecent: (path: string) => void;
   onRemoveRecent: (path: string) => void;
   tabs: TabSet;
+  /** Resolves the visible name of one tab from the tab-naming state. */
+  resolveTabName?: (tab: TabState) => string;
   onSwitchTab: (id: string) => void;
   /** From `GET /v2/info`; `null` until the sidecar answers. */
   indigoVersion: string | null;
@@ -288,6 +290,7 @@ export function Backstage({
   onOpenRecent,
   onRemoveRecent,
   tabs,
+  resolveTabName,
   onSwitchTab,
   indigoVersion,
   indigoPort,
@@ -394,6 +397,7 @@ export function Backstage({
             onOpenRecent={onOpenRecent}
             onRemoveRecent={onRemoveRecent}
             tabs={tabs}
+            resolveTabName={resolveTabName}
             onSwitchTab={onSwitchTab}
           />
         );
@@ -425,6 +429,7 @@ export function Backstage({
             templatesLoading={templatesLoading}
             renderPreview={renderPreview}
             disabled={!editorReady}
+            resolveTabName={resolveTabName}
             recentStructures={recentStructures}
             recentStructuresLoading={recentStructuresLoading}
             onOpenRecent={onOpenRecent}

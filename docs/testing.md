@@ -934,19 +934,27 @@ runs the rendered React app.
   (`429` + `retry_after_seconds`), upstream error and offline/abort, plus the
   mocked `<appDataDir>/search-cache.json` file; error fixtures carry only the
   documented `error`/`code`/`retry_after_seconds` fields and never echo query,
-  raw upstream bodies or structures. The suite never downloads models, contacts
-  Hugging Face, PubChem or GitHub, uploads diagnostics, launches a real sidecar
-  or runs ONNX inference; recognition uses deterministic fixtures (a successful
-  `SUCCESS` job with a fixed molfile/SMILES and a `below_threshold: true` 200).
-  When a contract in `docs/planning/contracts.md` §3 or §6 changes, the affected
-  mock and fixture change in the same activity.
+  raw upstream bodies or structures. Tab-naming fixtures cover curated local
+  identities, canonical SMILES/gross-formula/component data,
+  `POST /v2/names/pubchem` found/no-match/timeout/rate-limit/upstream-error/
+  offline responses and the mocked `<appDataDir>/naming-cache.json` file; naming
+  fixtures carry only `smiles:` identities, common names and documented error
+  fields, never documents, images, file paths, logs or secrets. The suite never
+  downloads models, contacts Hugging Face, PubChem or GitHub, uploads
+  diagnostics, launches a real sidecar or runs ONNX inference; recognition uses
+  deterministic fixtures (a successful `SUCCESS` job with a fixed
+  molfile/SMILES and a `below_threshold: true` 200). When a contract in
+  `docs/planning/contracts.md` §3 or §6 changes, the affected mock and fixture
+  change in the same activity.
 - **Coverage.** The suite covers the file workflow (new/open/save/export and
   close guard), the backstage (Welcome/Open/Models/About navigation, recent and
   template surfaces), the About support view (diagnostics copy/save, log
   location/files, recent errors and the prefilled GitHub feedback URL), the
-  Models dialog states, the recognition states above and the molecule search
+  Models dialog states, the recognition states above, the molecule search
   toolbar/dialog (local-first, cached offline, online fallback, disclosure,
-  cache controls, errors and click-to-arm placement).
+  cache controls, errors and click-to-arm placement) and tab naming (layers,
+  layer tooltip, background names, content-change debounce, cached/offline
+  behavior, multi-component descriptor and Save As suggestion).
 - **CI vs manual.** Ubuntu CI installs Chromium explicitly and runs
   `pnpm test:e2e` without adding packaged-app or real-model checks; GitHub-hosted
   Windows CI continues to build the NSIS installer. Packaged-app checks
@@ -980,7 +988,10 @@ Verify-fail → Repair → ready reset, the dialog without a license/source bloc
 the dialog at 1280x800 and 900x600, and the capability update without canvas
 loss),
 "Recognize Molecule end to end" (the in-app `ErrorDialog` for recognition
-failures with no native alert) and "Clean install (B3)" (the payload absence
+failures with no native alert), "Tab naming" (saved filename precedence, curated/
+descriptor/cached/online names and layer tooltip, background all-tab naming,
+content-change debounce, multi-component labels, failure/offline retention and
+Save As suggestion/manual rename) and "Clean install (B3)" (the payload absence
 greps, the packaged sidecar on an empty root through the real
 download/verify/filter/OCSR smoke, and the packaged app's clean app-data Models
 flow).
@@ -1203,6 +1214,116 @@ handling, loosening cache caps/validation, dropping the persistent disclosure,
 requiring a blocking first-use dialog, merging by source/id before InChIKey,
 placing a result by `setMolecule` or creating a new tab, or letting a remote
 failure hide/discard local results must each make a test fail.
+
+### 6.8 Tab naming, curated index, naming cache and Save As suggestion
+
+The US-005 tab-naming contract (`docs/planning/contracts.md` §3.8, §5.2;
+ADR 0020) splits into deterministic sidecar tests, pure Vitest helpers/source
+contracts and mocked Playwright flows. No test contacts PubChem or any real
+host, and no fixture contains documents, images, file paths, logs or secrets.
+
+- **Sidecar name lookup (`src-tauri/sidecar/src/tests/names.rs`).** Endpoint
+  tests use `test_app()` plus a deterministic loopback HTTP stub (or injected
+  client/clock/rate-limit seams) with no real network. Cases:
+  - found returns `200 { identity, source: "pubchem", name }` with the echoed
+    identity and one normalized common/INN name; no match or an upstream "no
+    result" is `200 { identity, source: "pubchem", name: null }`, not an error;
+  - identity validation: missing/empty/non-string/malformed/over-4096-char
+    `identity`, a value without the `smiles:` prefix, malformed JSON or extra
+    request fields are ignored/`400 invalid_identity` without an upstream call;
+  - upstream call sends only the canonical SMILES part of the identity to the
+    fixed PubChem base host with the fixed `User-Agent`/`Accept` headers and no
+    redirects; documents, images, paths and tab names are never sent;
+  - timeout: a stalled upstream maps to `503 timeout` within the 5 s contract
+    using the injected clock/short timeout seam;
+  - rate limit: one in-flight lookup and the 1 s minimum interval produce
+    `429 rate_limited` with rounded `retry_after_seconds` and no upstream
+    request; upstream `429` maps the parsed `Retry-After` (clamped, default 5);
+  - offline/upstream failure: connection refused/unreachable yields
+    `503 unavailable`; upstream 5xx or malformed/unusable body yields
+    `503 upstream_error`;
+  - privacy: captured logs and error bodies never contain the identity/SMILES,
+    upstream URL, raw upstream body, document content, images, paths or secrets;
+    failure logs carry `event=name_lookup_failed` without identity/SMILES;
+  - Indigo/health/models/search routes stay unchanged and work while name
+    lookup fails.
+- **Vitest pure naming modules and contracts (`src/core/tabNaming.test.ts`,
+  `namingCache.test.ts`, `namingScheduler.test.ts`,
+  `src/contracts/tabNamingContracts.test.ts`, plus UI source contracts).**
+  - layer precedence: empty canvas → `Untitled` (no extraction/lookup); saved
+    file/path or imported name wins over all automatic layers and needs no
+    lookup; curated exact identity hit wins over cache/descriptor/online; cached
+    positive wins over descriptor; cached no-match skips online and shows the
+    descriptor; descriptor is the fallback; no candidate cycling/inline rename;
+  - canonical identity and descriptor: `smiles:<canonical SMILES>` prefix and
+    max length; component count from dot-separated canonical components; exact
+    descriptor grammar `C9H8O4` vs `3 structures · C8H10N4O2`; formula from
+    Indigo `gross`; empty/underivable input falls back without inventing
+    chemistry;
+  - shipped curated index: `src/core/commonNames.json` is schema version 1,
+    every entry has a unique valid `smiles:` identity and non-empty name within
+    bounds, exact-match lookup returns the curated name, malformed entries are
+    ignored; source file is read-only data and never written at runtime;
+  - naming cache schema 1: parse/serialize, version/field validation, max 200
+    entries, 262,144-byte cap, identity/name caps, oldest eviction, dedupe by
+    identity; positive and `name: null` no-match entries are stored; timeout/
+    offline/rate-limit/upstream errors are never negative-cached; missing/
+    malformed/oversized input yields empty cache; atomic write failure is
+    non-fatal in-memory fallback and a missing legacy directory is not migrated;
+  - scheduler/debounce: `TAB_NAMING_DEBOUNCE_MS = 500` coalesces rapid content
+    changes, schedules all open tabs from committed `ket`, deduplicates pending
+    lookups by identity, ignores stale results after identity changes, never
+    blocks drawing/saving/switching, and never mutates `path`/`ket`/`dirty`;
+  - naming client adapter with injected fake fetch: posts only
+    `{ identity }` to `/v2/names/pubchem`, trims/validates the identity, 6 s
+    `AbortController` timeout, maps `400`/`429`/`503` `code`/
+    `retry_after_seconds` and offline failures; no Tauri import and no direct
+    PubChem host;
+  - tooltip/layer labels: each supplying layer has a distinct human label
+    (saved file context, curated local common name, cached common name, online
+    common name, local descriptor, `Untitled`), exposed to assistive tech; Save
+    As sanitizer strips filesystem-invalid characters/control chars/trailing
+    dots+spaces, collapses whitespace, falls back to `untitled` and appends
+    `.ket`.
+- **Playwright naming flow (`e2e/tab-naming.spec.ts` with `e2e/support/`).**
+  With mocked Tauri IPC/fs (including `<appDataDir>/naming-cache.json`), mocked
+  `/v2/*` Indigo describe/render fixtures and `POST /v2/names/pubchem`
+  fixtures:
+  - an empty canvas tab reads `Untitled` with the matching tooltip; drawing a
+    curated molecule shows its exact local common/INN name and the curated
+    tooltip layer without calling `/v2/names/pubchem`;
+  - an unknown molecule shows the deterministic local descriptor immediately
+    (including a multi-component `3 structures · <formula>` label), then
+    upgrades to the live online common name when the mocked lookup returns
+    found; the tooltip updates from descriptor to online common name;
+  - a seeded cache serves a cached positive name and a no-match entry offline
+    with no `/v2/names/pubchem` request; a live found/no-match result updates
+    the mocked cache file; timeout, rate-limit, upstream-error and offline
+    fixtures leave the editor interactive and retain the previous automatic
+    name/descriptor without writing a negative entry;
+  - content edits debounce and rename the tab after the debounce; all open tabs
+    (including background tabs) get automatic names; switching tabs never waits
+    and never changes document content/dirty state;
+  - saving/opening a `.ket` file shows its base filename and tooltip layer, and
+    later canvas edits do not rename that tab; Save As on an unsaved tab
+    pre-fills a sanitized `.ket` filename from the current automatic name
+    (editable; edited filename wins after save); there is no inline rename UI or
+    candidate picker;
+  - the `/v2/names/pubchem` request body carries only `smiles:<canonical
+SMILES>` identity (no document content, images, paths, tab names, logs or
+    secrets) and no request ever targets PubChem or GitHub directly; fixtures
+    are updated in the same activity as any contract change (§3.8, §5.2, §6.5
+    drift rule).
+
+**Mutation rule.** Reversing the layer precedence, letting a curated/cached/
+online lookup override a saved filename, inventing a common name or IUPAC name,
+using a non-canonical or non-SMILES identity, dropping the `smiles:` prefix,
+changing descriptor grammar/component counting, sending document content/paths
+in the lookup body, caching timeout/offline/rate-limit errors as no-match,
+missing the debounce or background all-tab scheduling, letting a failed lookup
+clear the previous automatic name/descriptor, blocking drawing/saving/switching
+on naming, adding an inline rename/candidate picker, or changing the Save As
+sanitizer/`.ket` suggestion must each make a test fail.
 
 ---
 

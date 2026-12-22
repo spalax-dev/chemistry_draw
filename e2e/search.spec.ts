@@ -462,7 +462,7 @@ test.describe("search cache controls and errors", () => {
     await drawBond(page);
     await expect.poll(() => editorAtomCount(page)).toBeGreaterThan(0);
     await failedRequest;
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, unsaved changes");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", /, unsaved changes$/);
     expect(nativeDialogs).toEqual([]);
   });
 });
@@ -480,7 +480,7 @@ test.describe("search result placement on the current canvas", () => {
     sidecar.clearRequests();
 
     await expect(documentTabs(page)).toHaveCount(1);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, Name source: Untitled");
 
     await searchToolbarButton(page).click();
     await searchQueryInput(page).fill("aspirin");
@@ -490,7 +490,7 @@ test.describe("search result placement on the current canvas", () => {
 
     await expect(searchDialog(page)).toBeHidden();
     await expect(documentTabs(page)).toHaveCount(1);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, Name source: Untitled");
     expect(await editorAtomCount(page)).toBe(0);
 
     const convertRequests = sidecar
@@ -508,7 +508,7 @@ test.describe("search result placement on the current canvas", () => {
     await page.mouse.click(box.x + 360, box.y + 280);
 
     await expect.poll(() => editorAtomCount(page)).toBe(13);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, unsaved changes");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", /, unsaved changes$/);
     await expect(documentTabs(page)).toHaveCount(1);
     await expect
       .poll(async () => (await readSearchCache(tauri))?.recent[0]?.id ?? null)
@@ -566,7 +566,7 @@ test.describe("search result placement on the current canvas", () => {
     await page.mouse.click(box.x + 360, box.y + 280);
     await expect.poll(() => editorAtomCount(page)).toBe(4);
     await expect(documentTabs(page)).toHaveCount(1);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, unsaved changes");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", /, unsaved changes$/);
   });
 
   test("Escape and opening the backstage cancel an armed result tool without changing the document", async ({
@@ -591,7 +591,7 @@ test.describe("search result placement on the current canvas", () => {
     if (!box) throw new Error("the Ketcher canvas has no bounding box");
     await page.mouse.click(box.x + 360, box.y + 280);
     expect(await editorAtomCount(page)).toBe(0);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, Name source: Untitled");
 
     await searchToolbarButton(page).click();
     await searchQueryInput(page).fill("acetic acid");
@@ -607,7 +607,7 @@ test.describe("search result placement on the current canvas", () => {
     await expect(backstage).toBeHidden();
     await page.mouse.click(box.x + 360, box.y + 280);
     expect(await editorAtomCount(page)).toBe(0);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, Name source: Untitled");
 
     await searchToolbarButton(page).click();
     await searchQueryInput(page).fill("acetic acid");
@@ -622,7 +622,7 @@ test.describe("search result placement on the current canvas", () => {
     await expect(searchDialog(page)).toBeHidden();
     await page.mouse.click(box.x + 360, box.y + 280);
     expect(await editorAtomCount(page)).toBe(0);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, Name source: Untitled");
   });
 
   test("a placement conversion failure shows the in-app error and leaves the document unchanged", async ({
@@ -654,7 +654,7 @@ test.describe("search result placement on the current canvas", () => {
 
     expect(await editorAtomCount(page)).toBe(0);
     await expect(documentTabs(page)).toHaveCount(1);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, Name source: Untitled");
     expect(await readSearchCache(tauri)).toBeNull();
     expect(nativeDialogs).toEqual([]);
   });

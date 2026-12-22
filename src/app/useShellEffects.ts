@@ -4,14 +4,18 @@
  *
  * It owns the tab-set restore, the editor wiring (dirty tracking, debounced
  * per-tab autosave and the close guard), the Ketcher `file-saver` routing and
- * the document shortcut listener. It stores nothing and decides nothing: the
- * state, refs and command handlers are passed in, and the ordering and
- * dependency semantics of every effect are kept identical to the composition
- * that used to inline them. `useAppShell` calls this hook once and returns the
- * view model; `App.tsx` stays a composition root.
+ * the document shortcut listener. The window title mirrors the resolved
+ * automatic/file naming from `namingForTab` and keeps the dirty `*` marker.
+ * Editor changes also commit the active tab's `.ket` after a short debounce
+ * (independent of the 2 s autosave) so the background naming scheduler can
+ * follow canvas content without blocking drawing or saving. It decides nothing
+ * else: the state, refs and command handlers are passed in, and the ordering
+ * and dependency semantics of every effect are kept identical to the
+ * composition that used to inline them. `useAppShell` calls this hook once and
+ * returns the view model; `App.tsx` stays a composition root.
  */
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Ketcher } from "ketcher-core";
@@ -19,11 +23,19 @@ import type { Ketcher } from "ketcher-core";
 import { createAutosaveScheduler, type AutosaveScheduler } from "../core/autosave";
 import { describeError } from "../core/errorText";
 import type { SaveOutcome } from "../core/document";
+import type { ResolvedTabNaming } from "../core/tabNaming";
 import { activeTab, closeTab, updateTab, type TabSet, type TabState } from "../core/tabs";
 import { clearTabSnapshot, writeTabIndex, type RestoredTabSet } from "../services/tabStore";
 import { registerFileSaver, resetFileSaver } from "../services/fileSaver";
 import { highestTabNumber, restoredTabSet, windowTitleTarget } from "../controllers/tabController";
 import { matchShortcut } from "../core/shortcuts";
+
+/**
+ * Short debounce that snapshots the active canvas `.ket` into its tab so the
+ * background naming scheduler (which debounces again by
+ * `TAB_NAMING_DEBOUNCE_MS`) follows drawing without blocking edits or saving.
+ */
+const NAMING_KET_COMMIT_MS = 150;
 
 /** The shared state, refs and handlers the shell effects bind. */
 export interface UseShellEffectsOptions {
@@ -75,6 +87,8 @@ export interface UseShellEffectsOptions {
   fileMenuOpenRef: { current: boolean };
   /** Sets the File popup flag directly. */
   setFileMenuOpen: (open: boolean) => void;
+  /** Resolves the visible name of one tab for the desktop window title. */
+  namingForTab: (tab: TabState) => ResolvedTabNaming;
 }
 
 /**
@@ -111,16 +125,24 @@ export function useShellEffects({
   dialogOpenRef,
   fileMenuOpenRef,
   setFileMenuOpen,
+  namingForTab,
 }: UseShellEffectsOptions): void {
+  // The close listener is registered once; a ref keeps it on the latest
+  // handler (whose naming/dialog copy updates as automatic names resolve).
+  const handleCloseRequestRef = useRef(handleCloseRequest);
+  useEffect(() => {
+    handleCloseRequestRef.current = handleCloseRequest;
+  }, [handleCloseRequest]);
+
   // Window title mirrors the active tab and keeps `tabTitle`'s dirty marker;
   // only the desktop shell writes it (see `controllers/tabController.ts`).
   useEffect(() => {
-    const title = windowTitleTarget(tabSet, isTauri());
+    const title = windowTitleTarget(tabSet, isTauri(), (tab) => namingForTab(tab).name);
     if (title === null) return;
     getCurrentWindow()
       .setTitle(title)
       .catch((error) => console.warn("[zuro] could not set the window title:", error));
-  }, [tabSet]);
+  }, [tabSet, namingForTab]);
 
   // Restore the tab set silently once the editor exists, then show its content.
   useEffect(() => {
@@ -203,6 +225,14 @@ export function useShellEffects({
       : null;
     schedulerRef.current = scheduler;
 
+    let namingCommitTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearNamingCommit = () => {
+      if (namingCommitTimer !== null) {
+        clearTimeout(namingCommitTimer);
+        namingCommitTimer = null;
+      }
+    };
+
     const onChange = () => {
       // A programmatic load is not a user edit: never dirty the incoming tab.
       if (loadingRef.current) return;
@@ -210,6 +240,29 @@ export function useShellEffects({
 
       const tab = activeTab(tabsRef.current);
       if (!tab.dirty) setTabs(updateTab(tabsRef.current, tab.id, { dirty: true }));
+
+      // Snapshot the canvas after a short idle so automatic naming follows the
+      // new committed content; the naming scheduler applies its own 500 ms
+      // debounce and never blocks drawing or saving.
+      clearNamingCommit();
+      const tabId = tab.id;
+      namingCommitTimer = setTimeout(() => {
+        namingCommitTimer = null;
+        if (loadingRef.current) return;
+        void (async () => {
+          try {
+            const ket = await ketcher.getKet();
+            if (loadingRef.current) return;
+            const current = tabsRef.current;
+            if (current.activeId !== tabId) return;
+            const target = current.tabs.find((entry) => entry.id === tabId);
+            if (target === undefined || target.ket === ket) return;
+            setTabs(updateTab(current, tabId, { ket }));
+          } catch {
+            // A naming content snapshot failure never blocks or dirties the editor.
+          }
+        })();
+      }, NAMING_KET_COMMIT_MS);
     };
 
     ketcher.changeEvent.add(onChange);
@@ -220,7 +273,7 @@ export function useShellEffects({
 
     if (desktop) {
       void getCurrentWindow()
-        .onCloseRequested(handleCloseRequest)
+        .onCloseRequested((event) => handleCloseRequestRef.current(event))
         .then((stop) => {
           if (cancelled) stop();
           else unlisten = stop;
@@ -230,21 +283,13 @@ export function useShellEffects({
 
     return () => {
       cancelled = true;
+      clearNamingCommit();
       scheduler?.stop();
       schedulerRef.current = null;
       ketcher.changeEvent.remove(onChange);
       unlisten?.();
     };
-  }, [
-    ready,
-    handleCloseRequest,
-    flushActiveTab,
-    setTabs,
-    tabsRef,
-    ketcherRef,
-    loadingRef,
-    schedulerRef,
-  ]);
+  }, [ready, flushActiveTab, setTabs, tabsRef, ketcherRef, loadingRef, schedulerRef]);
 
   // Ketcher's native Save As and image save call the aliased `file-saver`;
   // this handler routes the blob once the editor is ready.
