@@ -60,11 +60,15 @@ was not written first (or is too weak) — rewrite it.
 - **Naming**: `test_<unit>_<behavior>_<condition>` — the name states the
   contract (e.g. `corrupted_molfile_returns_400`).
 - **Frontend unit tests** live next to their module as
-  `src/<module>.test.ts` (Vitest) and cover pure helpers and constants only; see
-  §6.1.
+  `src/<module>.test.ts` (or `src/core/<module>.test.ts`) (Vitest) and cover
+  pure helpers and constants only; see §6.1.
+- **Host Rust tests** live in `src-tauri/tests/<domain>.rs` (for example
+  `app_data_migration.rs`, `support.rs`) and cover pure host helpers and
+  lifecycle logic without launching Tauri.
 - **Browser UI integration tests** live in `e2e/` as Playwright specs
   (`e2e/*.spec.ts`) with mocked boundary support in `e2e/support/`; they cover
-  rendered workflows against the Vite dev server, not pure helpers. See §6.3.
+  rendered workflows against the Vite dev server, not pure helpers. See §6.3
+  and §6.6.
 
 ---
 
@@ -921,16 +925,21 @@ runs the rendered React app.
   branches.
 - **Fixture contract.** Model setup and recognition states are deterministic
   fixtures: model missing, downloading, verifying, ready, verify-corrupt,
-  recognition success, `below_threshold`, failure/503 and offline/timeout. The
-  suite never downloads models, contacts Hugging Face, launches a real sidecar
-  or runs ONNX inference; recognition uses deterministic fixtures (a successful
-  `SUCCESS` job with a fixed molfile/SMILES and a `below_threshold: true` 200).
-  When a contract in `docs/planning/contracts.md` §3 or §6 changes, the
-  affected mock and fixture change in the same activity.
+  recognition success, `below_threshold`, failure/503 and offline/timeout. Support
+  fixtures cover `support_info`/`log_dir` (log directory and base file names, no
+  log contents), `/v2/info`/`/v2/health`/`/v2/models` snapshots and opener
+  recording for the feedback URL; no fixture contains secrets, images, documents
+  or raw document content. The suite never downloads models, contacts Hugging
+  Face or GitHub, uploads diagnostics, launches a real sidecar or runs ONNX
+  inference; recognition uses deterministic fixtures (a successful `SUCCESS` job
+  with a fixed molfile/SMILES and a `below_threshold: true` 200). When a contract
+  in `docs/planning/contracts.md` §3 or §6 changes, the affected mock and fixture
+  change in the same activity.
 - **Coverage.** The suite covers the file workflow (new/open/save/export and
   close guard), the backstage (Welcome/Open/Models/About navigation, recent and
-  template surfaces), the Models dialog states and the recognition states
-  above.
+  template surfaces), the About support view (diagnostics copy/save, log
+  location/files, recent errors and the prefilled GitHub feedback URL), the
+  Models dialog states and the recognition states above.
 - **CI vs manual.** Ubuntu CI installs Chromium explicitly and runs
   `pnpm test:e2e` without adding packaged-app or real-model checks; GitHub-hosted
   Windows CI continues to build the NSIS installer. Packaged-app checks
@@ -1028,6 +1037,78 @@ The benchmark run itself is not CI: it is the gated manual procedure in
 The committed report is `docs/benchmarks/model-parity.md` §4; unit tests never
 read the external datasets. The reference-shaped fixtures (166/228, 210/292,
 121/300, 299/300) pin the metric function, not the benchmark result.
+
+### 6.6 Support diagnostics, feedback and logging
+
+The support contract (`docs/planning/contracts.md` §6.6, ADR 0018) splits into
+pure helpers, thin adapters, host/sidecar tests and Playwright UI coverage. No
+test uses a real GitHub request, a real upload, a real sidecar, real documents
+or secrets.
+
+- **Pure frontend helpers (Vitest).** `src/core/diagnostics.test.ts` covers
+  `src/core/diagnostics.ts`: the schema-version-1 shape (app/OS/runtime, sidecar
+  port/info/health, model status, log dir/files, recent errors), null/empty
+  fallbacks when support info or endpoints are unavailable, exact `generated_at`
+  with an injected clock, newest-first capped-at-20 recent-error buffer with
+  scrubbed/truncated messages, and redaction. The redaction tests feed sensitive
+  keys (`token`, `password`, `secret`, `authorization`, `cookie`, `api_key`,
+  `session`), image data URLs/base64, `.ket`/Molfile/SMILES/InChI/SDF strings
+  and document title/path fields and assert none survive serialization; a
+  message longer than 500 characters is truncated. Falling back to
+  `JSON.stringify` shape must keep the whitelisted fields only. The save
+  suggestion is `zuro-diagnostics.json`; no test permits a network call or
+  automatic upload.
+- **Feedback URL builder (Vitest).** `src/core/feedback.test.ts` covers
+  `src/core/feedback.ts`: the exact base
+  `https://github.com/spalax-dev/chemistry_draw/issues/new`, `title` then
+  `body` query-encoded with `URLSearchParams` (spaces, newlines, Unicode and
+  empty values), no other query/fragment, and a privacy test proving logs,
+  diagnostics JSON, image data URLs, document content and secret-looking text
+  are only present if the user typed them—the builder adds nothing. No backend
+  or fetch is called.
+- **Logging / recent errors.** `src/services/logging.ts` stays a thin Tauri
+  adapter; pure formatting/scrubbing and the recent-error buffer live in
+  `src/core/diagnostics.ts`, so Vitest does not mock Tauri. Existing source tags
+  (`[zuro]`, `[frontend]`, `indigo-server`) and `[frontend] session start`
+  remain, and structured `event=<name>`/`key=value` fields are asserted. The
+  Playwright suite asserts forwarded `plugin:log|log` entries from the mocked
+  Tauri boundary (session start, structured lifecycle/error events) and that the
+  About recent-errors list shows the deterministic scrubbed entry; a test that
+  injects a secret or document text into a frontend error must not find it in
+  any log or diagnostics output.
+- **Host and sidecar Rust tests.**
+  - `src-tauri/tests/support.rs` covers `src-tauri/src/support.rs`: `support_info`
+    returns app version, OS/arch/runtime fields, log directory and existing log
+    file base names (newest first, no paths), `log_dir` remains valid, a missing
+    log directory yields `null` + `[]`, and the helper never reads log contents.
+    A rotation guard asserts the host log plugin configuration stays 2,000,000
+    bytes × 5 files (`KeepSome(5)`), matching the documented location/rotation.
+  - `src-tauri/sidecar/src/tests/support.rs` (with
+    `src-tauri/sidecar/src/observability.rs`) covers the shared event/scrub
+    helper and structured event coverage for startup, model state/download
+    transitions and recent errors: required `event`/fields are present, long
+    messages truncate at 500 characters, and secret/image/document payloads are
+    absent. Existing health/info tests still pin `/v2/health` and `/v2/info`
+    shapes (the support summary consumes them without adding sidecar routes).
+- **Playwright About/support flow (`e2e/support.spec.ts`).** With mocked Tauri
+  IPC (`support_info`, `log_dir`, opener, dialog save/fs, log) and mocked
+  `/v2/*`, the spec opens Backstage → About and asserts the deterministic
+  app/OS/runtime versions, sidecar port/health/info, model state, log
+  location/files and recent errors; **Copy JSON** produces the schema-version-1
+  JSON and **Save JSON** uses the save dialog/in-memory file (or browser
+  fallback) with a `.json` path and redacted content; the feedback form calls
+  `plugin:opener|open_url` with the fixed GitHub new-issue URL carrying only the
+  encoded user text, never logs/diagnostics/images/document content/secrets;
+  and no request reaches GitHub or any unexpected host. Real packaged host log
+  rotation, OS log paths and the native save dialog stay manual/gated in
+  `docs/verification.md` §2.
+
+**Mutation rule.** Dropping a whitelisted diagnostics field, defaulting an
+unavailable endpoint to fabricated data, omitting a redaction key or the 500-char
+cap, letting any secret/image/document payload through, changing the feedback
+repository or adding automatic payload parameters, dropping `event=...` fields
+or the rotation constants, or sending a network request on diagnostics/feedback
+must each make a corresponding test fail.
 
 ---
 

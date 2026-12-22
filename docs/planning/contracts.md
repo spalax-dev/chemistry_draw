@@ -7,35 +7,41 @@
 >
 > **Reconstructed from the code and the existing docs on 2026-11-21.** Updated
 > for the US-01 port of the `main` 0.1.8 backstage/file workflow (ADR 0009) and
-> for the US-002 Zuro identity contract (ADR 0016) and for the US-001
-> Playwright test boundary (ADR 0017); the sidecar and model contracts are
-> unchanged apart from the identity migration and storage keys.
+> for the US-002 Zuro identity contract (ADR 0016), for the US-001 Playwright
+> test boundary (ADR 0017) and for the US-003 privacy-safe support diagnostics,
+> feedback and structured logging contract (ADR 0018); the sidecar and model
+> contracts are unchanged apart from the identity migration, storage keys and
+> the support command/log privacy rules.
 >
 > Sources: `docs/architecture.md` §5 (backstage, tabs, documents), §6 (API
-> surface), §7 (ONNX and models) and §8–§9 (native libraries and packaging);
-> `main`'s `docs/architecture.md` §5 for the workflow contract it contributed;
-> `docs/conventions.md` §8–§12; `docs/testing.md`; `src-tauri/sidecar/src/lib.rs`
-> and `error.rs` for the routes and the error mapping. Where a document and the
-> code disagree, the code wins for facts and the user wins for intent.
+> surface), §7 (ONNX and models), §8–§9 (native libraries and packaging) and §10
+> (observability); `main`'s `docs/architecture.md` §5 for the workflow contract
+> it contributed; `docs/conventions.md` §8–§12; `docs/testing.md`;
+> `src-tauri/sidecar/src/lib.rs` and `error.rs` for the routes and the error
+> mapping. Where a document and the code disagree, the code wins for facts and
+> the user wins for intent.
 
 ## 1. Contract inventory
 
-| Contract                   | Producer                       | Consumer                         | Transport                                                                       | Version             |
-| -------------------------- | ------------------------------ | -------------------------------- | ------------------------------------------------------------------------------- | ------------------- |
-| Sidecar HTTP API           | `indigo-server`                | Ketcher webview; support tooling | HTTP/1.1 on `127.0.0.1:<port>`                                                  | `/v2`               |
-| Model catalog and manifest | Sidecar (compiled + generated) | Sidecar registry; setup UI       | Embedded JSON + `<model root>/manifest.json`                                    | schema 1            |
-| Ketcher job protocol       | Sidecar (shim)                 | Ketcher `RemoteStructService`    | HTTP POST + poll (`/v2/imago/uploads`)                                          | Ketcher 3.21        |
-| Tauri IPC commands         | Tauri host                     | Ketcher webview                  | `invoke` over Tauri IPC                                                         | Tauri v2            |
-| Host ↔ sidecar process     | Tauri host                     | `indigo-server`                  | Spawn, environment, stdout, stdin                                               | —                   |
-| Sidecar ↔ Indigo           | `libindigo` / renderer         | `ffi/`                           | C ABI                                                                           | Indigo platform pin |
-| Sidecar ↔ ONNX Runtime     | ONNX Runtime 1.31.0            | `service/ml/` through `ort`      | Dynamic library load (`ORT_DYLIB_PATH`)                                         | `api-31`            |
-| Model download             | Hugging Face                   | Sidecar downloader               | HTTPS GET with `Range`                                                          | pinned by catalog   |
-| Document format            | Ketcher                        | User, fs plugin, tabs            | `.ket` (UTF-8 JSON), one per tab                                                | Ketcher-owned       |
-| Tab workspace              | Ketcher webview                | User; File menu; backstage       | Tab strip + one mounted editor                                                  | 1.x                 |
-| Recovery snapshots         | Ketcher webview                | Next launch                      | `<appDataDir>/recovery/tabs/` files under `dev.spalax.zuro`                     | 1.x                 |
-| Recent documents list      | Ketcher webview                | File menu; backstage Open        | `localStorage["zuro.recent"]` JSON array                                        | —                   |
-| App-data identity          | Tauri host + webview           | Next launch; model store         | `<app_data>` for `dev.spalax.zuro`; legacy `dev.spalax.ChemistryDraw` migration | ADR 0016            |
-| Playwright test boundary   | `e2e/support/` mocks           | Zuro webview under Vite dev      | Mocked Tauri IPC + intercepted `/v2/*` HTTP                                     | ADR 0017            |
+| Contract                    | Producer                         | Consumer                                 | Transport                                                                       | Version             |
+| --------------------------- | -------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------- | ------------------- |
+| Sidecar HTTP API            | `indigo-server`                  | Ketcher webview; support tooling         | HTTP/1.1 on `127.0.0.1:<port>`                                                  | `/v2`               |
+| Model catalog and manifest  | Sidecar (compiled + generated)   | Sidecar registry; setup UI               | Embedded JSON + `<model root>/manifest.json`                                    | schema 1            |
+| Ketcher job protocol        | Sidecar (shim)                   | Ketcher `RemoteStructService`            | HTTP POST + poll (`/v2/imago/uploads`)                                          | Ketcher 3.21        |
+| Tauri IPC commands          | Tauri host                       | Ketcher webview                          | `invoke` over Tauri IPC                                                         | Tauri v2            |
+| Host ↔ sidecar process      | Tauri host                       | `indigo-server`                          | Spawn, environment, stdout, stdin                                               | —                   |
+| Sidecar ↔ Indigo            | `libindigo` / renderer           | `ffi/`                                   | C ABI                                                                           | Indigo platform pin |
+| Sidecar ↔ ONNX Runtime      | ONNX Runtime 1.31.0              | `service/ml/` through `ort`              | Dynamic library load (`ORT_DYLIB_PATH`)                                         | `api-31`            |
+| Model download              | Hugging Face                     | Sidecar downloader                       | HTTPS GET with `Range`                                                          | pinned by catalog   |
+| Document format             | Ketcher                          | User, fs plugin, tabs                    | `.ket` (UTF-8 JSON), one per tab                                                | Ketcher-owned       |
+| Tab workspace               | Ketcher webview                  | User; File menu; backstage               | Tab strip + one mounted editor                                                  | 1.x                 |
+| Recovery snapshots          | Ketcher webview                  | Next launch                              | `<appDataDir>/recovery/tabs/` files under `dev.spalax.zuro`                     | 1.x                 |
+| Recent documents list       | Ketcher webview                  | File menu; backstage Open                | `localStorage["zuro.recent"]` JSON array                                        | —                   |
+| App-data identity           | Tauri host + webview             | Next launch; model store                 | `<app_data>` for `dev.spalax.zuro`; legacy `dev.spalax.ChemistryDraw` migration | ADR 0016            |
+| Playwright test boundary    | `e2e/support/` mocks             | Zuro webview under Vite dev              | Mocked Tauri IPC + intercepted `/v2/*` HTTP                                     | ADR 0017            |
+| Support diagnostics summary | Webview support snapshot builder | Backstage About support view; saved JSON | In-memory JSON (`schema_version: 1`), saved/copied manually                     | ADR 0018            |
+| Feedback issue link         | Webview feedback URL builder     | System browser (GitHub)                  | HTTPS URL opened by the user; no app network or backend                         | ADR 0018            |
+| Structured log events       | Host, sidecar and frontend       | Rotating log file; support flow          | Tagged `key=value` text lines in `<appDataDir>/logs/zuro.log`                   | ADR 0018            |
 
 A contract without a consumer is not a contract; delete it.
 
@@ -81,6 +87,10 @@ above show the shape; a clean install answers `[]` and may report no model ids.
 required artifact files exist; a parsed manifest is authoritative, otherwise the
 active catalog supplies the ids. `onnxruntime_version` names the API generation
 `ort` targets, not the binary's patch version.
+
+The support diagnostics summary (§6.6) reads `/v2/info`, `/v2/health` and
+`/v2/models` as documented; US-003 adds no sidecar route or health field. The
+health body contains no secrets, images or document content.
 
 ### 3.2 Indigo routes
 
@@ -485,7 +495,11 @@ ADR 0009. The rules that must not be broken are:
     real dialog above the overlay, and it never renders a fake model list or a
     mock counter.
   - **About** — app/Ketcher/React versions, Indigo version and sidecar port,
-    platform, runtime and license links.
+    platform, runtime and license links, plus the support block (ADR 0018):
+    local-only diagnostics JSON with copy/save, log location/files, recent
+    errors and the feedback form that opens a prefilled GitHub issue. The app
+    never uploads the diagnostics or attaches logs/images/document content
+    automatically; see §6.6.
 - **File menu:** New, Open…, Import…, Save, Save As…, Export… and up to 10
   recent documents. Ketcher's native Save As is hidden (it defaults to Molfile);
   native Open stays visible as "load into the current canvas". The app's
@@ -521,12 +535,15 @@ ADR 0009. The rules that must not be broken are:
 
 ### 6.1 Tauri commands
 
-| Command       | Request | Response         | Contract                                                             |
-| ------------- | ------- | ---------------- | -------------------------------------------------------------------- |
-| `indigo_port` | none    | number (`u16`)   | The port the sidecar reported; the webview builds `api_path` from it |
-| `log_dir`     | none    | string or `null` | The app log directory, for support workflows                         |
+| Command        | Request | Response         | Contract                                                                                                       |
+| -------------- | ------- | ---------------- | -------------------------------------------------------------------------------------------------------------- |
+| `indigo_port`  | none    | number (`u16`)   | The port the sidecar reported; the webview builds `api_path` from it                                           |
+| `log_dir`      | none    | string or `null` | The app log directory, for support workflows                                                                   |
+| `support_info` | none    | JSON object      | App/OS/runtime versions, log directory and existing log file names (base names only); no log contents (§6.6.1) |
 
-These are the only custom commands. Everything else goes through plugins.
+These are the only custom commands. Everything else goes through plugins. The
+support commands are additive and read-only; they grant no new capability and
+never read log contents.
 
 ### 6.2 Capabilities
 
@@ -582,22 +599,221 @@ app, a real sidecar, the user's filesystem or the network.
 - **Mocked boundaries:** `e2e/support/` replaces only the webview boundary:
   Tauri IPC (dialog `open`/`save`, fs `readTextFile`/`writeTextFile`/`readFile`/
   `writeFile`/`mkdir`/`rename`/`remove`/`stat`/`exists`, window destroy/title,
-  log, opener and the `indigo_port` host command) and `/v2/*` HTTP route
-  interception. Production code contains no test-only branches.
+  log, opener, the `support_info`/`log_dir` support commands and the
+  `indigo_port` host command) and `/v2/*` HTTP route interception. Production
+  code contains no test-only branches.
 - **Fixture contract:** mocked `/v2/info`, `/v2/health`, `/v2/models`,
   `/v2/imago/uploads` and recognition responses use the documented shapes in §3
   and §4. Model and recognition states are deterministic fixtures: model
   missing, downloading, verifying, ready, verify-corrupt, recognition success,
-  `below_threshold`, failure/503 and offline/timeout. Automated tests never
-  download models, contact Hugging Face or run ONNX inference.
+  `below_threshold`, failure/503 and offline/timeout. Support fixtures provide a
+  deterministic `support_info`/`log_dir` (log directory and base file names, no
+  log contents), `/v2/info`/`/v2/health`/`/v2/models` snapshots and opener
+  recording for the feedback URL; no fixture contains secrets, images,
+  documents or raw document content. Automated tests never download models,
+  contact Hugging Face or GitHub, upload diagnostics or run ONNX inference.
 - **Drift rule:** when a contract in §3 or §6 changes, the affected e2e mock and
   fixture change in the same activity. The real boundary remains covered by the
   sidecar suite, packaging contract tests and the manual/packaged checks.
-- **Scope split:** the file workflow, backstage, Models dialog and the
-  recognition states above are automated. Packaged-app checks (installer,
-  first-run, real sidecar, real model download/verify/repair/recognition,
-  uninstall) and one real-model smoke stay manual or gated; Windows and Linux VM
-  validation is user-run with evidence in `docs/harness/manual-checklist.md`.
+- **Scope split:** the file workflow, backstage, Models dialog, the support
+  About view (diagnostics copy/save, log location/files, recent errors and the
+  feedback prefilled URL) and the recognition states above are automated.
+  Packaged-app checks (installer, first-run, real sidecar, real model
+  download/verify/repair/recognition, uninstall) and one real-model smoke stay
+  manual or gated; Windows and Linux VM validation is user-run with evidence in
+  `docs/harness/manual-checklist.md`.
+
+### 6.6 Support diagnostics, feedback and log privacy
+
+The support surface (ADR 0018) is local-only and lives in the backstage
+**About** pane. It never uploads automatically and never includes secrets,
+images or document content.
+
+#### 6.6.1 Host `support_info` command
+
+`support_info` is an additive, read-only Tauri IPC command; `log_dir` remains
+available. It resolves paths and lists metadata only, grants no new capability
+or filesystem scope, and never reads or returns log contents.
+
+```json
+{
+  "app_version": "0.1.8",
+  "os": "Linux",
+  "os_version": "6.x",
+  "arch": "x86_64",
+  "runtime": "Tauri v2",
+  "log_dir": "/home/user/.local/share/dev.spalax.zuro/logs",
+  "log_files": ["zuro.log"]
+}
+```
+
+- `app_version`, `os`, `os_version`, `arch` and `runtime` are strings (`os`,
+  `os_version`, `arch` and `runtime` are `null` when the host cannot resolve
+  them); `log_dir` is a string or `null` when the app log directory cannot be
+  resolved.
+- `log_files` contains base names only, ordered newest first (mtime, then name);
+  `[]` when the log directory is missing or empty. It never reads log contents.
+- Unknown fields are additive; a consumer ignores them. OS/version/runtime
+  fields are descriptive strings, not a new platform contract.
+
+#### 6.6.2 Diagnostics summary JSON
+
+The webview builds this summary in memory from `support_info`, `/v2/info`,
+`/v2/health`, `/v2/models` and the recent-error buffer. Schema version 1 is
+stable; additive fields are allowed, while removing/renaming a field or
+changing the excluded-data rule is breaking and needs a new schema version and
+ADR.
+
+```json
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-21T12:34:56.000Z",
+  "app": { "name": "Zuro", "version": "0.1.8" },
+  "os": { "platform": "Linux", "version": "6.x", "arch": "x86_64" },
+  "runtime": {
+    "kind": "desktop",
+    "label": "Desktop (Tauri)",
+    "user_agent": "Mozilla/5.0 ...",
+    "ketcher": "3.21.0",
+    "react": "18.3.1"
+  },
+  "sidecar": {
+    "port": 9321,
+    "info": {
+      "indigo_version": "1.49.0",
+      "api_path": "http://127.0.0.1:9321/v2",
+      "imago_versions": ["local-ocsr"]
+    },
+    "health": {
+      "status": "ok",
+      "version": "0.1.8",
+      "pid": 1234,
+      "port": 9321,
+      "uptime_seconds": 42,
+      "indigo_version": "1.49.0",
+      "onnxruntime_version": "onnxruntime api 1.31.x (ort 2.0.0-rc.15)",
+      "models": ["image-classifier@Iagea/d21f4cb"]
+    }
+  },
+  "models": {
+    "ready": true,
+    "manifest_present": true,
+    "catalog_version": 1,
+    "installed_catalog_version": 1,
+    "update_available": false,
+    "installed_bytes": 323987190,
+    "total_bytes": 323987190,
+    "download": {
+      "state": "idle",
+      "downloaded_bytes": 0,
+      "total_bytes": 323987190,
+      "current_file": null,
+      "error": null
+    },
+    "models": [
+      {
+        "key": "image-classifier",
+        "id": "image-classifier@Iagea/d21f4cb",
+        "version": "Iagea/d21f4cb",
+        "installed": true,
+        "missing": []
+      }
+    ]
+  },
+  "log": {
+    "dir": "/home/user/.local/share/dev.spalax.zuro/logs",
+    "files": ["zuro.log"]
+  },
+  "recent_errors": [
+    {
+      "timestamp": "2026-12-21T12:34:00.000Z",
+      "source": "frontend",
+      "level": "error",
+      "message": "The chemistry server stopped unexpectedly. Restart the app."
+    }
+  ]
+}
+```
+
+- Fields that cannot be read are `null` (or `[]` for list fields): top-level
+  `os`, `sidecar.info`, `sidecar.health` and `models` are `null` when
+  unavailable, string fields inside them are `null` when unknown, `log.dir` is
+  `null` and `log.files` is `[]` when the host cannot resolve the directory.
+  `runtime.kind` is `"desktop"` in Tauri and `"browser"` in the browser
+  fallback.
+- `sidecar.info` and `sidecar.health` carry only the documented fields shown
+  above (the `/v2/info` and `/v2/health` bodies; unknown future fields are
+  dropped). `models` carries the documented `/v2/models` status fields above
+  (`download.current_file` stays catalog-relative).
+- `recent_errors` is the in-app bounded buffer, newest first, capped at **20**
+  entries. Each entry is `{ timestamp, source, level, message }`: ISO-8601 UTC
+  timestamp, `source` in `frontend | host | sidecar` (`frontend` today, since
+  host/sidecar errors are in the log files), `level` in `warn | error`, and a
+  scrubbed message truncated to at most 500 characters. The buffer clears on
+  reload.
+- **Redaction and exclusions:** the summary must not contain secrets,
+  credentials/tokens/passwords/cookies/authorization headers, API keys,
+  environment-variable dumps, image bytes/base64/data URLs, uploaded files,
+  `.ket`/Molfile/SMILES/InChI/SDF document content, tab titles/paths or
+  recent-document lists. It contains log location and file names only, never
+  raw log contents. Any object key matching
+  `(?i)(secret|token|password|passwd|credential|authorization|cookie|api[-_]?key|session)`
+  is replaced with `"[redacted]"` before serialization; string values that look
+  like image data URLs or raw structures are likewise excluded/scrubbed. The
+  summary builder reads only the whitelisted fields above plus the scrubbed
+  error buffer.
+- **Manual export only:** **Copy JSON** copies the pretty-printed JSON;
+  **Save JSON** opens the existing save dialog with a `zuro-diagnostics.json`
+  suggestion (browser fallback downloads it) and writes UTF-8 JSON. There is no
+  automatic save, upload, telemetry or network request; the user attaches the
+  file and logs manually.
+
+#### 6.6.3 Feedback GitHub URL and flow
+
+- The feedback form opens the system browser through the existing opener
+  (`plugin-opener` `open_url`; outside Tauri a normal browser tab) at
+  `https://github.com/spalax-dev/chemistry_draw/issues/new`.
+- The URL carries exactly `title` and `body` as query parameters, in that
+  order, built with `URLSearchParams` from the user-entered form text only:
+  `<base>?title=<encoded>&body=<encoded>` (empty values become empty
+  parameters). No other query parameters, fragment, logs, diagnostics JSON,
+  attachments, images, document content or secrets are appended.
+- The app sends no network request and has no feedback backend; the user
+  reviews the prefilled GitHub page and submits it manually. The fixed
+  `spalax-dev/chemistry_draw` repository URL is the existing external URL
+  preserved by ADR 0016.
+
+#### 6.6.4 Structured log events, location and rotation
+
+- **Location and rotation unchanged:** the app log directory from Tauri/`support_info`,
+  file `zuro.log`; Linux
+  `~/.local/share/dev.spalax.zuro/logs/zuro.log`, Windows
+  `%LOCALAPPDATA%\dev.spalax.zuro\logs\zuro.log`, other platforms per the OS
+  app-log convention. `tauri-plugin-log` keeps the last **5** files at
+  **2,000,000 bytes** each, plus stdout; the host forwards sidecar
+  stdout/stderr line by line with ANSI stripped and the `indigo-server` target.
+- **Line format:** existing source tags (`[zuro]`, `[frontend]`,
+  `indigo-server`) and readable messages stay (for example
+  `[frontend] session start`), and lifecycle, model-state and error lines append
+  stable `event=<name>` plus `key=value` fields. Fields requiring whitespace are
+  quoted/encoded; a line stays single-line.
+- **Required event coverage:** at minimum
+  - host/frontend/sidecar startup and shutdown (`app_start`, `session_start`,
+    sidecar startup with `port` and `version`);
+  - sidecar spawn/ready/exit and host panics (`sidecar_spawn`, `sidecar_ready`,
+    `sidecar_exit` with code/signal, `panic` with file:line:column);
+  - model state and model-store transitions (`model_state` with `state`,
+    `ready`, `installed_bytes`, `total_bytes`; download start/complete/fail/
+    cancel with the same counters and a scrubbed error);
+  - recent warn/error events with `event=error`, a `component` (host, frontend,
+    transport, recognition, ml or ffi) and a scrubbed `message`.
+- **No sensitive content:** logs never include secrets/credentials/tokens/
+  authorization headers/cookies/environment dumps, image bytes/base64/data
+  URLs, or raw document content (`.ket`, Molfile, SMILES, InChI, SDF). The
+  shared scrub helper in the host/sidecar/frontend logging paths redacts
+  sensitive keys and truncates long messages to 500 characters; document
+  paths/titles are avoided except where a path is required for an actionable
+  file-system error.
 
 ## 7. Compatibility rules
 
@@ -647,6 +863,14 @@ app, a real sidecar, the user's filesystem or the network.
   against `src/ui/tokens.ts`, `src/ui/paletteCss.ts`, `src/ui/overrides.css`,
   the About sources, the legacy app-data migration and the recent-list
   fallback.
+- **Support diagnostics, feedback and log privacy:** owned by the support
+  contract (`docs/planning/adr/0018-privacy-safe-support-diagnostics.md`); a
+  change is reviewed against `src/core/diagnostics.ts`, `src/core/feedback.ts`,
+  `src/services/support.ts`, `src/services/logging.ts`,
+  `src/ui/backstage/AboutSection.tsx`, `src/ui/backstage/SupportSection.tsx`,
+  `src-tauri/src/support.rs`, the sidecar observability helper, their suites
+  and the Playwright support fixtures. A change to the excluded-data or
+  manual-attachment rule needs a new ADR/schema version.
 
 ## 9. Open questions
 

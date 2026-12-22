@@ -13,10 +13,13 @@ System_Ext(host_libs, "Host font and image libraries", "fontconfig, freetype, ex
 
 System_Ext(huggingface, "Hugging Face model repository", "spalax-dev/chemistry-draw-ocsr (URL unchanged): classifier, OCSR encoder and decoder, vocabulary")
 
-Rel(user, zuro, "Draws, saves, exports, recognizes")
+System_Ext(github_issues, "GitHub issue tracker", "spalax-dev/chemistry_draw: prefilled feedback issue reviewed and submitted by the user in the browser")
+
+Rel(user, zuro, "Draws, saves, exports, recognizes, views support diagnostics")
 Rel(zuro, os_runtime, "Uses window, WebView, dialogs, files and logs")
 Rel(zuro, host_libs, "Renders images with", "dynamic linking")
 Rel(zuro, huggingface, "Downloads pinned model artifacts on request", "HTTPS")
+Rel(user, github_issues, "Reviews and submits prefilled feedback issue opened from About", "Browser; no automatic upload")
 
 note right of zuro
   Unofficial packaging of Ketcher (EPAM, Apache 2.0), not an EPAM product.
