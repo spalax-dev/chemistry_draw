@@ -1,10 +1,12 @@
-// Contract tests for the committed Playwright harness (US-001, ACT-02, ADR 0017).
+// Contract tests for the committed Playwright harness (US-001, ACT-02, ADR 0017;
+// responsive matrix extensions from US-006, ACT-02, ADR 0021).
 //
 // The browser integration suite is configuration plus boundary mocks, so these
 // tests read the real files and pin the approved shape: a pinned dependency in
-// package.json and the lockfile, a single Chromium project against the Vite dev
-// server, deterministic failure artifacts, and Tauri/sidecar mocks that cover
-// the documented boundary commands and routes. They never launch Playwright,
+// package.json and the lockfile, a default Chromium project against the Vite
+// dev server, responsive viewport-matrix projects scoped to the matrix spec,
+// deterministic failure artifacts, and Tauri/sidecar mocks that cover the
+// documented boundary commands and routes. They never launch Playwright,
 // install browsers, contact the network or touch the real filesystem.
 
 import assert from "node:assert/strict";
@@ -69,7 +71,7 @@ test("pnpm-lock.yaml records the pinned Playwright version", () => {
   assert.match(lock, new RegExp(`'@playwright/test@${escaped}`), "the Playwright package entry");
 });
 
-test("playwright.config.ts runs one deterministic Chromium project against the Vite dev server", () => {
+test("playwright.config.ts runs deterministic Chromium default and responsive matrix projects against the Vite dev server", () => {
   const config = read("playwright.config.ts");
 
   assert.match(config, /testDir:\s*"\.?\/?e2e"/);
@@ -86,6 +88,13 @@ test("playwright.config.ts runs one deterministic Chromium project against the V
   assert.match(config, /video:\s*"retain-on-failure"/);
   assert.match(config, /retries:\s*0/);
   assert.match(config, /outputDir:\s*"build\/playwright-results"/);
+  // The default 1280x800 project stays and the responsive matrix projects are
+  // derived from the shared reference viewport fixtures.
+  assert.match(config, /referenceViewport\("1280x800"\)/);
+  assert.match(config, /responsiveProjectUse\(DEFAULT_VIEWPORT\)/);
+  assert.match(config, /responsiveMatrixProjects\(\)/);
+  assert.match(config, /testIgnore:\s*RESPONSIVE_SPEC_GLOB/);
+  assert.match(config, /from "\.\/e2e\/support\/responsive"/);
 });
 
 test("e2e/support mocks every approved Tauri IPC command and sidecar /v2 route", () => {
