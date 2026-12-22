@@ -1056,12 +1056,12 @@ replace `<version>` in Package with the exact installed artifact version,
 replace **pending — user-run** in Result with the observed outcome, and replace
 `pending — <details>` in Findings with each failed step (or `none`).
 
-| Platform                 | Runner                           | Date                     | Package                                                                    | Result                                                                                                                                                                                               | Findings                                                            |
-| ------------------------ | -------------------------------- | ------------------------ | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Windows 11 x64 VM        | User (Windows VM)                | pending — `<YYYY-MM-DD>` | `Zuro_<version>_x64-setup.exe` (`zuro-windows-nsis` CI artifact) — pending | **pending — user-run**                                                                                                                                                                               | pending — `<details>`                                               |
-| Linux VM (Debian/Ubuntu) | Assistant on user VM (Debian 13) | 2026-12-21               | `Zuro_0.1.8_amd64.deb`                                                     | **passed with findings** — install, first run, download/verify/repair, cancel/resume, recognition, offline, uninstall and migration passed; step 3 exports and step 5 Add-to-Canvas caveats recorded | US-010, US-011, US-012 (details below)                              |
-| Linux VM (Fedora/RHEL)   | User (Linux VM)                  | pending — `<YYYY-MM-DD>` | `Zuro-<version>-1.x86_64.rpm` — pending                                    | **pending — user-run** (not run on the Debian VM)                                                                                                                                                    | pending — `<details>`                                               |
-| Linux VM (AppImage)      | Assistant on user VM (Debian 13) | 2026-12-21               | `zuro_0.1.8_amd64.AppImage`                                                | **passed with note** — clean-root gating, download/cancel/resume and Indigo verified with `--appimage-extract-and-run` (FUSE unavailable in headless Xvfb/SSH)                                       | none beyond shared US-010/US-011; AppImage extraction note recorded |
+| Platform                 | Runner                                      | Date                     | Package                                                          | Result                                                                                                                                                                                                                  | Findings                                                                                         |
+| ------------------------ | ------------------------------------------- | ------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Windows 11 x64 VM        | Assistant on user VM (Windows 11, quickemu) | 2026-12-21               | `Zuro_0.1.8_x64-setup.exe` (`zuro-windows-nsis` run 50907843958) | **partial — executed flows passed with findings**: install, first run, models download/verify, recognition, Layout/Clean, Save As, PNG export and uninstall passed; Defender and missing MSVC runtime findings recorded | US-010, US-013, US-014; not repeated on Windows: corrupt/Repair UI, offline and legacy migration |
+| Linux VM (Debian/Ubuntu) | Assistant on user VM (Debian 13)            | 2026-12-21               | `Zuro_0.1.8_amd64.deb`                                           | **passed with findings** — install, first run, download/verify/repair, cancel/resume, recognition, offline, uninstall and migration passed; step 3 exports and step 5 Add-to-Canvas caveats recorded                    | US-010, US-011, US-012 (details below)                                                           |
+| Linux VM (Fedora/RHEL)   | User (Linux VM)                             | pending — `<YYYY-MM-DD>` | `Zuro-<version>-1.x86_64.rpm` — pending                          | **pending — user-run** (not run on the Debian VM)                                                                                                                                                                       | pending — `<details>`                                                                            |
+| Linux VM (AppImage)      | Assistant on user VM (Debian 13)            | 2026-12-21               | `zuro_0.1.8_amd64.AppImage`                                      | **passed with note** — clean-root gating, download/cancel/resume and Indigo verified with `--appimage-extract-and-run` (FUSE unavailable in headless Xvfb/SSH)                                                          | none beyond shared US-010/US-011; AppImage extraction note recorded                              |
 
 **Debian 13 (x86_64) VM run notes — 2026-12-21.** Headless quickemu VM,
 installed `.deb` `Zuro_0.1.8_amd64.deb` (package version 0.1.8), `indigo-server`
@@ -1136,11 +1136,59 @@ clear image of one drawn molecule, or draw the structure in the editor.` with
   had to be cleared after forced process kills; normal FUSE launch was not
   exercised in this headless session.
 
+**Windows 11 x64 (quickemu) VM run notes — 2026-12-21.** VM account `Quickemu`
+(admin); installer was the `zuro-windows-nsis` artifact from CI run
+`50907843958`, `Zuro_0.1.8_x64-setup.exe`
+(SHA256 `7d913e7da7565963d2c3e8a82869115b1f2c4658a0eed682c3ab178424575644`,
+matched inside the VM).
+
+- **Step 1 install:** executing the installer was blocked by Windows Defender
+  (`Trojan:Win32/Bearfoos.A!ml`, ThreatID `2147731250`) and the file was
+  quarantined. With the test VM's Defender allow action set for that threat and
+  the file re-downloaded, `Zuro_0.1.8_x64-setup.exe /S` installed successfully
+  under `%LOCALAPPDATA%\Zuro` (`zuro.exe`, `indigo-server.exe`, `lib/`,
+  `uninstall.exe`), created `Zuro.lnk` on the Desktop and Start Menu, and wrote
+  the HKCU uninstall entry. The test-only Defender exclusion/allow state was
+  removed/restored after validation; see US-014.
+- **Step 2 first run:** clean `%APPDATA%\dev.spalax.zuro` profile opened the
+  Models dialog once (`Not installed`, total `323987190` B, `download.state:
+"idle"`); **Later** closed it. About showed `0.1.8`, Ketcher `3.21.0`,
+  React `18.3.1`, Indigo
+  `1.49.0.0-g92d28219c-x86_64-win-msvc-1951`, port `9321`, Platform `Windows`,
+  Runtime `Desktop (Tauri)`. Log file existed at
+  `%LOCALAPPDATA%\dev.spalax.zuro\logs\zuro.log`.
+- **Step 4 models:** Download reached `323987190` B with
+  `%APPDATA%\dev.spalax.zuro\models\manifest.json`; Verify reported all four
+  artifacts `ok`. On the pristine image `ocsr_preload` failed with
+  `LoadLibraryExW failed` for `lib\windows-x86_64\onnxruntime.dll`
+  (`LoadLibraryExW` last error 126). The installer ships `msvcp140.dll` but
+  `onnxruntime.dll` also imports `MSVCP140_1.dll`, which a clean Windows 11 image
+  lacks. Installing the Visual C++ x64 redistributable made
+  `C:\Windows\System32\msvcp140_1.dll` available; after restarting Zuro, Verify
+  returned `ocsr_preload: { status: "loaded" }` and image recognition worked.
+  See US-013. Corrupt-file Verify/Repair UI was not repeated on Windows.
+- **Step 3/5 drawing, exports and recognition:** Layout and Clean ran through the
+  real Windows sidecar (`/v2/indigo/layout`, `/v2/indigo/clean`) and undo/redo
+  responded. With `caffeine.png`, the preview rendered caffeine; Add to Canvas
+  plus a canvas click placed the structure, Save As wrote `caffeine-win.ket`
+  (5,549 B, valid schema). `chinese_character.jpg` produced the in-app Error
+  dialog with `Structure problem: No chemical structure was detected...` and one
+  Close. Exports tested on Windows: PNG was a valid 553×392 image; **V3000 and
+  InChI both wrote V2000 molfiles, reproducing US-010 on Windows**. V2000,
+  SMILES and SVG were not separately re-run on Windows.
+- **Step 6/8 not repeated on Windows:** offline and legacy app-data migration
+  checks remain outstanding for the Windows row; they passed on Debian and in
+  the automated/unit coverage.
+- **Step 7 uninstall:** `%LOCALAPPDATA%\Zuro\uninstall.exe /S` removed the
+  install directory, both shortcuts and the HKCU uninstall key;
+  `%APPDATA%\dev.spalax.zuro` (models, recovery) and the Local log directory were
+  kept.
+
 #### US-001 findings and follow-ups (pending)
 
-ACT-03 and Debian VM findings recorded here as follow-ups; the orchestrator
-files backlog entries or fixes as needed. None of these changes the VM rows
-above beyond the recorded Debian findings.
+ACT-03, Debian VM and Windows VM findings recorded here as follow-ups; the
+orchestrator files backlog entries or fixes as needed. None of these changes
+the VM rows above beyond the recorded findings.
 
 - **Recognition entry-point wording (docs follow-up, filed as US-008).** The rendered Ketcher
   3.21 build exposes image recognition through Ketcher's native **Open**
@@ -1192,9 +1240,26 @@ above beyond the recorded Debian findings.
   Verify showed `Repair needed` and offered Repair, and the `/v2/models/verify`
   API named the corrupt artifact and hashes, but the dialog itself listed no
   artifact details.
-- **Remaining VM rows (pending user-run).** Windows 11 NSIS validation and
-  Fedora/RHEL `.rpm` validation remain pending; Windows SSH was not reachable
-  from this session and the `.rpm` was not installed on the Debian VM.
+- **Windows Defender false positive (Windows VM step 1, fix pending, filed as
+  US-014).** On the clean Windows 11 quickemu VM, the unsigned
+  `Zuro_0.1.8_x64-setup.exe` artifact was detected as
+  `Trojan:Win32/Bearfoos.A!ml` (ThreatID `2147731250`) and quarantined when
+  executed (`Start-Process` failed with "contains a virus or potentially
+  unwanted software"); `certutil` on the file also reported
+  `ERROR_VIRUS_INFECTED`. The same artifact installed and ran after the test
+  VM's threat default action was temporarily set to Allow (and removed after
+  validation).
+- **Windows ONNX Runtime dependency missing (Windows VM step 4, fix pending,
+  filed as US-013).** `onnxruntime.dll` imports `MSVCP140_1.dll`, which is not
+  shipped in `%LOCALAPPDATA%\Zuro\lib\windows-x86_64` and is absent on a clean
+  Windows 11 image; `ocsr_preload` failed with `LoadLibraryExW` error 126 even
+  though Verify's artifact checks were `ok`. Installing the Visual C++
+  redistributable supplied `msvcp140_1.dll` and preload/recognition then worked.
+  The Windows installer needs to ship/install the required MSVC runtime DLLs.
+- **Remaining VM rows (pending user-run/assistant follow-up).** Fedora/RHEL
+  `.rpm` validation remains pending. Windows offline, corrupt/Repair UI and
+  legacy migration checks remain outstanding; Windows steps 1/2/3/4/5/7 were
+  executed and recorded above.
 
 ---
 
