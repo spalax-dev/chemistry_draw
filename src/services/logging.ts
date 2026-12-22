@@ -1,14 +1,22 @@
 /**
- * Forward the frontend's console and uncaught errors to the Tauri log file.
+ * Forward the frontend's console and uncaught errors to the Tauri log file and
+ * the bounded recent-error buffer (ADR 0018, `docs/planning/contracts.md`
+ * §6.6.4).
  *
- * The log plugin writes to the platform log directory with rotation, so a
- * user reporting a problem can just send us the files (see `log_dir`).
+ * The plugin writes to the platform log directory with rotation, so a user
+ * reporting a problem can send the files manually (see `log_dir`/`support_info`).
+ * Lines keep the readable source tags and add stable `event=<name>` plus
+ * `key=value` fields; messages are scrubbed and truncated before forwarding and
+ * the recent warn/error events feed the in-memory buffer shown in About.
  *
  * This is deliberately transparent: `console.*` keeps working as usual and
- * every call is mirrored into the log. Outside Tauri (plain `pnpm dev` in a
- * browser) it is a no-op.
+ * every call is mirrored into the log inside Tauri. Outside Tauri (plain
+ * `pnpm dev` in a browser) the console mirror and recent-error buffer still
+ * work, but no Tauri log call is made.
  */
 import { debug, info, warn, error } from "@tauri-apps/plugin-log";
+
+import { formatStructuredEvent, recentErrorBuffer, scrubLogMessage } from "../core/diagnostics";
 
 type Level = "debug" | "info" | "warn" | "error";
 
@@ -42,15 +50,38 @@ function format(args: unknown[]): string {
     .join(" ");
 }
 
+/** Records a scrubbed recent error and forwards the structured error event. */
+function emitError(level: "warn" | "error", message: string): void {
+  const scrubbed = scrubLogMessage(message);
+  recentErrorBuffer.add({ source: "frontend", level, message: scrubbed });
+  emit(
+    level,
+    `[frontend] ${level === "warn" ? "warning" : "error"} ${formatStructuredEvent("error", {
+      component: "frontend",
+      level,
+      message: scrubbed,
+    })}`,
+  );
+}
+
+/**
+ * Records a user-visible frontend error in the bounded recent-error buffer and
+ * mirrors it as a structured `event=error component=frontend` log line.
+ */
+export function logFrontendError(message: string, level: "warn" | "error" = "error"): void {
+  emitError(level, message);
+}
+
 let installed = false;
 
 /**
  * Installs the console mirror and the uncaught-error listeners once, then logs
- * one session-start line. Called by `main.tsx` before render; idempotent and a
- * no-op outside Tauri, so tests and the browser dev server can call it freely.
+ * one structured session-start line. Called by `main.tsx` before render;
+ * idempotent. Outside Tauri no log plugin call is made, but console mirroring
+ * and recent-error capture still work for the browser fallback.
  */
 export function initLogging(): void {
-  if (!inTauri || installed) return;
+  if (installed) return;
   installed = true;
 
   const levels: Level[] = ["debug", "info", "warn", "error"];
@@ -58,24 +89,37 @@ export function initLogging(): void {
     const original = console[level].bind(console);
     console[level] = (...args: unknown[]) => {
       original(...args);
-      emit(level, format(args));
+      const text = format(args);
+      if (level === "warn" || level === "error") {
+        emitError(level, text);
+      } else {
+        emit(level, scrubLogMessage(text));
+      }
     };
   }
 
   window.addEventListener("error", (event) => {
     const where = event.filename ? ` (${event.filename}:${event.lineno}:${event.colno})` : "";
-    emit("error", `uncaught error: ${event.message}${where}`);
+    emitError("error", `uncaught error: ${event.message}${where}`);
   });
 
   window.addEventListener("unhandledrejection", (event) => {
-    emit("error", `unhandled rejection: ${format([event.reason])}`);
+    emitError("error", `unhandled rejection: ${format([event.reason])}`);
   });
 
-  // Enough context to tell one report from another.
+  const runtime = inTauri ? "desktop" : "browser";
+  // Enough context to tell one report from another; keep `[frontend] session start`.
   emit(
     "info",
-    `[frontend] session start: ${navigator.userAgent} | ` +
-      `lang=${navigator.language} | ` +
-      `screen=${window.screen.width}x${window.screen.height}@${window.devicePixelRatio}x`,
+    `[frontend] session start ${formatStructuredEvent("session_start", {
+      runtime,
+      user_agent: navigator.userAgent,
+      language: navigator.language,
+      screen: `${window.screen.width}x${window.screen.height}@${window.devicePixelRatio}x`,
+    })}`,
   );
+
+  window.addEventListener("beforeunload", () => {
+    emit("info", `[frontend] session end ${formatStructuredEvent("session_end", { runtime })}`);
+  });
 }

@@ -20,10 +20,12 @@ import packageJson from "../../../package.json";
 import { declaredVersion } from "../../core/backstage";
 import { tokens } from "../tokens";
 import { CARD, ROW, ROW_DIVIDER, ROW_META, SECTION_LEAD, SECTION_TITLE } from "./sectionStyles";
+import { SupportSection, type SupportSectionProps } from "./SupportSection";
 
 /**
  * Props for {@link AboutSection}: the app version plus the Indigo version and
- * sidecar port, each `null` until the sidecar's `GET /v2/info` answers.
+ * sidecar port, each `null` until the sidecar's `GET /v2/info` answers, and the
+ * optional local support controller for the ADR 0018 support block.
  */
 export interface AboutSectionProps {
   /** `package.json.version`, read at build time; Tauri `getVersion()` is not used. */
@@ -32,6 +34,8 @@ export interface AboutSectionProps {
   indigoVersion: string | null;
   /** The actually bound sidecar port from `api_path`; `null` until it answers. */
   indigoPort: number | null;
+  /** Local diagnostics, log location, recent errors and feedback actions. */
+  support?: SupportSectionProps;
 }
 
 const LICENSE_LINKS = [
@@ -112,9 +116,15 @@ interface AboutRow {
 /**
  * Renders the About pane: one card of real version and environment values
  * (Zuro, Ketcher, React, Indigo, port, platform, runtime) plus the preserved
- * Ketcher/Indigo/ONNX Runtime license links.
+ * Ketcher/Indigo/ONNX Runtime license links and the local support view (ADR
+ * 0018: diagnostics copy/save, log location, recent errors and feedback).
  */
-export function AboutSection({ appVersion, indigoVersion, indigoPort }: AboutSectionProps) {
+export function AboutSection({
+  appVersion,
+  indigoVersion,
+  indigoPort,
+  support,
+}: AboutSectionProps) {
   const rows: AboutRow[] = [
     { label: "Zuro", value: appVersion },
     { label: "Ketcher", value: declaredVersion(packageJson.dependencies["ketcher-react"]) },
@@ -152,6 +162,8 @@ export function AboutSection({ appVersion, indigoVersion, indigoPort }: AboutSec
           </span>
         </li>
       </ul>
+
+      {support ? <SupportSection {...support} /> : null}
     </section>
   );
 }

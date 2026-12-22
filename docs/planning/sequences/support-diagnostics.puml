@@ -1,0 +1,57 @@
+@startuml
+title Zuro — Support diagnostics and feedback: local-only summary → manual GitHub issue
+
+actor "User" as user
+participant "Backstage → About\n(SupportSection)" as about
+participant "App / services/support" as app
+participant "Recent-error buffer\n(core/diagnostics)" as buffer
+participant "Tauri host\n(support_info, log_dir)" as host
+participant "indigo-server\n/v2/info, /v2/health, /v2/models" as api
+participant "Tauri dialog / fs\n(save .json)" as fs
+participant "System browser\n(GitHub new issue)" as browser
+
+== Open the support view ==
+user -> about: open Backstage → About
+about -> app: load support snapshot
+app -> host: invoke support_info (app/OS/runtime versions, log location, log file names)
+host --> app: versions + log directory + base file names (no log contents)
+app -> api: GET /v2/info, GET /v2/health, GET /v2/models
+api --> app: versions, health, model state (or unavailable/null)
+app -> buffer: read the last 20 recent errors
+buffer --> app: timestamp, source, level, scrubbed message
+app -> app: build diagnostics JSON schema_version 1
+note right of app
+  Only whitelisted local data is copied.
+  No secrets, images, documents or raw document content.
+  Log location/files only; never raw log files.
+end note
+app --> about: summary, log location/files and recent errors
+about --> user: versions, sidecar health/info, model state, recent errors, feedback form
+
+== Copy or save diagnostics (manual) ==
+user -> about: Copy JSON
+about --> user: pretty JSON in the clipboard
+user -> about: Save JSON
+about -> app: serialize schema_version 1 JSON
+app -> fs: save dialog suggestion zuro-diagnostics.json
+fs --> app: chosen path (or browser download fallback)
+app -> fs: write UTF-8 JSON
+note right of app
+  Local-only: the app never uploads the summary.
+  The user attaches the file and log files manually
+  after reviewing them.
+end note
+
+== Feedback via a prefilled GitHub issue ==
+user -> about: enter feedback text and choose Open GitHub issue
+about -> app: buildFeedbackIssueUrl({ title, body })
+app -> browser: open https://github.com/spalax-dev/chemistry_draw/issues/new?title=...&body=...
+note right of app
+  Only user-entered title/body text is prefilled.
+  No logs, diagnostics JSON, images, document content
+  or secrets are appended automatically; there is no backend.
+end note
+user -> browser: review the issue and submit manually
+browser --> user: GitHub issue page (submission is user-controlled)
+
+@enduml

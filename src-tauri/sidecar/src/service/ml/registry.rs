@@ -262,10 +262,12 @@ impl ModelRegistry {
                 PreloadReport::not_declared(elapsed_ms(started))
             }
             Err(error) => {
-                tracing::warn!(
+                let message = format!(
                     "OCSR preload unavailable after {} ms: {error:#}",
                     elapsed_ms(started)
                 );
+                let safe = crate::observability::scrub_message(&message);
+                tracing::warn!("{safe} {}", crate::observability::error_event("ml", &safe));
                 PreloadReport::unavailable(format!("{error:#}"), elapsed_ms(started))
             }
         }
@@ -287,15 +289,19 @@ pub fn available_model_ids(dir: &Path) -> Vec<String> {
             .filter_map(|entry| available_model_id(dir, entry))
             .collect(),
         Ok(manifest) => {
-            tracing::warn!(
+            let message = format!(
                 "{}: unsupported schema {}, reporting no models",
                 manifest_context(dir),
                 manifest.schema
             );
+            let safe = crate::observability::scrub_message(&message);
+            tracing::warn!("{safe} {}", crate::observability::error_event("ml", &safe));
             Vec::new()
         }
         Err(error) => {
-            tracing::warn!("{error:#}");
+            let message = format!("{error:#}");
+            let safe = crate::observability::scrub_message(&message);
+            tracing::warn!("{safe} {}", crate::observability::error_event("ml", &safe));
             Vec::new()
         }
     }
@@ -317,10 +323,12 @@ fn available_model_id(dir: &Path, entry: &serde_json::Value) -> Option<String> {
         return present.then_some(ocsr.id);
     }
 
-    tracing::warn!(
+    let message = format!(
         "{}: skipping a model entry that is neither a classifier nor an OCSR declaration",
         manifest_context(dir)
     );
+    let safe = crate::observability::scrub_message(&message);
+    tracing::warn!("{safe} {}", crate::observability::error_event("ml", &safe));
     None
 }
 

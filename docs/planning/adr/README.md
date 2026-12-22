@@ -35,6 +35,7 @@
 | [0015](0015-harness-cli-backed-storage.md)         | Harness state behind CLIs (JSON backlog and history)      | accepted                   | 2026-12-09 |
 | [0016](0016-zuro-identity-contract.md)             | Adopt the Zuro identity contract                          | accepted                   | 2026-12-21 |
 | [0017](0017-playwright-integration-tests.md)       | Adopt Playwright integration tests with mocked boundaries | accepted                   | 2026-12-21 |
+| [0018](0018-privacy-safe-support-diagnostics.md)   | Privacy-safe support diagnostics, feedback and logging    | accepted                   | 2026-12-21 |
 
 ADRs 0002–0007 were reconstructed from the code, the manifests and the existing
 documentation on 2026-11-21. Their dates record the reconstruction, not the

@@ -267,28 +267,53 @@ impl RegistryCache {
 
 fn failed_preload(error: anyhow::Error, started: Instant) -> PreloadReport {
     let message = format!("{error:#}");
-    tracing::warn!(
+    let rendered = format!(
         "OCSR preload unavailable after {} ms: {message}",
         elapsed_ms(started)
     );
+    let safe = crate::observability::scrub_message(&rendered);
+    tracing::warn!("{safe} {}", crate::observability::error_event("ml", &safe));
     PreloadReport::unavailable(message, elapsed_ms(started))
 }
 
 fn log_preload(trigger: &str, report: &PreloadReport) {
     match report.status {
         crate::service::ml::preload::PreloadStatus::Loaded => tracing::info!(
-            "OCSR preload after {trigger}: model {}, {} ms, cached: {}",
+            "OCSR preload after {trigger}: model {}, {} ms, cached: {} {}",
             report.model.as_deref().unwrap_or("<unknown>"),
             report.elapsed_ms,
-            report.cached
+            report.cached,
+            crate::observability::event_fields(
+                "ocsr_preload",
+                &[
+                    ("state", "loaded".into()),
+                    (
+                        "model",
+                        report.model.clone().unwrap_or_else(|| "<unknown>".into())
+                    ),
+                    ("elapsed_ms", report.elapsed_ms.to_string()),
+                    ("cached", report.cached.to_string()),
+                ]
+            )
         ),
         crate::service::ml::preload::PreloadStatus::NotDeclared => tracing::info!(
-            "OCSR preload after {trigger}: the manifest does not declare the OCSR model"
+            "OCSR preload after {trigger}: the manifest does not declare the OCSR model {}",
+            crate::observability::event_fields(
+                "ocsr_preload",
+                &[
+                    ("state", "not_declared".into()),
+                    ("elapsed_ms", report.elapsed_ms.to_string()),
+                ]
+            )
         ),
-        crate::service::ml::preload::PreloadStatus::Unavailable => tracing::warn!(
-            "OCSR preload after {trigger} is unavailable: {}",
-            report.error.as_deref().unwrap_or("<unknown>")
-        ),
+        crate::service::ml::preload::PreloadStatus::Unavailable => {
+            let message = format!(
+                "OCSR preload after {trigger} is unavailable: {}",
+                report.error.as_deref().unwrap_or("<unknown>")
+            );
+            let safe = crate::observability::scrub_message(&message);
+            tracing::warn!("{safe} {}", crate::observability::error_event("ml", &safe));
+        }
     }
 }
 

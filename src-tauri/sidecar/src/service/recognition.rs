@@ -116,7 +116,9 @@ pub fn accept_conversion(result: Result<String, AppError>) -> Result<String, Rec
     match result {
         Ok(molfile) => Ok(molfile),
         Err(error) => {
-            tracing::warn!("recognition could not convert the SMILES to a molfile: {error}");
+            log_recognition_warn(format!(
+                "recognition could not convert the SMILES to a molfile: {error}"
+            ));
             Err(RecognitionFailure::Conversion)
         }
     }
@@ -139,7 +141,7 @@ where
     F: FnOnce() -> Result<Arc<ModelRegistry>, RecognitionFailure>,
 {
     let classifier_input = classifier_input(image).map_err(|error| {
-        tracing::warn!("recognition could not decode the image: {error:#}");
+        log_recognition_warn(format!("recognition could not decode the image: {error:#}"));
         RecognitionFailure::UnsupportedImage
     })?;
 
@@ -148,7 +150,7 @@ where
         .classifier()
         .ok_or(RecognitionFailure::ModelUnavailable)?;
     let classification = classifier.classify(classifier_input).map_err(|error| {
-        tracing::warn!("recognition classifier is unusable: {error}");
+        log_recognition_warn(format!("recognition classifier is unusable: {error}"));
         RecognitionFailure::ModelUnavailable
     })?;
     if !classification.contains_molecule {
@@ -156,22 +158,33 @@ where
     }
 
     let ocsr_input = ocsr_input(image).map_err(|error| {
-        tracing::warn!("recognition could not preprocess the image for OCSR: {error:#}");
+        log_recognition_warn(format!(
+            "recognition could not preprocess the image for OCSR: {error:#}"
+        ));
         RecognitionFailure::UnsupportedImage
     })?;
     let ocsr = registry
         .ocsr()
         .map_err(|error| {
-            tracing::warn!("recognition OCSR model is unusable: {error:#}");
+            log_recognition_warn(format!("recognition OCSR model is unusable: {error:#}"));
             RecognitionFailure::ModelUnavailable
         })?
         .ok_or(RecognitionFailure::ModelUnavailable)?;
     let prediction = ocsr.predict(&ocsr_input).map_err(|error| {
-        tracing::warn!("recognition OCSR inference failed: {error}");
+        log_recognition_warn(format!("recognition OCSR inference failed: {error}"));
         RecognitionFailure::ModelUnavailable
     })?;
 
     let smiles = accept_prediction(classification.contains_molecule, &prediction)?;
 
     accept_conversion(indigo_ops::convert(&smiles, MOLFILE_FORMAT))
+}
+
+/// Logs a scrubbed recognition warning with the structured error fields.
+fn log_recognition_warn(message: String) {
+    let message = crate::observability::scrub_message(&message);
+    tracing::warn!(
+        "{message} {}",
+        crate::observability::error_event("recognition", &message)
+    );
 }

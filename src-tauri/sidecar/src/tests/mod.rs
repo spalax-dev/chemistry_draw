@@ -21,6 +21,7 @@ mod recognition;
 mod render;
 mod stereochemistry;
 mod structural_errors;
+mod support;
 
 use axum::{
     body::Body,

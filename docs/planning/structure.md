@@ -5,8 +5,10 @@
 >
 > **Reconstructed from the working tree on 2026-11-21** (branch `develop`).
 > Updated with the US-01 backstage/file-workflow and 0.1.8 baseline targets
-> (ADR 0009), the US-002 Zuro identity sources (ADR 0016) and the US-001
-> Playwright test layout (ADR 0017). Paths are relative to the repository root.
+> (ADR 0009), the US-002 Zuro identity sources (ADR 0016), the US-001
+> Playwright test layout (ADR 0017) and the US-003 support diagnostics,
+> feedback and observability homes (ADR 0018). Paths are relative to the
+> repository root.
 
 ## 1. Tree
 
@@ -38,43 +40,36 @@
 ├── public/
 │   └── raphael.min.js
 ├── src/                          frontend source and colocated tests
-│   ├── App.tsx                   composition: startup, backstage, tabs, file commands, dialogs
+│   ├── app/                      App.tsx composition, hooks and shell integration
+│   ├── controllers/              backstage, close, editor lifecycle, file, save, tab controllers
+│   ├── core/                     pure helpers and source contracts
+│   │   ├── diagnostics.ts        diagnostics summary/redaction and recent-error buffer
+│   │   ├── feedback.ts           prefilled GitHub issue URL builder
+│   │   └── ...                   tabs, document, autosave, recent list, backstage, library, errors
+│   ├── services/                 thin Tauri/HTTP/log adapters
+│   │   ├── logging.ts            console/error forwarding + recent-error capture
+│   │   ├── support.ts            host/sidecar/opener support adapter
+│   │   └── ...                   indigoApi, modelSetup, tabStore, previewCache, ketcherOptions
 │   ├── main.tsx
-│   ├── backstage.ts              backstage section model and default
-│   ├── tabs.ts                   pure tab model, titles, close-guard decisions
-│   ├── tabStore.ts               per-tab snapshot and index I/O
-│   ├── fileMenu.ts               pure File menu item model
-│   ├── recent.ts                 recent-documents list (localStorage)
-│   ├── recentDetails.ts          size, date, validation and preview keys
-│   ├── recentStructures.ts       recent-structures table rows
-│   ├── previewCache.ts           Indigo SVG thumbnail cache
-│   ├── templateLibrary.ts        real Ketcher Structure Library mapping
-│   ├── document.ts               pure document state and save/export mapping
-│   ├── autosave.ts               per-tab scheduling, metadata and write generation
-│   ├── saveRoute.ts              blob routing by extension
-│   ├── fileSaver.ts              file-saver alias target
-│   ├── logging.ts                console/error forwarding to the host log
-│   ├── recognizeErrors.ts        recognition error unwrapping and copy
-│   ├── modelSetup.ts             model status, actions and HTTP adapters
-│   ├── ketcherOptions.ts         Ketcher runtime seams: provider, API base, library, options
-│   ├── overrides.css             Zuro Ketcher accent override and version-label hide
 │   ├── ui/                       presentational components and tokens
 │   │   ├── tokens.ts             Zuro Ultramar palette, including accent/success
 │   │   ├── paletteCss.ts         token-derived CSS variables injected at runtime
-│   │   ├── Backstage.tsx         backstage overlay, rail and sections
-│   │   ├── TabStrip.tsx          tabs, File button slot, home button, close
-│   │   ├── FileMenu.tsx          File popup, recent section and keyboard
-│   │   ├── HomeButton.tsx        strip button that opens the backstage
-│   │   ├── backstage/            Welcome/Open/Models/About sections, cards, table
-│   │   └── ...                   Dialog, Button, DocumentDialogs, ModelSetupDialog (+ hook)
-│   └── *.test.ts                 Vitest suites, next to their module
+│   │   ├── tabs/                 TabStrip and HomeButton
+│   │   ├── menu/                 FileMenu popup and keyboard
+│   │   ├── dialogs/              Dialog, document dialogs, ModelSetupDialog
+│   │   ├── backstage/            Welcome/Open/Models/About (+ SupportSection), cards, table
+│   │   └── ...                   editorButtons, toolbarIcons, toolbar hooks
+│   └── *.test.ts                 Vitest suites, colocated with their module
 ├── e2e/                          Playwright UI integration tests (Vite dev server)
-│   ├── support/                  mocked Tauri IPC and sidecar /v2 fixtures
-│   └── *.spec.ts                 file workflow, backstage, Models, recognition
+│   ├── support/                  mocked Tauri IPC and sidecar /v2 fixtures (support_info/log_dir)
+│   └── *.spec.ts                 file workflow, backstage, Models, recognition, support
 ├── src-tauri/
 │   ├── src/
 │   │   ├── main.rs               binary entry
-│   │   └── lib.rs                host lifecycle: port, spawn, env, logs
+│   │   ├── lib.rs                host lifecycle: port, spawn, env, logs, commands
+│   │   ├── app_data_migration.rs first-run legacy app-data copy
+│   │   └── support.rs            support_info helper: versions, log dir/files (no contents)
+│   ├── tests/                    host integration tests (app_data_migration, support)
 │   ├── sidecar/                  indigo-server crate
 │   │   ├── Cargo.toml
 │   │   ├── build.rs
@@ -83,13 +78,14 @@
 │   │       ├── lib.rs            router and module map
 │   │       ├── main.rs           bind, CORS, watchdog, INDIGO_PORT
 │   │       ├── error.rs          AppError → HTTP status
+│   │       ├── observability.rs  structured log event fields and scrub helper
 │   │       ├── state.rs          shared port, model root, job store
 │   │       ├── transport/        axum handlers per domain
 │   │       ├── service/          indigo_ops, recognition, jobs, ml/
 │   │       ├── service/ml/       runtime, registry, catalog, download,
 │   │       │                     preprocessing, classifier, OCSR, paths
 │   │       ├── ffi/              extern "C" Indigo bindings
-│   │       └── tests/            one module per sidecar domain
+│   │       └── tests/            one module per sidecar domain (support.rs for logs)
 │   ├── capabilities/
 │   │   └── default.json          the webview's only permission source
 │   ├── icons/                    Trazo icon set (PNG sizes, ico, icns, Windows logos)
@@ -122,8 +118,8 @@
 │       ├── structure.md
 │       ├── contracts.md
 │       ├── c4/                   context, container, component
-│       ├── sequences/            recognition, model setup, backstage/file workflow
-│       └── adr/                  decisions 0001-0017
+│       ├── sequences/            recognition, model setup, backstage/file workflow, support diagnostics
+│       └── adr/                  decisions 0001-0018
 ├── .harness/scripts/             harness engine, lib, spec, bootstrap, CLIs
 ├── scripts/                      packaging, native-lib tooling
 │   ├── docsgen.sh                TypeDoc + rustdoc
@@ -147,23 +143,24 @@
 
 ## 2. What lives where
 
-| Folder                              | Holds                                                                    | Does not hold                                    |
-| ----------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------ |
-| `src/`                              | React/Ketcher integration, pure helpers, in-app dialogs, colocated tests | native calls, Node-only APIs, a second test tree |
-| `src-tauri/src/`                    | Tauri host: lifecycle, commands, log wiring                              | cheminformatics or inference                     |
-| `src-tauri/sidecar/`                | the whole HTTP service and its ML/native layers                          | UI code, packaging scripts                       |
-| `src-tauri/sidecar/src/transport/`  | HTTP parsing, media-type and body-cap validation, status codes           | business logic, direct FFI                       |
-| `src-tauri/sidecar/src/service/`    | orchestration, domain errors, the job store                              | HTTP types                                       |
-| `src-tauri/sidecar/src/service/ml/` | ONNX sessions, registry, catalog, downloader, preprocessing              | HTTP handlers, `unsafe`                          |
-| `src-tauri/sidecar/src/ffi/`        | `extern "C"` bindings, the only `unsafe` code                            | HTTP or ML logic                                 |
-| `src-tauri/sidecar/src/tests/`      | sidecar integration tests, one module per domain                         | fixtures outside `fixtures/`                     |
-| `e2e/`                              | Playwright UI integration specs and mocked boundary support (ADR 0017)   | production code, packaged-app or real-model runs |
-| `scripts/`                          | harness, packaging, native-lib tooling, Node contract tests              | product logic, inline CI-only scripts            |
-| `docs/planning/`                    | foundation documents and diagrams (hand written)                         | feature changelogs, generated output             |
-| `src-tauri/icons/`                  | Trazo app icon set (PNG sizes, `icon.ico`, `icon.icns`, Windows logos)   | runtime-generated or ignored assets              |
-| `docs/assets/`                      | backstage and editor screenshots used by the README                      | generated or benchmark output                    |
-| `docs/benchmarks/`                  | measured model reports and their protocols                               | generated benchmark JSON (lives under `build/`)  |
-| `patches/`                          | one Ketcher patch per package version                                    | edits under `node_modules/`                      |
+| Folder                              | Holds                                                                                                           | Does not hold                                    |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `src/`                              | React/Ketcher integration, pure helpers (`core/`), thin adapters (`services/`), in-app dialogs, colocated tests | native calls, Node-only APIs, a second test tree |
+| `src-tauri/src/`                    | Tauri host: lifecycle, commands, support info, log wiring                                                       | cheminformatics or inference                     |
+| `src-tauri/tests/`                  | Host integration tests for pure host helpers and lifecycle logic                                                | UI code, sidecar HTTP tests                      |
+| `src-tauri/sidecar/`                | the whole HTTP service and its ML/native layers                                                                 | UI code, packaging scripts                       |
+| `src-tauri/sidecar/src/transport/`  | HTTP parsing, media-type and body-cap validation, status codes                                                  | business logic, direct FFI                       |
+| `src-tauri/sidecar/src/service/`    | orchestration, domain errors, the job store                                                                     | HTTP types                                       |
+| `src-tauri/sidecar/src/service/ml/` | ONNX sessions, registry, catalog, downloader, preprocessing                                                     | HTTP handlers, `unsafe`                          |
+| `src-tauri/sidecar/src/ffi/`        | `extern "C"` bindings, the only `unsafe` code                                                                   | HTTP or ML logic                                 |
+| `src-tauri/sidecar/src/tests/`      | sidecar integration tests, one module per domain                                                                | fixtures outside `fixtures/`                     |
+| `e2e/`                              | Playwright UI integration specs and mocked boundary support (ADR 0017)                                          | production code, packaged-app or real-model runs |
+| `scripts/`                          | harness, packaging, native-lib tooling, Node contract tests                                                     | product logic, inline CI-only scripts            |
+| `docs/planning/`                    | foundation documents and diagrams (hand written)                                                                | feature changelogs, generated output             |
+| `src-tauri/icons/`                  | Trazo app icon set (PNG sizes, `icon.ico`, `icon.icns`, Windows logos)                                          | runtime-generated or ignored assets              |
+| `docs/assets/`                      | backstage and editor screenshots used by the README                                                             | generated or benchmark output                    |
+| `docs/benchmarks/`                  | measured model reports and their protocols                                                                      | generated benchmark JSON (lives under `build/`)  |
+| `patches/`                          | one Ketcher patch per package version                                                                           | edits under `node_modules/`                      |
 
 ### 2.1 Build and release layout
 
@@ -227,8 +224,14 @@ transport/  →  service/  →  ffi/
 - `service/` never imports axum types.
 - `service/ml/` contains no `unsafe`; `ort` owns the FFI boundary.
 - `src/` pure helpers import neither Tauri nor the DOM, so Vitest can run them in
-  a Node environment. Tauri calls stay in thin adapters (`App.tsx`,
-  `tabStore.ts`, `recentStructures.ts`, `previewCache.ts`, `fileSaver.ts`).
+  a Node environment. Tauri and HTTP calls stay in thin adapters (`App.tsx`,
+  `src/services/*`, `tabStore.ts`, `recentStructures.ts`, `previewCache.ts`,
+  `fileSaver.ts`). Support diagnostics/redaction and the feedback URL builder
+  live in `src/core/`; the support adapter and logging stay in `src/services/`;
+  the About/Support UI stays presentational under `src/ui/backstage/`.
+- The host's support command reads paths and metadata only; it does not import
+  chemistry or read log contents. Sidecar structured events use the shared
+  observability helper without adding HTTP routes.
 - A cross-package import requires an explicit export in that package's manifest.
 
 ## 5. Generated documentation
@@ -246,10 +249,12 @@ transport/  →  service/  →  ffi/
 ## 6. Adding a file or folder
 
 1. Update this document and `docs/planning/architecture.md` in the same activity.
-2. Add the test in the documented location: `src/<module>.test.ts` for a pure
-   helper, `src-tauri/sidecar/src/tests/<domain>.rs` for a sidecar behaviour and
-   `e2e/<flow>.spec.ts` for a browser UI integration flow (Playwright with
-   mocked Tauri/sidecar boundaries in `e2e/support/`).
+2. Add the test in the documented location: `src/<module>.test.ts` (or
+   `src/core/<module>.test.ts`) for a pure helper,
+   `src-tauri/sidecar/src/tests/<domain>.rs` for a sidecar behaviour,
+   `src-tauri/tests/<domain>.rs` for a host behaviour and `e2e/<flow>.spec.ts`
+   for a browser UI integration flow (Playwright with mocked Tauri/sidecar
+   boundaries in `e2e/support/`; support coverage uses `e2e/support.spec.ts`).
 3. Implement in the documented home.
 4. Update `docs/planning/contracts.md` when the change touches a boundary.
 5. Run the activity gate.

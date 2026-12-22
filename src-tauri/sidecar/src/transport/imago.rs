@@ -146,19 +146,40 @@ pub(crate) fn spawn_processing_with<P>(
                 jobs.succeed(&id, molfile, now);
             }
             Ok(Ok(Err(failure))) => {
-                tracing::warn!("recognition job {id} failed: {}", failure.message());
+                log_recognition_warn(&format!(
+                    "recognition job {id} failed: {}",
+                    failure.message()
+                ));
                 jobs.fail(&id, failure_message(failure, &models_dir), now);
             }
             Ok(Err(error)) => {
-                tracing::error!("recognition job {id} worker failed: {error}");
+                log_recognition_error(&format!("recognition job {id} worker failed: {error}"));
                 jobs.fail(&id, INTERNAL_MESSAGE.to_string(), now);
             }
             Err(_elapsed) => {
-                tracing::warn!("recognition job {id} timed out after {bound:?}");
+                log_recognition_warn(&format!("recognition job {id} timed out after {bound:?}"));
                 jobs.fail(&id, TIMEOUT_MESSAGE.to_string(), now);
             }
         }
     });
+}
+
+/// Logs a scrubbed recognition warning with the structured error fields.
+fn log_recognition_warn(message: &str) {
+    let message = crate::observability::scrub_message(message);
+    tracing::warn!(
+        "{message} {}",
+        crate::observability::error_event("recognition", &message)
+    );
+}
+
+/// Logs a scrubbed recognition error with the structured error fields.
+fn log_recognition_error(message: &str) {
+    let message = crate::observability::scrub_message(message);
+    tracing::error!(
+        "{message} {}",
+        crate::observability::error_event("recognition", &message)
+    );
 }
 
 /// Resolves the model registry and runs the pipeline.
@@ -168,7 +189,7 @@ pub(crate) fn spawn_processing_with<P>(
 fn run_pipeline(state: &AppState, image: &[u8]) -> Result<String, RecognitionFailure> {
     recognition::recognize(image, || {
         state.model_registry().map_err(|error| {
-            tracing::warn!("recognition models are unavailable: {error:#}");
+            log_recognition_warn(&format!("recognition models are unavailable: {error:#}"));
             RecognitionFailure::ModelUnavailable
         })
     })

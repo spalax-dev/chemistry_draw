@@ -6,8 +6,9 @@
  * the app bundle and installs `window.__TAURI_INTERNALS__` plus `window.isTauri`
  * (the flag `@tauri-apps/api/core` `isTauri()` reads). The app therefore takes
  * its desktop paths without a Tauri build: dialogs, the in-memory filesystem,
- * app-data paths, window title/destroy, logging, opener, the `indigo_port` host
- * command and the close-request event listener.
+ * app-data paths, window title/destroy, logging, opener URL recording (used by
+ * the feedback flow without a real browser), the `indigo_port`, `log_dir` and
+ * `support_info` host commands and the close-request event listener.
  *
  * The mock state lives in the page document and is reset on every navigation;
  * Playwright gives each test a fresh page, so tests are isolated by
@@ -16,6 +17,8 @@
  * in-page bridge at `window.__zuroTauriMock`.
  */
 import type { Page } from "@playwright/test";
+
+import { SUPPORT_APP_DATA_DIR, supportInfoFixture, type SupportInfo } from "./support";
 
 /**
  * Result the mocked `plugin:dialog|open` returns for one call. A path string is
@@ -40,6 +43,17 @@ export interface TauriMockOptions {
   saveResults?: (string | null)[];
   /** Fixed `mtime` reported by `plugin:fs|stat`, in epoch milliseconds. */
   mtimeMs?: number;
+  /**
+   * Log directory returned by `invoke("log_dir")` and defaulted into the
+   * `support_info` fixture; defaults to `<appDataDir>/logs`. `null` models an
+   * unresolved directory and makes the default `log_files` empty.
+   */
+  logDir?: string | null;
+  /**
+   * Overrides merged over the deterministic `support_info` fixture
+   * (`e2e/support/support.ts`). `null` makes `invoke("support_info")` reject.
+   */
+  supportInfo?: Partial<SupportInfo> | null;
 }
 
 /** One recorded IPC call with binary payloads condensed to their path and size. */
@@ -54,6 +68,10 @@ export interface TauriCallRecord {
 export interface TauriMockSnapshot {
   /** The host port the app read from `indigo_port`. */
   port: number;
+  /** Log directory returned by `log_dir`. */
+  logDir: string | null;
+  /** Current `support_info` response, or `null` when the command rejects. */
+  supportInfo: SupportInfo | null;
   /** UTF-8 files currently in the in-memory filesystem. */
   files: Record<string, string>;
   /** Binary files currently in the in-memory filesystem, base64 encoded. */
@@ -88,6 +106,15 @@ export interface TauriMockController {
   setBinaryFile(path: string, base64: string): Promise<void>;
   /** Changes the port the next `indigo_port` invocation reads. */
   setPort(port: number): Promise<void>;
+  /** Changes the directory returned by `log_dir`; `null` models an unresolved directory. */
+  setLogDir(dir: string | null): Promise<void>;
+  /**
+   * Merges overrides into `support_info`, or makes it unavailable with `null`.
+   * Omitted fields keep the current fixture values.
+   */
+  setSupportInfo(info: Partial<SupportInfo> | null): Promise<void>;
+  /** Reads every URL recorded for `plugin:opener|open_url`, in order. */
+  openedUrls(): Promise<string[]>;
   /** Reads a UTF-8 file, or `null` when it is absent. */
   getFile(path: string): Promise<string | null>;
   /** Reads a binary file as base64, or `null` when it is absent. */
@@ -110,17 +137,52 @@ interface TauriMockBridge {
   setFile(path: string, text: string): void;
   setBinaryFile(path: string, base64: string): void;
   setPort(port: number): void;
+  setLogDir(dir: string | null): void;
+  setSupportInfo(info: Partial<SupportInfo> | null): void;
   getFile(path: string): string | null;
   getBinaryFileBase64(path: string): string | null;
   getSnapshot(): TauriMockSnapshot;
   emitWindowCloseRequested(): Promise<void>;
 }
 
+/** Options resolved from `TauriMockOptions` before seeding the page mock. */
+interface TauriMockSeedOptions extends TauriMockOptions {
+  /** Resolved app-data root; always a concrete POSIX path. */
+  appDataDir: string;
+  /** Resolved `log_dir` response. */
+  resolvedLogDir: string | null;
+  /** Deterministic base `support_info` used when only overrides are supplied. */
+  defaultSupportInfo: SupportInfo;
+  /** Resolved `support_info` response, or `null` when the command rejects. */
+  resolvedSupportInfo: SupportInfo | null;
+}
+
+/**
+ * Resolves fixture defaults outside the page so the serialized init script
+ * receives plain values and the support contract lives in one module.
+ */
+function resolveTauriMockOptions(options: TauriMockOptions): TauriMockSeedOptions {
+  const appDataDir = options.appDataDir ?? SUPPORT_APP_DATA_DIR;
+  const resolvedLogDir = options.logDir !== undefined ? options.logDir : `${appDataDir}/logs`;
+  const defaultSupportInfo = supportInfoFixture({ log_dir: resolvedLogDir });
+  const resolvedSupportInfo =
+    options.supportInfo === null
+      ? null
+      : supportInfoFixture({ ...defaultSupportInfo, ...(options.supportInfo ?? {}) });
+  return {
+    ...options,
+    appDataDir,
+    resolvedLogDir,
+    defaultSupportInfo,
+    resolvedSupportInfo,
+  };
+}
+
 /**
  * Init script body. It must stay self-contained: Playwright serializes the
  * function source and runs it before the app bundle in the page context.
  */
-function initTauriMock(options: TauriMockOptions): void {
+function initTauriMock(options: TauriMockSeedOptions): void {
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
   const textFiles: Record<string, string> = { ...(options.files ?? {}) };
@@ -135,9 +197,13 @@ function initTauriMock(options: TauriMockOptions): void {
   const logs: Array<{ level: string; message: string }> = [];
   const callbacks = new Map<number, { callback: (payload: unknown) => unknown; once: boolean }>();
   const listeners = new Map<string, Array<{ id: number; handlerId: number }>>();
-  const appDataDir = options.appDataDir ?? "/home/zuro/.local/share/dev.spalax.zuro";
+  const appDataDir = options.appDataDir;
   const mtimeMs = options.mtimeMs ?? Date.UTC(2026, 0, 2, 3, 4, 5);
   let port = options.port ?? 9321;
+  let logDir: string | null = options.resolvedLogDir;
+  let supportInfo: SupportInfo | null = options.resolvedSupportInfo
+    ? { ...options.resolvedSupportInfo, log_files: [...options.resolvedSupportInfo.log_files] }
+    : null;
   let nextCallbackId = 1;
   let nextEventId = 1;
   let windowTitle: string | null = null;
@@ -340,6 +406,13 @@ function initTauriMock(options: TauriMockOptions): void {
     switch (cmd) {
       case "indigo_port":
         return port;
+      case "log_dir":
+        return logDir;
+      case "support_info":
+        if (supportInfo === null) {
+          throw new Error("[e2e tauri mock] support_info unavailable");
+        }
+        return { ...supportInfo, log_files: [...supportInfo.log_files] };
       case "plugin:dialog|open": {
         const call = (args as { options?: Record<string, unknown> } | undefined)?.options ?? {};
         openCalls.push(call);
@@ -508,6 +581,24 @@ function initTauriMock(options: TauriMockOptions): void {
     setPort(nextPort) {
       port = nextPort;
     },
+    setLogDir(nextLogDir) {
+      logDir = nextLogDir;
+    },
+    setSupportInfo(nextSupportInfo) {
+      if (nextSupportInfo === null) {
+        supportInfo = null;
+        return;
+      }
+      const base = supportInfo ?? options.defaultSupportInfo;
+      supportInfo = {
+        ...base,
+        ...nextSupportInfo,
+        log_files:
+          nextSupportInfo.log_files === undefined
+            ? [...base.log_files]
+            : [...nextSupportInfo.log_files],
+      };
+    },
     getFile(path) {
       return path in textFiles ? textFiles[path] : null;
     },
@@ -517,6 +608,9 @@ function initTauriMock(options: TauriMockOptions): void {
     getSnapshot() {
       return {
         port,
+        logDir,
+        supportInfo:
+          supportInfo === null ? null : { ...supportInfo, log_files: [...supportInfo.log_files] },
         files: { ...textFiles },
         binaryFiles: { ...binaryFiles },
         directories: [...directories],
@@ -556,7 +650,8 @@ export async function installTauriMock(
   page: Page,
   options: TauriMockOptions = {},
 ): Promise<TauriMockController> {
-  await page.addInitScript(initTauriMock, options);
+  const seed = resolveTauriMockOptions(options);
+  await page.addInitScript(initTauriMock, seed);
 
   return {
     async queueOpenResult(result) {
@@ -619,6 +714,39 @@ export async function installTauriMock(
         if (!bridge) throw new Error("[e2e] Tauri mock is not installed.");
         bridge.setPort(nextPort);
       }, port);
+    },
+    async setLogDir(dir) {
+      await page.evaluate((nextDir) => {
+        const bridge = (
+          window as unknown as {
+            __zuroTauriMock?: { setLogDir(dir: string | null): void };
+          }
+        ).__zuroTauriMock;
+        if (!bridge) throw new Error("[e2e] Tauri mock is not installed.");
+        bridge.setLogDir(nextDir);
+      }, dir);
+    },
+    async setSupportInfo(info) {
+      await page.evaluate((nextInfo) => {
+        const bridge = (
+          window as unknown as {
+            __zuroTauriMock?: { setSupportInfo(info: Partial<SupportInfo> | null): void };
+          }
+        ).__zuroTauriMock;
+        if (!bridge) throw new Error("[e2e] Tauri mock is not installed.");
+        bridge.setSupportInfo(nextInfo);
+      }, info);
+    },
+    async openedUrls() {
+      return page.evaluate(() => {
+        const bridge = (
+          window as unknown as {
+            __zuroTauriMock?: { getSnapshot(): TauriMockSnapshot };
+          }
+        ).__zuroTauriMock;
+        if (!bridge) throw new Error("[e2e] Tauri mock is not installed.");
+        return bridge.getSnapshot().openedUrls;
+      });
     },
     async getFile(path) {
       return page.evaluate((target) => {

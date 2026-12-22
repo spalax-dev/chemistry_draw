@@ -8,9 +8,10 @@
 > **Reconstructed from the code on 2026-11-21.** Updated for the US-01 port of
 > the `main` 0.1.8 backstage/file workflow (ADR 0009), for the Ketcher
 > 3.21.0/Indigo 1.49.0 policy in US-07 (ADR 0011), for the US-02 performance
-> policy (ADR 0013), for the Zuro identity contract in US-002 (ADR 0016) and for
-> the US-001 Playwright test boundary (ADR 0017); the 1.x ML surface is
-> unchanged. The US-01 port lands through its
+> policy (ADR 0013), for the Zuro identity contract in US-002 (ADR 0016), for
+> the US-001 Playwright test boundary (ADR 0017) and for the US-003 support
+> diagnostics, feedback and structured logging contract (ADR 0018); the 1.x ML
+> surface is unchanged. The US-01 port lands through its
 > ACT-02–ACT-05 and the rebrand through ACT-02–ACT-07; the detailed
 > [`docs/architecture.md`](../architecture.md) is reconciled as each surface
 > lands. Diagrams live in `docs/planning/c4/` and the flows in
@@ -32,13 +33,14 @@ intentionally unchanged by the rebrand.
 
 Diagram: `docs/planning/c4/context.puml`.
 
-| External system           | Purpose                                                                       | Failure behavior                                                                                                                        |
-| ------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Desktop OS runtime        | Window, WebView, file dialogs, app-data and log directories, process control  | The app cannot start; there is no headless mode                                                                                         |
-| Host font/image libraries | `fontconfig`, `freetype`, `expat`, `libpng`, `libbrotli` for PNG rendering    | PNG/SVG rendering degrades or fails; Indigo conversion and OCSR keep working                                                            |
-| Hugging Face repository   | Hosts the pinned classifier, OCSR encoder/decoder and vocabulary              | Recognition stays unavailable; `GET /v2/models` reports the missing artifacts and the download error is actionable; drawing still works |
-| Native Indigo libraries   | Cheminformatics and rendering via C FFI                                       | The sidecar cannot serve Indigo routes and the app is not packaged for release                                                          |
-| ONNX Runtime 1.31.0       | CPU inference runtime, loaded dynamically at process start of first inference | Indigo keeps serving; filter and OCSR answer `503` with an actionable message                                                           |
+| External system           | Purpose                                                                                  | Failure behavior                                                                                                                        |
+| ------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop OS runtime        | Window, WebView, file dialogs, app-data and log directories, process control             | The app cannot start; there is no headless mode                                                                                         |
+| Host font/image libraries | `fontconfig`, `freetype`, `expat`, `libpng`, `libbrotli` for PNG rendering               | PNG/SVG rendering degrades or fails; Indigo conversion and OCSR keep working                                                            |
+| Hugging Face repository   | Hosts the pinned classifier, OCSR encoder/decoder and vocabulary                         | Recognition stays unavailable; `GET /v2/models` reports the missing artifacts and the download error is actionable; drawing still works |
+| GitHub issue tracker      | Hosts the feedback issue form (`spalax-dev/chemistry_draw`) opened in the user's browser | Feedback cannot be submitted; the app keeps working and sends no network request itself                                                 |
+| Native Indigo libraries   | Cheminformatics and rendering via C FFI                                                  | The sidecar cannot serve Indigo routes and the app is not packaged for release                                                          |
+| ONNX Runtime 1.31.0       | CPU inference runtime, loaded dynamically at process start of first inference            | Indigo keeps serving; filter and OCSR answer `503` with an actionable message                                                           |
 
 There is no server, no database service and no user account. The sidecar binds a
 loopback port chosen by the host on every launch.
@@ -49,8 +51,8 @@ Diagram: `docs/planning/c4/container.puml`.
 
 | Container               | Technology                                                        | Responsibility                                                                                                                                                                                                |
 | ----------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ketcher webview         | React 18, TypeScript, Vite 6, `ketcher-react`/`ketcher-core` 3.21 | Backstage, editor tabs, File menu, recent structures, document workflow, in-app dialogs, model setup UI, error mapping                                                                                        |
-| Tauri host              | Rust, Tauri v2                                                    | Window lifecycle, free-port selection, sidecar spawn/supervision, environment, log forwarding, two IPC commands                                                                                               |
+| Ketcher webview         | React 18, TypeScript, Vite 6, `ketcher-react`/`ketcher-core` 3.21 | Backstage, editor tabs, File menu, recent structures, document workflow, in-app dialogs, model setup UI, error mapping, local support diagnostics/feedback                                                    |
+| Tauri host              | Rust, Tauri v2                                                    | Window lifecycle, free-port selection, sidecar spawn/supervision, environment, log forwarding, `indigo_port`, `log_dir` and `support_info` IPC commands                                                       |
 | `indigo-server` sidecar | Rust, axum 0.7, tokio 1                                           | `/v2` HTTP API: Indigo operations, filter, OCSR, model delivery, Ketcher job shim, health                                                                                                                     |
 | Model store             | Filesystem under `<app_data>/models`                              | `manifest.json` plus the classifier, encoder, decoder and vocabulary artifacts; `<app_data>` is the per-user app-data directory for `dev.spalax.zuro`                                                         |
 | User documents          | Filesystem                                                        | `.ket` documents, exported Molfile/SMILES/InChI/SVG/PNG, per-tab recovery snapshots under `<app_data>/recovery/tabs` and previews under `<app_data>/previews`, both under the `dev.spalax.zuro` app-data root |
@@ -69,6 +71,10 @@ Rules:
 - The sidecar is stateless except for a process-lifetime inference-session cache
   and the in-memory recognition job store, which exists only to bridge Ketcher's
   asynchronous protocol.
+- Support diagnostics are assembled locally in the webview from host/sidecar
+  data and recent errors. The app never uploads them, never includes secrets,
+  images or document content, and opens feedback only through the user's system
+  browser; there is no feedback backend (ADR 0018).
 
 ## 3. Components and layers
 
@@ -91,12 +97,12 @@ transport/  →  service/  →  ffi/
 
 Frontend layers follow the same one-way rule:
 
-| Layer                  | Contains                                                                                                                                                                                                 | May import from                     |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `src/ui/`              | presentational components (`Backstage`, `TabStrip`, `FileMenu`, `HomeButton`, `Dialog`, `Button`, `DocumentDialogs`, `ModelSetupDialog`, `ui/backstage/`, icon style)                                    | `src/*` pure modules, design tokens |
-| `src/*.ts`             | pure helpers and thin adapters (tabs/tabStore, backstage, recent structures and details, preview cache, templates, document, autosave scheduler/metadata, routing, errors, model setup, Ketcher options) | React types, injected I/O           |
-| `src/App.tsx`          | composition: provider, event loop, dialog state, sidecar polling                                                                                                                                         | all frontend modules                |
-| `src-tauri/src/lib.rs` | host lifecycle and commands                                                                                                                                                                              | Tauri APIs                          |
+| Layer                  | Contains                                                                                                                                                                                                                                                                        | May import from                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `src/ui/`              | presentational components (`Backstage`, `TabStrip`, `FileMenu`, `HomeButton`, `Dialog`, `Button`, `DocumentDialogs`, `ModelSetupDialog`, `ui/backstage/` including `AboutSection`/`SupportSection`, icon style)                                                                 | `src/*` pure modules, design tokens |
+| `src/*.ts`             | pure helpers and thin adapters (tabs/tabStore, backstage, recent structures and details, preview cache, templates, document, autosave scheduler/metadata, routing, errors, model setup, diagnostics/redaction, feedback URL builder, support/logging adapters, Ketcher options) | React types, injected I/O           |
+| `src/App.tsx`          | composition: provider, event loop, dialog state, sidecar polling, support I/O                                                                                                                                                                                                   | all frontend modules                |
+| `src-tauri/src/lib.rs` | host lifecycle and commands (`indigo_port`, `log_dir`, `support_info`)                                                                                                                                                                                                          | Tauri APIs                          |
 
 Rules:
 
@@ -113,6 +119,10 @@ Rules:
   window or a second Ketcher instance.
 - A tab is file state over that single editor: switching serializes, flushes and
   reloads, and never mounts a second editor.
+- Document/diagnostic privacy rules are enforced at the boundary: logs and the
+  diagnostics summary never contain secrets, images or document content; pure
+  redaction/schema/feedback helpers live in `src/core/`, adapters in
+  `src/services/`, so Vitest can test them without Tauri or network.
 
 ## 4. Data
 
@@ -144,8 +154,21 @@ There is no database and no migration framework. All state is files:
   `<app_data>/models` under `dev.spalax.zuro`. The manifest is written last,
   through a temporary file and an atomic rename, after every artifact verifies
   (`docs/architecture.md` §7, "Generated manifest").
-- **Logs:** rotating file in the app log directory, 2 MB × 5, plus stdout. The
-  sidecar's output is forwarded line by line with ANSI stripped.
+- **Logs:** rotating file `<appDataDir>/logs/zuro.log` in the app log directory
+  (Linux `~/.local/share/dev.spalax.zuro/logs/zuro.log`, Windows
+  `%LOCALAPPDATA%\dev.spalax.zuro\logs\zuro.log`, other platforms per the OS
+  convention): `tauri-plugin-log` keeps **2,000,000 bytes × 5 files** plus
+  stdout. The sidecar's output is forwarded line by line with ANSI stripped and
+  the `indigo-server` target. Lifecycle, model-state and recent-error lines keep
+  their source tags and add stable `event=<name>` and `key=value` fields; logs
+  never contain secrets, images or document content (ADR 0018).
+- **Support diagnostics:** a local-only in-memory JSON summary
+  (`schema_version: 1`) built in the backstage About pane from `support_info`,
+  `/v2/info`, `/v2/health`, `/v2/models` and the bounded recent-error buffer.
+  It is saved or copied only on explicit user action (`zuro-diagnostics.json`
+  suggestion) and never uploaded. It excludes secrets, images, documents and raw
+  document content; it references log location/files without reading log
+  contents (`docs/planning/contracts.md` §6.6).
 - **Session state:** the recognition job store is in memory; a sidecar restart
   drops every job. Nothing about jobs is persisted.
 
@@ -169,10 +192,14 @@ Schema and migration policy:
   partial or corrupt legacy source is skipped; a snapshot cleared in the legacy
   state is not resurrected. A migration failure is logged and non-fatal (the
   app starts with the new directory and retries next launch).
+- Support diagnostics JSON keeps `schema_version: 1`; unknown additive fields
+  are allowed, but removing/renaming a field or changing the redaction/excluded
+  data rule is a breaking change with a new schema version and ADR.
 - No production data exists in tests: sidecar tests build fixtures and dummy
   artifacts; model-gated tests use the developer's `models/` directory;
   Playwright integration tests use deterministic mocked Tauri IPC and sidecar
-  `/v2/*` fixtures and never download models or touch the real filesystem.
+  `/v2/*` fixtures and never download models, contact GitHub, upload diagnostics
+  or touch the real filesystem.
 
 ## 5. Data flows
 
@@ -190,22 +217,26 @@ action; a home button at the left of the tab strip reopens it. Welcome offers
 Blank canvas, Import structure…, Open project…, four cards sampled from Ketcher's
 real Structure Library (with Indigo-rendered previews) and the Recent structures
 table. Open shows the same table with Remove plus the open tabs. About reads
-`package.json` and `/v2/info` and presents the Zuro identity with Ketcher,
-Indigo and model attribution. The Models rail entry never shows a fake model
-list: its button calls the App's `onOpenModels` and raises the real
+`package.json` and `/v2/info`, presents the Zuro identity with Ketcher, Indigo
+and model attribution, and includes the local support view: diagnostics JSON
+copy/save, log location/files, recent errors and the feedback form that opens a
+prefilled GitHub issue (ADR 0018, §5.5). The Models rail entry never shows a
+fake model list: its button calls the App's `onOpenModels` and raises the real
 `ModelSetupDialog` above the overlay while the backstage stays behind it. 1.x
 keeps the real Models dialog and toolbar entry as the model setup surface
-(ADR 0009, ADR 0010). The backstage never mounts a second editor, never saves and
-never discards work.
+(ADR 0009, ADR 0010). The backstage never mounts a second editor, never saves
+and never discards work.
 
 **Component boundaries.** The port keeps the UI presentational and the state in
 the pure modules: `src/backstage.ts`, `src/fileMenu.ts`, `src/tabs.ts`,
-`src/recent*.ts` and `src/templateLibrary.ts` own the models;
-`src/ui/Backstage.tsx`, `src/ui/TabStrip.tsx`, `src/ui/FileMenu.tsx` and
-`src/ui/backstage/` render them and report events; `src/App.tsx` owns the
-commands and the I/O. The Models pane's `onOpenModels` handler is wired in
-`App.tsx` to the real model dialog, so there is no second setup surface or fake
-list (ADR 0010).
+`src/recent*.ts`, `src/templateLibrary.ts`, `src/core/diagnostics.ts` and
+`src/core/feedback.ts` own the models; `src/ui/Backstage.tsx`,
+`src/ui/TabStrip.tsx`, `src/ui/FileMenu.tsx`, `src/ui/backstage/` (including
+`AboutSection.tsx`/`SupportSection.tsx`) render them and report events;
+`src/App.tsx` and thin `src/services/` adapters own the commands and the I/O.
+The Models pane's `onOpenModels` handler is wired in `App.tsx` to the real model
+dialog, so there is no second setup surface or fake list (ADR 0010). The
+support view never uploads diagnostics or attaches logs automatically.
 
 **Tabs.** A tab is file state (`id`, `name`, `path`, committed `ket`, `dirty`)
 over the single editor. Switching serializes the outgoing tab with
@@ -313,18 +344,52 @@ dialog appears above the backstage, which stays behind it, and closing it return
 to Welcome. A stdin-EOF watchdog inside the sidecar kills it if the host dies
 without a clean shutdown.
 
+### 5.5 Support diagnostics, feedback and structured logs
+
+`docs/planning/sequences/support-diagnostics.puml`. The support view lives in
+the backstage **About** pane (`AboutSection`/`SupportSection`). Opening it asks
+the host for `support_info` (app/OS/runtime versions, log directory and existing
+log file base names), reads `/v2/info`, `/v2/health` and `/v2/models`, and reads
+the bounded recent-error buffer (newest 20 entries). The pure
+`src/core/diagnostics.ts` module builds the local-only schema-version-1 summary
+and applies redaction; `src/services/support.ts` owns the thin IPC/HTTP/opener
+adapter; `src/core/feedback.ts` builds the fixed-repository GitHub issue URL.
+
+- **Diagnostics export:** the About view offers **Copy JSON** and **Save JSON**
+  (save dialog suggestion `zuro-diagnostics.json`, browser download fallback).
+  Nothing is persisted or uploaded automatically. The summary excludes secrets,
+  images, documents and raw document content; it lists log location/files and
+  never reads or embeds raw log contents.
+- **Recent errors:** frontend warn/error events feed the bounded recent-error
+  buffer and are mirrored into the structured log. Host/sidecar warn/error
+  events are covered by the structured log events in the log files referenced by
+  the summary.
+- **Feedback:** the in-app form opens the user's browser at
+  `https://github.com/spalax-dev/chemistry_draw/issues/new` with only the
+  user-entered `title` and `body` query-encoded (`URLSearchParams`). The user
+  reviews and submits
+  on GitHub; the app has no backend and sends no logs, diagnostics, images,
+  document content or secrets.
+- **Logs:** `tauri-plugin-log` keeps the rotating file at `<appDataDir>/logs/zuro.log`
+  with 2 MB × 5 retention and stdout; the host forwards sidecar output line by
+  line with ANSI stripped. Host, sidecar and frontend events carry stable
+  `event=<name>` plus `key=value` fields for lifecycle, model state and recent
+  errors, keeping existing source tags. Secrets, images and document content are
+  never logged and shared scrub helpers enforce the redaction rules (ADR 0018,
+  `docs/planning/contracts.md` §6.6).
+
 ## 6. Cross-cutting concerns
 
 | Concern        | Decision                                                                                                                                                                                                                                                                                             |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Configuration  | Environment variables only: `INDIGO_PORT`, `CHEMISTRY_MODELS_DIR`, `CHEMISTRY_MODEL_CATALOG` (support override), `ORT_DYLIB_PATH`, `TAURI_DEV_HOST`                                                                                                                                                  |
 | Secrets        | None. The app has no credentials; model downloads are anonymous HTTPS                                                                                                                                                                                                                                |
-| Logging        | `tauri-plugin-log` rotating file plus forwarded sidecar output; no file contents, images or documents in logs                                                                                                                                                                                        |
+| Logging        | `tauri-plugin-log` rotating file `<appDataDir>/logs/zuro.log`, 2 MB × 5 files, plus stdout, and forwarded sidecar output; structured lifecycle/model-state/error event fields; no secrets, images or document content (ADR 0018)                                                                     |
 | Error taxonomy | `AppError` → `{ "error": "..." }`; 400/404/409/413/422/500/503. The 413 from `DefaultBodyLimit` is the documented plain-text exception                                                                                                                                                               |
-| Security       | Loopback-only HTTP with CORS enabled for the webview; Tauri capabilities are the single source of filesystem scope; no cloud surface                                                                                                                                                                 |
-| Privacy        | No telemetry. Only the opt-in model download contacts the network, and only model artifacts are fetched                                                                                                                                                                                              |
+| Security       | Loopback-only HTTP with CORS enabled for the webview; Tauri capabilities are the single source of filesystem scope; no cloud surface; support diagnostics are local-only and feedback opens a user-reviewed GitHub issue in the browser (ADR 0018)                                                   |
+| Privacy        | No telemetry. Only the opt-in model download (`GET` artifacts), the user's feedback browser navigation and the explicit save actions contact external targets; diagnostics/logs exclude secrets, images, documents and raw document content                                                          |
 | Performance    | CPU-only inference, lazy cached sessions, one intra-op thread. Authoritative reference-VM capture (`perf/baseline.json`): `filter.classify` p50 61.176 ms/p95 71.104 ms; `ocsr.warm.recognize` p50 1791.688 ms/p95 2026.948 ms. Gate in `docs/harness/perf.md` (§6.1, ADR 0013)                      |
-| Observability  | `GET /v2/health` (uptime, PID, port, Indigo, ONNX Runtime API generation, model ids present) and `GET /v2/models` for support and the UI                                                                                                                                                             |
+| Observability  | `GET /v2/health` (uptime, PID, port, Indigo, ONNX Runtime API generation, model ids present), `GET /v2/models`, the structured rotating log and the About support diagnostics summary/recent errors (ADR 0018)                                                                                       |
 | Compatibility  | glibc ≥ 2.36, webkit2gtk 4.1, Windows 10/11 with WebView2. Indigo is platform-pinned; ONNX Runtime is 1.31.0 on both platforms                                                                                                                                                                       |
 | Identity       | Product name **Zuro**, bundle identifier `dev.spalax.zuro`, Trazo logo (Ultramar `#3B82F6`), app-data under the identifier, `zuro.recent` recent key with legacy fallback; legacy `dev.spalax.ChemistryDraw` migrated non-destructively on first run. Model and repository URLs unchanged (ADR 0016) |
 | Design tokens  | Ultramar accent ramp (`#3B82F6` / `#2563EB` / `#1D4ED8`, light `#60A5FA` / `#93C5FD`, wash `rgba(59,130,246,0.10)`), success `#15803D`; error/warning/neutrals and atom/bond/canvas/export colours unchanged. Ketcher teal accent overridden in app CSS/variables only (ADR 0016)                    |
@@ -370,14 +435,16 @@ the pre-release procedure.
 
 The committed Playwright integration suite (ADR 0017) runs the webview on the
 Vite dev server in Chromium, not the packaged Tauri app. `e2e/support/` mocks
-only the boundary: Tauri IPC (dialogs, fs, window, log, opener and sidecar port)
-and sidecar `/v2/*` HTTP with deterministic fixtures for model setup and
-recognition states (model missing, downloading, verifying, ready,
-verify-corrupt, recognition success, `below_threshold`, failure/503 and
-offline/timeout). Automated tests never download models, contact Hugging Face,
-launch a real sidecar or run ONNX inference; Vitest stays pure helpers/source
-contracts and Playwright owns rendered UI flows (file workflow, backstage,
-Models dialog and recognition).
+only the boundary: Tauri IPC (dialogs, fs, window, log, opener, support commands
+`log_dir`/`support_info` and sidecar port) and sidecar `/v2/*` HTTP with
+deterministic fixtures for model setup, recognition states (model missing,
+downloading, verifying, ready, verify-corrupt, recognition success,
+`below_threshold`, failure/503 and offline/timeout) and the support snapshot
+(log location/files, health/model data, no secrets/images/document content).
+Automated tests never download models, contact Hugging Face or GitHub, upload
+diagnostics, launch a real sidecar or run ONNX inference; Vitest stays pure
+helpers/source contracts and Playwright owns rendered UI flows (file workflow,
+backstage, Models dialog, recognition and the About support view).
 
 Packaged-app validation (installer, first-run, real sidecar, real model
 download/verify/repair/recognition and uninstall) and one real-model smoke stay
@@ -408,6 +475,7 @@ shape this architecture are:
 | [0014](adr/0014-threshold-calibration.md)              | Calibrate thresholds; OCSR confidence is informational                    |
 | [0016](adr/0016-zuro-identity-contract.md)             | Adopt the Zuro identity contract                                          |
 | [0017](adr/0017-playwright-integration-tests.md)       | Adopt Playwright integration tests with mocked boundaries                 |
+| [0018](adr/0018-privacy-safe-support-diagnostics.md)   | Privacy-safe support diagnostics, feedback and structured logging         |
 
 If a story changes the architecture, it must update this document and add an ADR
 in the same activity.

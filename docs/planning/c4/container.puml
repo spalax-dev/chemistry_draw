@@ -6,9 +6,9 @@ title Zuro (1.x line) — Containers
 Person(user, "Chemist, teacher or student", "Uses the editor, documents and recognition")
 
 System_Boundary(app, "Zuro desktop application (dev.spalax.zuro)") {
-  Container(webview, "Ketcher webview", "React 18, TypeScript, Vite 6, ketcher-react / ketcher-core 3.21", "Backstage, editor tabs, File menu, recent structures, document workflow, in-app dialogs, model setup UI, Zuro tokens/About, error mapping")
+  Container(webview, "Ketcher webview", "React 18, TypeScript, Vite 6, ketcher-react / ketcher-core 3.21", "Backstage, editor tabs, File menu, recent structures, document workflow, in-app dialogs, model setup UI, Zuro tokens/About, local support diagnostics/feedback, error mapping")
 
-  Container(host, "Tauri host", "Rust, Tauri v2", "Window lifecycle, first-run legacy app-data migration, free-port selection, sidecar spawn/supervision, environment, log forwarding, indigo_port and log_dir commands")
+  Container(host, "Tauri host", "Rust, Tauri v2", "Window lifecycle, first-run legacy app-data migration, free-port selection, sidecar spawn/supervision, environment, log forwarding, indigo_port, log_dir and support_info commands")
 
   Container(sidecar, "indigo-server sidecar", "Rust, axum 0.7, tokio 1", "HTTP /v2 API: Indigo operations, ONNX filter, OCSR, model delivery, Ketcher job shim, health")
 
@@ -23,6 +23,8 @@ Container_Ext(onnx_runtime, "ONNX Runtime 1.31.0", "Native shared library, loade
 
 Container_Ext(huggingface, "Hugging Face model repository", "HTTPS object host", "Pinned model artifacts downloaded on demand")
 
+Container_Ext(github_issues, "GitHub issue tracker (spalax-dev/chemistry_draw)", "HTTPS web site in the system browser", "Feedback issue form prefilled and submitted only by the user")
+
 Rel(user, webview, "Draws, saves, exports and recognizes")
 Rel(webview, host, "Invokes commands and uses plugins", "Tauri IPC")
 Rel(webview, sidecar, "Calls the Indigo, filter, OCSR and model routes", "HTTP 127.0.0.1:<port>/v2")
@@ -32,6 +34,7 @@ Rel(sidecar, indigo, "Calls", "C FFI")
 Rel(sidecar, onnx_runtime, "Loads at runtime", "dlopen / LoadLibrary")
 Rel(sidecar, models, "Reads and writes artifacts and manifest")
 Rel(sidecar, huggingface, "Fetches artifacts with resume", "HTTPS GET Range")
+Rel(webview, github_issues, "Opens prefilled issue via system browser (manual review/submit)", "User action; no app upload")
 
 note right of webview
   The backstage overlays the single mounted editor.
@@ -40,6 +43,9 @@ note right of webview
   Zuro identity: Trazo logo in src-tauri/icons, Ultramar
   tokens in src/ui/tokens.ts, Ketcher accent overridden in
   app CSS only; zuro.recent with legacy fallback (ADR 0016).
+  About holds the local-only diagnostics summary, log
+  location/recent errors and the feedback form; diagnostics
+  are saved/attached manually and never auto-uploaded (ADR 0018).
 end note
 
 note right of host
