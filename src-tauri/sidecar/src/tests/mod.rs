@@ -14,6 +14,7 @@ mod layout_clean;
 // (docs/testing.md §8) selects it.
 #[path = "models.rs"]
 mod model_delivery;
+mod names;
 mod ocsr;
 mod paths;
 mod preload;
@@ -114,6 +115,18 @@ pub fn test_app_and_state_with_catalog(
 pub fn test_app_with_search(search: crate::service::search::SearchService) -> axum::Router {
     init_tracing();
     let state = AppState::with_search(9321, models_dir(), search);
+    build_router(state)
+}
+
+/// Builds a test app whose common-name lookup service is injected.
+///
+/// `POST /v2/names/pubchem` tests point the PubChem name client at a loopback
+/// stub and inject a deterministic clock/timeout seam, so no test contacts
+/// PubChem or another host. The default bundled catalog is used and no model
+/// preload hook is installed.
+pub fn test_app_with_names(names: crate::service::names::NameLookupService) -> axum::Router {
+    init_tracing();
+    let state = AppState::with_names(9321, models_dir(), names);
     build_router(state)
 }
 

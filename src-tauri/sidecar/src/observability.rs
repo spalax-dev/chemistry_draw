@@ -146,6 +146,28 @@ pub fn search_failure_event(code: &str, upstream_status: Option<u16>) -> String 
     )
 }
 
+/// Formats a common-name lookup failure event (`event=name_lookup_failed`).
+///
+/// Stable fields are `code` (`invalid_identity`, `rate_limited`, `timeout`,
+/// `unavailable` or `upstream_error`) and `upstream_status` (the HTTP status
+/// when one was received, otherwise `none`). The identity/SMILES, upstream
+/// URL, raw upstream body, document content, images, paths, tab names and
+/// secrets are never part of the event.
+pub fn name_lookup_failure_event(code: &str, upstream_status: Option<u16>) -> String {
+    event_fields(
+        "name_lookup_failed",
+        &[
+            ("code", code.to_string()),
+            (
+                "upstream_status",
+                upstream_status
+                    .map(|status| status.to_string())
+                    .unwrap_or_else(|| "none".to_string()),
+            ),
+        ],
+    )
+}
+
 /// Formats a `model_state` event with the documented counters.
 ///
 /// Fields are `state`, `ready`, `installed_bytes` and `total_bytes`.

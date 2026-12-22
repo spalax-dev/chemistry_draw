@@ -9,6 +9,7 @@ use crate::service::ml::catalog::{self, Catalog};
 use crate::service::ml::download::DownloadManager;
 use crate::service::ml::preload::{elapsed_ms, PreloadReport};
 use crate::service::ml::registry::ModelRegistry;
+use crate::service::names::NameLookupService;
 use crate::service::search::SearchService;
 
 /// Injected into every axum handler.
@@ -24,6 +25,8 @@ use crate::service::search::SearchService;
 ///   broken `CHEMISTRY_MODEL_CATALOG` override.
 /// * `downloads` — the process-wide resumable downloader.
 /// * `search` — the process-wide PubChem search proxy and rate-limit gate.
+/// * `names` — the process-wide PubChem common-name lookup proxy and its
+///   in-flight/cooldown rate-limit gate for tab naming.
 ///
 /// The model registry is loaded lazily on first use and cached — including its
 /// failure — for the process lifetime, but the install/verify flow can drop a
@@ -40,6 +43,7 @@ pub struct AppState {
     catalog: Arc<Result<Arc<Catalog>, String>>,
     downloads: DownloadManager,
     search: SearchService,
+    names: NameLookupService,
 }
 
 impl AppState {
@@ -51,8 +55,13 @@ impl AppState {
     /// unreadable or invalid override is stored as an error instead of
     /// panicking, so Indigo keeps serving and the model routes answer `500`.
     pub fn new(port: u16, models_dir: impl Into<PathBuf>) -> Self {
-        let state =
-            Self::with_catalog_result(port, models_dir, load_catalog(), SearchService::new());
+        let state = Self::with_catalog_result(
+            port,
+            models_dir,
+            load_catalog(),
+            SearchService::new(),
+            NameLookupService::new(),
+        );
         state.install_preload_hook();
         state
     }
@@ -68,6 +77,7 @@ impl AppState {
             models_dir,
             Ok(Arc::new(catalog)),
             SearchService::new(),
+            NameLookupService::new(),
         )
     }
 
@@ -82,7 +92,13 @@ impl AppState {
         models_dir: impl Into<PathBuf>,
         message: impl Into<String>,
     ) -> Self {
-        Self::with_catalog_result(port, models_dir, Err(message.into()), SearchService::new())
+        Self::with_catalog_result(
+            port,
+            models_dir,
+            Err(message.into()),
+            SearchService::new(),
+            NameLookupService::new(),
+        )
     }
 
     /// Creates the state with an injected search proxy service.
@@ -97,6 +113,23 @@ impl AppState {
             models_dir,
             Ok(Arc::new(catalog::bundled_catalog().clone())),
             search,
+            NameLookupService::new(),
+        )
+    }
+
+    /// Creates the state with an injected common-name lookup service.
+    ///
+    /// Test seam for the tab-naming sidecar suite: the PubChem name client
+    /// points at a loopback stub with injected timeout/clock values. Uses the
+    /// bundled catalog and installs no model preload hook.
+    #[cfg(test)]
+    pub fn with_names(port: u16, models_dir: impl Into<PathBuf>, names: NameLookupService) -> Self {
+        Self::with_catalog_result(
+            port,
+            models_dir,
+            Ok(Arc::new(catalog::bundled_catalog().clone())),
+            SearchService::new(),
+            names,
         )
     }
 
@@ -105,6 +138,7 @@ impl AppState {
         models_dir: impl Into<PathBuf>,
         catalog: Result<Arc<Catalog>, String>,
         search: SearchService,
+        names: NameLookupService,
     ) -> Self {
         let models_dir = models_dir.into();
         Self {
@@ -116,6 +150,7 @@ impl AppState {
             catalog: Arc::new(catalog),
             downloads: DownloadManager::new(),
             search,
+            names,
         }
     }
 
@@ -168,6 +203,15 @@ impl AppState {
     /// window, so the in-flight cap and 1 s cooldown are process-wide.
     pub fn search(&self) -> &SearchService {
         &self.search
+    }
+
+    /// Returns the shared PubChem common-name lookup proxy service.
+    ///
+    /// Cloning the state shares the same HTTP client and in-process
+    /// rate-limit window, so the in-flight cap and 1 s cooldown are
+    /// process-wide and a restart clears them.
+    pub fn names(&self) -> &NameLookupService {
+        &self.names
     }
 
     /// Returns the validated model registry, loading it on first use.

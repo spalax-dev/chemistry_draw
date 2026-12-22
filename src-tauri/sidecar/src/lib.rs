@@ -39,6 +39,7 @@
 //! | POST   | `/v2/models/download/cancel`    | downloader cancellation|
 //! | POST   | `/v2/models/verify`             | artifact SHA-256 report|
 //! | POST   | `/v2/search/pubchem`             | PubChem search proxy   |
+//! | POST   | `/v2/names/pubchem`              | PubChem name proxy     |
 //! | POST   | `/v2/indigo/convert`            | Indigo                 |
 //! | POST   | `/v2/indigo/aromatize`          | Indigo                 |
 //! | POST   | `/v2/indigo/layout`             | Indigo                 |
@@ -77,6 +78,7 @@ pub fn build_router(state: AppState) -> axum::Router {
         )
         .route("/v2/models/verify", post(transport::models::post_verify))
         .route("/v2/search/pubchem", post(transport::search::post_search))
+        .route("/v2/names/pubchem", post(transport::names::post_names))
         .route("/v2/indigo/info", get(transport::indigo::get_indigo_info))
         .route("/v2/indigo/convert", post(transport::indigo::post_convert))
         .route(
