@@ -23,6 +23,16 @@
  * keeps its path, content and dirty flag. A failed write reports through
  * `showError` and leaves the tab dirty, so the work is never silently lost.
  *
+ * ## Save As filename suggestion
+ *
+ * Save As on an unsaved tab (`path: null`) pre-fills the native dialog with the
+ * sanitized `<automatic name>.ket` suggestion from the injected naming helper
+ * (ADR 0020, §5.2.5); the automatic name is only a suggestion and the dialog
+ * text stays editable. Choosing a path — the suggested one or an edited name —
+ * writes the `.ket` file and commits the tab's path, establishing the
+ * manual/file-context name that then wins over automatic naming. There is no
+ * inline rename UI; saving through Save As is the rename mechanism.
+ *
  * ## Routed blob
  *
  * Ketcher's native Save As and image save hand a blob to `saveRoutedBlob`. Only
@@ -89,6 +99,11 @@ export interface SaveCommandsDeps {
   showError: (message: string) => void;
   /** Clock used for snapshot timestamps; injectable for tests. */
   now: () => number;
+  /**
+   * Builds the editable Save As `.ket` filename suggestion from a tab's
+   * resolved automatic name. Only used for unsaved tabs (`path: null`).
+   */
+  suggestSaveAsName?: (tab: TabState) => string;
 }
 
 /** The Save commands `App.tsx` wires to the File menu, shortcuts and saver. */
@@ -138,9 +153,13 @@ export function createSaveCommands(deps: SaveCommandsDeps): SaveCommands {
 
       let path = tab.path;
       if (mode === "save-as" || path === null) {
+        const suggested =
+          tab.path === null && deps.suggestSaveAsName !== undefined
+            ? deps.suggestSaveAsName(tab)
+            : request.path;
         const chosen = await deps.saveDialog({
           title: mode === "save-as" ? "Save structure as" : "Save structure",
-          defaultPath: request.path,
+          defaultPath: suggested,
           filters: [
             {
               name: "Ketcher files",

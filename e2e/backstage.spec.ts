@@ -193,7 +193,10 @@ test.describe("backstage", () => {
     await backstage(page).getByRole("button", { name: "Open ethanol" }).click();
     await expect(backstage(page)).toBeHidden();
     await expect(documentTabs(page)).toHaveCount(1);
-    await expect(documentTabs(page).first()).toHaveAttribute("aria-label", "ethanol");
+    await expect(documentTabs(page).first()).toHaveAttribute(
+      "aria-label",
+      "ethanol, Name source: Saved file",
+    );
     await expect.poll(() => editorAtomCount(page)).toBe(3);
 
     await page.getByRole("button", { name: "Backstage" }).click();
@@ -221,7 +224,7 @@ test.describe("backstage", () => {
 
     await page.getByRole("button", { name: "New tab", exact: true }).click();
     await expect(documentTabs(page)).toHaveCount(2);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", "Untitled, Name source: Untitled");
 
     await page.getByRole("button", { name: "Backstage" }).click();
     await backstageRail(page).getByRole("button", { name: "Open" }).click();
@@ -230,7 +233,7 @@ test.describe("backstage", () => {
     await otherDocument.getByRole("button", { name: "Switch" }).click();
 
     await expect(backstage(page)).toBeHidden();
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "ethanol");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", "ethanol, Name source: Saved file");
     await expect.poll(() => editorAtomCount(page)).toBe(3);
   });
 
@@ -248,7 +251,10 @@ test.describe("backstage", () => {
     await cards.first().click();
     await expect(backstage(page)).toBeHidden();
     await expect(documentTabs(page)).toHaveCount(2);
-    await expect(activeTab(page)).toHaveAttribute("aria-label", `${selectedName}, unsaved changes`);
+    await expect(activeTab(page)).toHaveAttribute(
+      "aria-label",
+      `${selectedName}, Name source: Saved file, unsaved changes`,
+    );
     expect(await editorAtomCount(page)).toBeGreaterThan(0);
   });
 
@@ -281,7 +287,10 @@ test.describe("backstage", () => {
     await backstage(page).getByRole("button", { name: "Blank canvas" }).click();
     await expect(backstage(page)).toBeHidden();
     await expect(documentTabs(page)).toHaveCount(1);
-    await expect(documentTabs(page).first()).toHaveAttribute("aria-label", "Untitled");
+    await expect(documentTabs(page).first()).toHaveAttribute(
+      "aria-label",
+      "Untitled, Name source: Untitled",
+    );
     expect(await editorAtomCount(page)).toBe(0);
   });
 
@@ -300,7 +309,10 @@ test.describe("backstage", () => {
     await expect.poll(async () => (await tauri.snapshot()).openCalls.length).toBe(1);
     expect((await tauri.snapshot()).openCalls[0]).toMatchObject({ title: "Open" });
     await expect(documentTabs(page)).toHaveCount(1);
-    await expect(documentTabs(page).first()).toHaveAttribute("aria-label", "ethanol");
+    await expect(documentTabs(page).first()).toHaveAttribute(
+      "aria-label",
+      "ethanol, Name source: Saved file",
+    );
     await expect.poll(() => editorAtomCount(page)).toBe(3);
   });
 
@@ -319,7 +331,10 @@ test.describe("backstage", () => {
     await expect.poll(async () => (await tauri.snapshot()).openCalls.length).toBe(1);
     expect((await tauri.snapshot()).openCalls[0]).toMatchObject({ title: "Import" });
     await expect(documentTabs(page)).toHaveCount(1);
-    await expect(documentTabs(page).first()).toHaveAttribute("aria-label", "ethanol");
+    await expect(documentTabs(page).first()).toHaveAttribute(
+      "aria-label",
+      "ethanol, Name source: Saved file",
+    );
     await expect.poll(() => editorAtomCount(page)).toBe(3);
 
     await page.getByRole("button", { name: "Backstage" }).click();
@@ -354,6 +369,6 @@ test.describe("backstage", () => {
     await expect(named).toBeVisible();
     await named.click();
     await expect(backstage(page)).toBeHidden();
-    await expect(activeTab(page)).toHaveAttribute("aria-label", "ethanol");
+    await expect(activeTab(page)).toHaveAttribute("aria-label", "ethanol, Name source: Saved file");
   });
 });

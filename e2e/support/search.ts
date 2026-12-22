@@ -352,6 +352,73 @@ export const SEARCH_CAFFEINE_KET = moleculeKet(CAFFEINE_ATOMS, CAFFEINE_BONDS);
 /** Compact KET for the one-carbon fallback-identity fixture. */
 export const SEARCH_FALLBACK_KET = moleculeKet([{ label: "C", location: [0, 0, 0] }], []);
 
+/** Compact KET for the two-atom C-N chain used by the no-match naming fixture. */
+export const SEARCH_NO_MATCH_KET = JSON.stringify({
+  ket_version: "2.0.0",
+  root: { nodes: [{ $ref: "mol0" }], connections: [], templates: [] },
+  mol0: {
+    type: "molecule",
+    atoms: [
+      { label: "C", location: [0, 0, 0] },
+      { label: "C", location: [1.5, 0, 0] },
+      { label: "N", location: [3, 0, 0] },
+    ],
+    bonds: [
+      { type: 1, atoms: [0, 1] },
+      { type: 1, atoms: [1, 2] },
+    ],
+  },
+});
+
+/**
+ * Compact three-component KET fixture (three disconnected C-C-O fragments) for
+ * the documented `3 structures · <formula>` local descriptor.
+ */
+export const SEARCH_THREE_COMPONENT_KET = JSON.stringify({
+  ket_version: "2.0.0",
+  root: {
+    nodes: [{ $ref: "mol0" }, { $ref: "mol1" }, { $ref: "mol2" }],
+    connections: [],
+    templates: [],
+  },
+  mol0: {
+    type: "molecule",
+    atoms: [
+      { label: "C", location: [0, 0, 0] },
+      { label: "C", location: [1.5, 0, 0] },
+      { label: "O", location: [3, 0, 0] },
+    ],
+    bonds: [
+      { type: 1, atoms: [0, 1] },
+      { type: 1, atoms: [1, 2] },
+    ],
+  },
+  mol1: {
+    type: "molecule",
+    atoms: [
+      { label: "C", location: [0, 5, 0] },
+      { label: "C", location: [1.5, 5, 0] },
+      { label: "O", location: [3, 5, 0] },
+    ],
+    bonds: [
+      { type: 1, atoms: [0, 1] },
+      { type: 1, atoms: [1, 2] },
+    ],
+  },
+  mol2: {
+    type: "molecule",
+    atoms: [
+      { label: "C", location: [0, 10, 0] },
+      { label: "C", location: [1.5, 10, 0] },
+      { label: "O", location: [3, 10, 0] },
+    ],
+    bonds: [
+      { type: 1, atoms: [0, 1] },
+      { type: 1, atoms: [1, 2] },
+    ],
+  },
+});
+
 /** V2000 molfile for the Aspirin fixture. */
 export const SEARCH_ASPIRIN_MOLFILE = `
   zuro-e2e
@@ -400,6 +467,8 @@ export const SEARCH_KET_BY_SMILES: Readonly<Record<string, string>> = {
   [SEARCH_ASPIRIN.smiles]: SEARCH_ASPIRIN_KET,
   [SEARCH_CAFFEINE.smiles]: SEARCH_CAFFEINE_KET,
   [SEARCH_FALLBACK_IDENTITY.smiles]: SEARCH_FALLBACK_KET,
+  CCN: SEARCH_NO_MATCH_KET,
+  "CCO.CCO.CCO": SEARCH_THREE_COMPONENT_KET,
 };
 
 /** V2000 molfile text keyed by the fixture's isomeric SMILES. */

@@ -349,13 +349,13 @@ describe("welcome Back to editor", () => {
     expect(WELCOME_SECTION_SOURCE).toMatch(/variant=\{hasDocument \? "secondary" : "primary"\}/);
   });
 
-  it("labels the action with tabTitle so the dirty marker shows", () => {
+  it("labels the action with resolved naming or tabTitle so the dirty marker shows", () => {
     expect(WELCOME_SECTION_SOURCE).toMatch(
       /import\s*\{[^}]*tabTitle[^}]*\}\s*from\s*["']\.\.\/\.\.\/core\/tabs["']/,
     );
-    expect(WELCOME_SECTION_SOURCE).toMatch(
-      /Back to editor — \{[^}]*tabTitle\(|`Back to editor — \$\{[^}]*tabTitle\(/,
-    );
+    expect(WELCOME_SECTION_SOURCE).toMatch(/resolveTabName/);
+    expect(WELCOME_SECTION_SOURCE).toMatch(/Back to editor — \{activeTitle\}/);
+    expect(WELCOME_SECTION_SOURCE).toMatch(/activeTitle/);
     expect(WELCOME_SECTION_SOURCE).toMatch(/activeTab\(/);
   });
 

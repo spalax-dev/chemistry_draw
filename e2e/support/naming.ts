@@ -19,6 +19,8 @@ import {
   SEARCH_ASPIRIN_KET,
   SEARCH_ASPIRIN_MOLFILE,
   SEARCH_CAFFEINE_KET,
+  SEARCH_NO_MATCH_KET,
+  SEARCH_THREE_COMPONENT_KET,
 } from "./search.ts";
 import { SUPPORT_APP_DATA_DIR } from "./support.ts";
 import type { TauriMockController } from "./tauri.ts";
@@ -743,6 +745,8 @@ const NAMING_DESCRIBE_SOURCES: readonly NamingDescribeSource[] = [
   { molecule: NAMING_ETHANOL, ket: ETHANOL_KET, molfile: ETHANOL_MOLFILE },
   { molecule: NAMING_ASPIRIN, ket: SEARCH_ASPIRIN_KET, molfile: SEARCH_ASPIRIN_MOLFILE },
   { molecule: NAMING_CAFFEINE, ket: SEARCH_CAFFEINE_KET, molfile: CAFFEINE_MOLFILE },
+  { molecule: NAMING_NO_MATCH, ket: SEARCH_NO_MATCH_KET },
+  { molecule: NAMING_THREE_STRUCTURES, ket: SEARCH_THREE_COMPONENT_KET },
 ];
 
 function ketSignature(text: string): string | null {

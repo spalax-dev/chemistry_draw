@@ -112,6 +112,11 @@ export interface CloseCommandsDeps {
   window: { destroy: () => Promise<void> };
   /** Reports a user-visible error. */
   showError: (message: string) => void;
+  /**
+   * Resolves the visible tab name for prompt copy (automatic naming); falls
+   * back to `tabDisplayName` when absent.
+   */
+  displayNameForTab?: (tab: TabState) => string;
 }
 
 /** The close operations `App.tsx` wires to the window guard and the tab strip. */
@@ -146,6 +151,9 @@ function describeError(error: unknown): string {
  * @returns the window/tab close commands used by the app shell.
  */
 export function createCloseCommands(deps: CloseCommandsDeps): CloseCommands {
+  const displayName = (tab: TabState): string =>
+    deps.displayNameForTab !== undefined ? deps.displayNameForTab(tab) : tabDisplayName(tab);
+
   const askCloseChoice = (prompt: ClosePrompt): Promise<CloseChoice> =>
     new Promise((resolve) => {
       deps.closeChoiceRef.current = resolve;
@@ -183,7 +191,7 @@ export function createCloseCommands(deps: CloseCommandsDeps): CloseCommands {
       const named = allowSave ? activeTab(set) : dirty[0];
       const choice = await askCloseChoice({
         kind: "window",
-        documentName: tabDisplayName(named),
+        documentName: displayName(named),
         dirtyCount: dirty.length,
         allowSave,
       });
@@ -236,7 +244,7 @@ export function createCloseCommands(deps: CloseCommandsDeps): CloseCommands {
 
       const choice = await askCloseChoice({
         kind: "tab",
-        documentName: tabDisplayName(tab),
+        documentName: displayName(tab),
       });
       if (choice === "cancel") return;
       if (choice === "save") {
