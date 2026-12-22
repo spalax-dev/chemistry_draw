@@ -21,6 +21,7 @@ import {
   NoticeDialog,
 } from "./dialogs/DocumentDialogs";
 import { ModelSetupDialog } from "./dialogs/ModelSetupDialog";
+import { SearchDialog } from "./SearchDialog";
 import { EDITOR_BUTTONS } from "./editorButtons";
 import { PALETTE_CSS } from "./paletteCss";
 import { CUSTOM_BUTTONS, TOOLBAR_ICON_STYLES } from "./toolbarIcons";
@@ -93,6 +94,11 @@ export function AppView({ shell }: AppViewProps) {
     clearError,
     notice,
     clearNotice,
+    searchOpen,
+    closeSearch,
+    search,
+    chooseSearchResult,
+    renderSearchPreview,
   } = shell;
 
   return (
@@ -178,6 +184,24 @@ export function AppView({ shell }: AppViewProps) {
       )}
       {exportOpen && (
         <ExportDialog onExport={(format) => void exportDocument(format)} onCancel={closeExport} />
+      )}
+      {searchOpen && (
+        <SearchDialog
+          stage={search.stage}
+          results={search.results}
+          loading={search.loading}
+          error={search.error}
+          noticeSeen={search.noticeSeen}
+          disclosure={search.disclosure}
+          firstUseNotice={search.firstUseNotice}
+          onSearch={(value) => void search.search(value)}
+          onClose={closeSearch}
+          onDismissNotice={search.dismissNotice}
+          onToggleStar={(result) => void search.toggleStar(result)}
+          onClearCache={() => void search.clearCache()}
+          onChoose={(result, query) => void chooseSearchResult(result, query)}
+          renderPreview={renderSearchPreview}
+        />
       )}
       {closePrompt !== null && (
         <CloseGuardDialog

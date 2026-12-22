@@ -72,6 +72,11 @@ function readLibraryTemplates(): LibraryTemplate[] {
   const serializer = new KetSerializer();
 
   const nameOf = (struct: Struct): string => (struct.abbreviation || struct.name).trim();
+  const aliasesOf = (struct: Struct): string[] =>
+    [struct.abbreviation, struct.name]
+      .filter((value): value is string => typeof value === "string")
+      .map((value) => value.trim())
+      .filter((value) => value.length > 0);
   const saltNames = new Set(salts.map((struct) => nameOf(struct).toLowerCase()));
   const entries: TemplateSource[] = [];
 
@@ -90,12 +95,22 @@ function readLibraryTemplates(): LibraryTemplate[] {
     if (saltNames.has(name.toLowerCase())) continue;
     const ket = serialize(struct);
     if (ket === null) continue;
-    entries.push({ name, group: "functional-group", ket });
+    entries.push({
+      name,
+      group: "functional-group",
+      ket,
+      aliases: aliasesOf(struct),
+    });
   }
   for (const struct of salts) {
     const ket = serialize(struct);
     if (ket === null) continue;
-    entries.push({ name: nameOf(struct), group: "salt-solvent", ket });
+    entries.push({
+      name: nameOf(struct),
+      group: "salt-solvent",
+      ket,
+      aliases: aliasesOf(struct),
+    });
   }
 
   return buildLibraryTemplates(entries);

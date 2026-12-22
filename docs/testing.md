@@ -929,17 +929,24 @@ runs the rendered React app.
   fixtures cover `support_info`/`log_dir` (log directory and base file names, no
   log contents), `/v2/info`/`/v2/health`/`/v2/models` snapshots and opener
   recording for the feedback URL; no fixture contains secrets, images, documents
-  or raw document content. The suite never downloads models, contacts Hugging
-  Face or GitHub, uploads diagnostics, launches a real sidecar or runs ONNX
-  inference; recognition uses deterministic fixtures (a successful `SUCCESS` job
-  with a fixed molfile/SMILES and a `below_threshold: true` 200). When a contract
-  in `docs/planning/contracts.md` §3 or §6 changes, the affected mock and fixture
-  change in the same activity.
+  or raw document content. Search fixtures cover `POST /v2/search/pubchem`
+  normalized results (fields/metadata), empty results, timeout, rate-limit
+  (`429` + `retry_after_seconds`), upstream error and offline/abort, plus the
+  mocked `<appDataDir>/search-cache.json` file; error fixtures carry only the
+  documented `error`/`code`/`retry_after_seconds` fields and never echo query,
+  raw upstream bodies or structures. The suite never downloads models, contacts
+  Hugging Face, PubChem or GitHub, uploads diagnostics, launches a real sidecar
+  or runs ONNX inference; recognition uses deterministic fixtures (a successful
+  `SUCCESS` job with a fixed molfile/SMILES and a `below_threshold: true` 200).
+  When a contract in `docs/planning/contracts.md` §3 or §6 changes, the affected
+  mock and fixture change in the same activity.
 - **Coverage.** The suite covers the file workflow (new/open/save/export and
   close guard), the backstage (Welcome/Open/Models/About navigation, recent and
   template surfaces), the About support view (diagnostics copy/save, log
   location/files, recent errors and the prefilled GitHub feedback URL), the
-  Models dialog states and the recognition states above.
+  Models dialog states, the recognition states above and the molecule search
+  toolbar/dialog (local-first, cached offline, online fallback, disclosure,
+  cache controls, errors and click-to-arm placement).
 - **CI vs manual.** Ubuntu CI installs Chromium explicitly and runs
   `pnpm test:e2e` without adding packaged-app or real-model checks; GitHub-hosted
   Windows CI continues to build the NSIS installer. Packaged-app checks
@@ -1109,6 +1116,93 @@ cap, letting any secret/image/document payload through, changing the feedback
 repository or adding automatic payload parameters, dropping `event=...` fields
 or the rotation constants, or sending a network request on diagnostics/feedback
 must each make a corresponding test fail.
+
+### 6.7 Molecule search, cache and canvas placement
+
+The US-004 search contract (`docs/planning/contracts.md` §3.7, §5.1; ADR 0019)
+splits into deterministic sidecar tests, pure Vitest helpers/source contracts
+and mocked Playwright flows. No test contacts PubChem or any real host, and no
+fixture contains documents, images, logs or secrets.
+
+- **Sidecar search and identity (`src-tauri/sidecar/src/tests/search.rs`).**
+  Endpoint tests use `test_app()` plus a deterministic loopback HTTP stub (or
+  injected client/clock/rate-limit seams) with no real network. Cases:
+  - success returns the documented normalized fields (`source`, `id`, `name`,
+    `aliases`, `smiles`, `inchikey`, `identity`, metadata or `null`), caps at 10
+    results, drops records without SMILES and dedupes by identity; no match is
+    `200 { "results": [] }`;
+  - query validation: empty/whitespace-only/non-string/missing/over-256 chars
+    or malformed JSON is `400` with `code: "invalid_query"` and no upstream call;
+  - identity: a derivable InChIKey yields `inchikey:<KEY>` (via Indigo), while
+    an underivable/malformed structure yields `pubchem:<id>`; identity is
+    stable and dedupe keeps the first occurrence;
+  - timeout: a stalled upstream maps to `503` with `code: "timeout"` within the
+    5 s contract using the injected clock/short timeout seam;
+  - rate limit: one in-flight request and the 1 s minimum interval produce
+    `429 rate_limited` with rounded `retry_after_seconds` and no upstream
+    request; upstream `429` maps the parsed `Retry-After` (clamped, default 5);
+  - offline/upstream failure: connection refused/unreachable yields
+    `503 unavailable`; upstream 5xx or malformed body yields
+    `503 upstream_error`;
+  - privacy: captured logs and error bodies never contain the query, upstream
+    URL with query, raw upstream body, document content, images or secrets;
+    failure logs carry `event=search_failed` without query;
+  - Indigo/health/models routes stay unchanged and work while search fails.
+- **Vitest pure search modules (`src/core/search*.test.ts`).**
+  - local index matches names and aliases case-insensitively (exact and free
+    text), trims/ignores empty queries and ranks/returns deterministic usable
+    results; library hits stop before cache/PubChem;
+  - local-first stages: library hit → no cache/remote call; library miss +
+    cache hit → cached results with no request; both miss → PubChem call; a
+    remote error keeps local results usable and returns a normalized notice;
+  - usability skips entries without KET/SMILES; result cap is 10;
+  - identity/merge: InChIKey identity, `source:id` fallback, deterministic
+    precedence (library > starred > recent > live), metadata filling,
+    non-mutating and stable order;
+  - cache schema 1: parse/serialize, version/field validation, missing,
+    malformed or oversized input yields empty cache; caps 20 recent/50 starred,
+    string/list bounds, 524,288-byte file cap, alias retention, recent
+    placement updates, star/unstar, clear to empty schema, atomic-write
+    failure falls back in-memory and remains non-fatal;
+  - disclosure/first-use state and the search client adapter with an injected
+    fake fetch: exact body `{ query }`, trimming, 6 s AbortController timeout,
+    `400`/`429`/`503` `code`/`retry_after_seconds` mapping and offline failure;
+    no Tauri import and no network.
+- **Playwright search flow (`e2e/search.spec.ts` with `e2e/support/`).**
+  With mocked Tauri IPC/fs (including the cache file), mocked `/v2/*` and
+  placeholder `/v2/indigo/render`/`convert` fixtures:
+  - clicking the editor toolbar Search button (`zuro:search`) opens the own
+    `Search molecules` dialog with the persistent disclosure; it is not in the
+    File menu or backstage; the first-use notice appears once, is non-blocking
+    and dismisses;
+  - a query matching a real pinned Structure Library entry shows preview, name
+    and `Local library` source with no `/v2/search/pubchem` request (even when
+    the search route is aborted/offline);
+  - no local match with seeded cache shows `Cached PubChem` results with no
+    network request; after reload the cached query works offline;
+  - no local/cache match posts only the trimmed query to
+    `/v2/search/pubchem` (assert the request body has no documents, images,
+    logs or secrets) and renders preview, name, source and metadata; Star/
+    Unstar and Clear cache update the mocked cache file and UI;
+  - timeout, rate-limit, upstream-error and offline fixtures show the
+    in-dialog `role="alert"` banner, leave the editor interactive and keep
+    local library search working; no native dialog/alert fires;
+  - choosing a result closes the dialog and arms pointer-following placement;
+    clicking the canvas places the structure in the current tab with no new
+    tab, and the placed structure can be selected, moved, edited and undone
+    (dirty tab/undo history asserted); Escape/backstage cancels arming; a
+    placement/conversion failure shows the in-app error and leaves the document
+    unchanged;
+  - no request ever targets PubChem or GitHub; fixtures are updated in the same
+    activity as any contract change (§3.7, §5.1, §6.5 drift rule).
+
+**Mutation rule.** Removing the local-first stage order, calling PubChem on a
+local/cache hit, dropping a required normalized field or error `code`, changing
+the query body to include anything else, skipping the timeout/rate-limit
+handling, loosening cache caps/validation, dropping the persistent disclosure,
+requiring a blocking first-use dialog, merging by source/id before InChIKey,
+placing a result by `setMolecule` or creating a new tab, or letting a remote
+failure hide/discard local results must each make a test fail.
 
 ---
 

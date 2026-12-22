@@ -22,13 +22,15 @@ import type { SaveOutcome } from "../core/document";
 import { activeTab, closeTab, updateTab, type TabSet, type TabState } from "../core/tabs";
 import { clearTabSnapshot, writeTabIndex, type RestoredTabSet } from "../services/tabStore";
 import { registerFileSaver, resetFileSaver } from "../services/fileSaver";
-import { highestTabNumber, restoredTabSet } from "../controllers/tabController";
+import { highestTabNumber, restoredTabSet, windowTitleTarget } from "../controllers/tabController";
 import { matchShortcut } from "../core/shortcuts";
 
 /** The shared state, refs and handlers the shell effects bind. */
 export interface UseShellEffectsOptions {
   /** The mounted editor reported ready (Ketcher `onInit` fired). */
   ready: boolean;
+  /** The current tab set, mirrored to the window title while dirty. */
+  tabSet: TabSet;
   /** The tab restore read, started before the editor initializes. */
   restorePromise: Promise<RestoredTabSet | null>;
   /** Allocates the next stable tab id. */
@@ -86,6 +88,7 @@ export interface UseShellEffectsOptions {
  */
 export function useShellEffects({
   ready,
+  tabSet,
   restorePromise,
   allocateTabId,
   loadTabIntoEditor,
@@ -109,6 +112,16 @@ export function useShellEffects({
   fileMenuOpenRef,
   setFileMenuOpen,
 }: UseShellEffectsOptions): void {
+  // Window title mirrors the active tab and keeps `tabTitle`'s dirty marker;
+  // only the desktop shell writes it (see `controllers/tabController.ts`).
+  useEffect(() => {
+    const title = windowTitleTarget(tabSet, isTauri());
+    if (title === null) return;
+    getCurrentWindow()
+      .setTitle(title)
+      .catch((error) => console.warn("[zuro] could not set the window title:", error));
+  }, [tabSet]);
+
   // Restore the tab set silently once the editor exists, then show its content.
   useEffect(() => {
     if (!ready) return;

@@ -9,9 +9,10 @@
 > the `main` 0.1.8 backstage/file workflow (ADR 0009), for the Ketcher
 > 3.21.0/Indigo 1.49.0 policy in US-07 (ADR 0011), for the US-02 performance
 > policy (ADR 0013), for the Zuro identity contract in US-002 (ADR 0016), for
-> the US-001 Playwright test boundary (ADR 0017) and for the US-003 support
-> diagnostics, feedback and structured logging contract (ADR 0018); the 1.x ML
-> surface is unchanged. The US-01 port lands through its
+> the US-001 Playwright test boundary (ADR 0017), for the US-003 support
+> diagnostics, feedback and structured logging contract (ADR 0018) and for the
+> US-004 local-first molecule search, PubChem proxy and placement contract
+> (ADR 0019); the 1.x ML surface is unchanged. The US-01 port lands through its
 > ACT-02–ACT-05 and the rebrand through ACT-02–ACT-07; the detailed
 > [`docs/architecture.md`](../architecture.md) is reconciled as each surface
 > lands. Diagrams live in `docs/planning/c4/` and the flows in
@@ -20,10 +21,13 @@
 ## 1. System context
 
 Zuro is a single-user desktop application. It is used by a chemist, teacher,
-student or occasional user and depends on four external things: the desktop OS
+student or occasional user and depends on these external things: the desktop OS
 runtime (WebView2 on Windows, WebKitGTK on Linux), the host's font and image
-libraries, the native Indigo libraries built or fetched at packaging time, and
-the Hugging Face model repository used only for the opt-in download.
+libraries, the native Indigo libraries built or fetched at packaging time, the
+Hugging Face model repository used only for the opt-in download, and PubChem's
+public PUG REST API used only as the opt-in online molecule-search fallback.
+Only the trimmed query text leaves the machine for that search, and only
+through the sidecar; local library and cache search stay offline (ADR 0019).
 
 The product is Zuro (bundle identifier `dev.spalax.zuro`) with the Trazo logo
 and the Ultramar tokens (ADR 0016). It remains an unofficial community
@@ -33,14 +37,15 @@ intentionally unchanged by the rebrand.
 
 Diagram: `docs/planning/c4/context.puml`.
 
-| External system           | Purpose                                                                                  | Failure behavior                                                                                                                        |
-| ------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Desktop OS runtime        | Window, WebView, file dialogs, app-data and log directories, process control             | The app cannot start; there is no headless mode                                                                                         |
-| Host font/image libraries | `fontconfig`, `freetype`, `expat`, `libpng`, `libbrotli` for PNG rendering               | PNG/SVG rendering degrades or fails; Indigo conversion and OCSR keep working                                                            |
-| Hugging Face repository   | Hosts the pinned classifier, OCSR encoder/decoder and vocabulary                         | Recognition stays unavailable; `GET /v2/models` reports the missing artifacts and the download error is actionable; drawing still works |
-| GitHub issue tracker      | Hosts the feedback issue form (`spalax-dev/chemistry_draw`) opened in the user's browser | Feedback cannot be submitted; the app keeps working and sends no network request itself                                                 |
-| Native Indigo libraries   | Cheminformatics and rendering via C FFI                                                  | The sidecar cannot serve Indigo routes and the app is not packaged for release                                                          |
-| ONNX Runtime 1.31.0       | CPU inference runtime, loaded dynamically at process start of first inference            | Indigo keeps serving; filter and OCSR answer `503` with an actionable message                                                           |
+| External system           | Purpose                                                                                    | Failure behavior                                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop OS runtime        | Window, WebView, file dialogs, app-data and log directories, process control               | The app cannot start; there is no headless mode                                                                                         |
+| Host font/image libraries | `fontconfig`, `freetype`, `expat`, `libpng`, `libbrotli` for PNG rendering                 | PNG/SVG rendering degrades or fails; Indigo conversion and OCSR keep working                                                            |
+| Hugging Face repository   | Hosts the pinned classifier, OCSR encoder/decoder and vocabulary                           | Recognition stays unavailable; `GET /v2/models` reports the missing artifacts and the download error is actionable; drawing still works |
+| GitHub issue tracker      | Hosts the feedback issue form (`spalax-dev/chemistry_draw`) opened in the user's browser   | Feedback cannot be submitted; the app keeps working and sends no network request itself                                                 |
+| PubChem PUG REST API      | Public NIH molecule database queried by name through the sidecar proxy for online fallback | Search reports timeout/rate-limit/offline in the dialog; local library and cache search still work and the editor is unaffected         |
+| Native Indigo libraries   | Cheminformatics and rendering via C FFI                                                    | The sidecar cannot serve Indigo routes and the app is not packaged for release                                                          |
+| ONNX Runtime 1.31.0       | CPU inference runtime, loaded dynamically at process start of first inference              | Indigo keeps serving; filter and OCSR answer `503` with an actionable message                                                           |
 
 There is no server, no database service and no user account. The sidecar binds a
 loopback port chosen by the host on every launch.
@@ -49,13 +54,14 @@ loopback port chosen by the host on every launch.
 
 Diagram: `docs/planning/c4/container.puml`.
 
-| Container               | Technology                                                        | Responsibility                                                                                                                                                                                                |
-| ----------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ketcher webview         | React 18, TypeScript, Vite 6, `ketcher-react`/`ketcher-core` 3.21 | Backstage, editor tabs, File menu, recent structures, document workflow, in-app dialogs, model setup UI, error mapping, local support diagnostics/feedback                                                    |
-| Tauri host              | Rust, Tauri v2                                                    | Window lifecycle, free-port selection, sidecar spawn/supervision, environment, log forwarding, `indigo_port`, `log_dir` and `support_info` IPC commands                                                       |
-| `indigo-server` sidecar | Rust, axum 0.7, tokio 1                                           | `/v2` HTTP API: Indigo operations, filter, OCSR, model delivery, Ketcher job shim, health                                                                                                                     |
-| Model store             | Filesystem under `<app_data>/models`                              | `manifest.json` plus the classifier, encoder, decoder and vocabulary artifacts; `<app_data>` is the per-user app-data directory for `dev.spalax.zuro`                                                         |
-| User documents          | Filesystem                                                        | `.ket` documents, exported Molfile/SMILES/InChI/SVG/PNG, per-tab recovery snapshots under `<app_data>/recovery/tabs` and previews under `<app_data>/previews`, both under the `dev.spalax.zuro` app-data root |
+| Container               | Technology                                                        | Responsibility                                                                                                                                                                                                       |
+| ----------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ketcher webview         | React 18, TypeScript, Vite 6, `ketcher-react`/`ketcher-core` 3.21 | Backstage, editor tabs, File menu, recent structures, document workflow, in-app dialogs, model setup UI, error mapping, local support diagnostics/feedback, own Search dialog and local-first search/cache/placement |
+| Tauri host              | Rust, Tauri v2                                                    | Window lifecycle, free-port selection, sidecar spawn/supervision, environment, log forwarding, `indigo_port`, `log_dir` and `support_info` IPC commands                                                              |
+| `indigo-server` sidecar | Rust, axum 0.7, tokio 1                                           | `/v2` HTTP API: Indigo operations, filter, OCSR, model delivery, Ketcher job shim, PubChem search proxy, health                                                                                                      |
+| Model store             | Filesystem under `<app_data>/models`                              | `manifest.json` plus the classifier, encoder, decoder and vocabulary artifacts; `<app_data>` is the per-user app-data directory for `dev.spalax.zuro`                                                                |
+| User documents          | Filesystem                                                        | `.ket` documents, exported Molfile/SMILES/InChI/SVG/PNG, per-tab recovery snapshots under `<app_data>/recovery/tabs` and previews under `<app_data>/previews`, both under the `dev.spalax.zuro` app-data root        |
+| Search cache            | Filesystem under `<app_data>/search-cache.json`                   | Bounded JSON schema-version-1 recent + starred online search results, checked before PubChem and clearable by the user, under `dev.spalax.zuro`                                                                      |
 
 Rules:
 
@@ -75,6 +81,12 @@ Rules:
   data and recent errors. The app never uploads them, never includes secrets,
   images or document content, and opens feedback only through the user's system
   browser; there is no feedback backend (ADR 0018).
+- The webview never calls PubChem directly. The sidecar owns the single
+  `POST /v2/search/pubchem` proxy with fixed headers/user-agent, timeout, rate
+  limit and normalization; only the trimmed query leaves the machine, and only
+  the sidecar holds that network client (ADR 0019). The search cache is a
+  bounded app-data JSON file owned by the webview, with no new host command,
+  capability or scope.
 
 ## 3. Components and layers
 
@@ -88,21 +100,23 @@ transport/  →  service/  →  ffi/
                    └──→  service/ml/  →  ONNX Runtime (loaded dynamically)
 ```
 
-| Layer         | Contains                                                                                                     | May import from                    | May not                  |
-| ------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------- | ------------------------ |
-| `transport/`  | `info`, `health`, `indigo`, `filter`, `ocsr`, `imago`, `models` handlers; media-type and body-cap validation | `service/`, `error.rs`, `state.rs` | call `ffi::` directly    |
-| `service/`    | `indigo_ops`, `recognition`, `jobs`, `types`; domain orchestration and failure mapping                       | `ffi/`, `service/ml/`              | know about HTTP          |
-| `service/ml/` | runtime, registry, catalog, downloader, classifier, OCSR, preprocessing, paths, vocabulary and decode        | `ort`, filesystem, HTTP client     | know about HTTP handlers |
-| `ffi/`        | `extern "C"` bindings and session handling                                                                   | `libindigo`, `libindigo-renderer`  | know about HTTP or ML    |
+| Layer         | Contains                                                                                                                                                       | May import from                    | May not                  |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------ |
+| `transport/`  | `info`, `health`, `indigo`, `filter`, `ocsr`, `imago`, `models`, `search` handlers; media-type and body-cap and query validation                               | `service/`, `error.rs`, `state.rs` | call `ffi::` directly    |
+| `service/`    | `indigo_ops`, `recognition`, `jobs`, `search` (PubChem client, timeout/rate limit, normalization, identity), `types`; domain orchestration and failure mapping | `ffi/`, `service/ml/`              | know about HTTP          |
+| `service/ml/` | runtime, registry, catalog, downloader, classifier, OCSR, preprocessing, paths, vocabulary and decode                                                          | `ort`, filesystem, HTTP client     | know about HTTP handlers |
+| `ffi/`        | `extern "C"` bindings and session handling                                                                                                                     | `libindigo`, `libindigo-renderer`  | know about HTTP or ML    |
 
 Frontend layers follow the same one-way rule:
 
-| Layer                  | Contains                                                                                                                                                                                                                                                                        | May import from                     |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `src/ui/`              | presentational components (`Backstage`, `TabStrip`, `FileMenu`, `HomeButton`, `Dialog`, `Button`, `DocumentDialogs`, `ModelSetupDialog`, `ui/backstage/` including `AboutSection`/`SupportSection`, icon style)                                                                 | `src/*` pure modules, design tokens |
-| `src/*.ts`             | pure helpers and thin adapters (tabs/tabStore, backstage, recent structures and details, preview cache, templates, document, autosave scheduler/metadata, routing, errors, model setup, diagnostics/redaction, feedback URL builder, support/logging adapters, Ketcher options) | React types, injected I/O           |
-| `src/App.tsx`          | composition: provider, event loop, dialog state, sidecar polling, support I/O                                                                                                                                                                                                   | all frontend modules                |
-| `src-tauri/src/lib.rs` | host lifecycle and commands (`indigo_port`, `log_dir`, `support_info`)                                                                                                                                                                                                          | Tauri APIs                          |
+| Layer                  | Contains                                                                                                                                                                                                                        | May import from                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `src/ui/`              | presentational components (`Backstage`, `TabStrip`, `FileMenu`, `HomeButton`, `Dialog`, `Button`, `DocumentDialogs`, `ModelSetupDialog`, `SearchDialog`, `ui/backstage/` including `AboutSection`/`SupportSection`, icon style) | `src/core/` pure modules, design tokens |
+| `src/core/`            | pure helpers and source contracts (`tabs`, `document`, `autosave`, `recentList`, `backstage`, `templateLibrary`, `diagnostics`, `feedback`, `search`, `searchIdentity`, `searchCache`)                                          | React types, injected I/O               |
+| `src/services/`        | thin adapters (`indigoApi`, `searchClient`, `searchCacheStore`, `searchPlacement`/`ketcherOptions`, `modelSetup`, `tabStore`, `support`, `logging`, `previewCache`)                                                             | `src/core/`, Tauri/HTTP APIs            |
+| `src/controllers/`     | command controllers (`backstageController`, `fileController`, `tabController`, `searchController`) wired to the shell                                                                                                           | pure models, injected effects           |
+| `src/app/`             | composition: provider, event loop, dialog state, sidecar polling, support I/O, search hook wiring                                                                                                                               | all frontend modules                    |
+| `src-tauri/src/lib.rs` | host lifecycle and commands (`indigo_port`, `log_dir`, `support_info`)                                                                                                                                                          | Tauri APIs                              |
 
 Rules:
 
@@ -123,6 +137,13 @@ Rules:
   diagnostics summary never contain secrets, images or document content; pure
   redaction/schema/feedback helpers live in `src/core/`, adapters in
   `src/services/`, so Vitest can test them without Tauri or network.
+- Search logic follows the same split: pure matching/indexing, result identity
+  merge/dedupe, cache schema/bounds and disclosure/first-use helpers live in
+  `src/core/search*.ts`; the HTTP client, app-data cache file adapter and
+  Ketcher template arming seam live in `src/services/search*.ts` and
+  `src/services/ketcherOptions.ts`; the dialog is presentational. The sidecar
+  owns the PubChem client and identity helper; the webview never calls PubChem
+  directly and placement never mounts a second editor or tab.
 
 ## 4. Data
 
@@ -149,6 +170,14 @@ There is no database and no migration framework. All state is files:
 - **Previews:** `<appDataDir>/previews/<sha256(molfile)>.svg`, the Indigo render
   used by the recent-structures thumbnails; the content hash is the key. They
   are a regenerable cache and are not migrated from the legacy directory.
+- **Search cache:** `<appDataDir>/search-cache.json`, app-owned schema version
+  1 JSON with `recent` (at most 20) and `starred` (at most 50) normalized
+  PubChem results plus `cached_at`; writes are atomic and capped (524,288 bytes
+  serialized), the user can Star/Unstar and **Clear** it, and a missing,
+  malformed or unreadable file degrades to an empty cache. It stores only
+  public molecule metadata and query aliases, never documents, images, logs or
+  secrets, and is not migrated from the legacy directory (ADR 0019). The
+  first-use notice flag is UI state in `localStorage["zuro.search.notice"]`.
 - **Model store:** `<model root>/manifest.json` and the artifact directories
   named by the bundled catalog; in a release build the model root is
   `<app_data>/models` under `dev.spalax.zuro`. The manifest is written last,
@@ -195,6 +224,10 @@ Schema and migration policy:
 - Support diagnostics JSON keeps `schema_version: 1`; unknown additive fields
   are allowed, but removing/renaming a field or changing the redaction/excluded
   data rule is a breaking change with a new schema version and ADR.
+- The search cache is app-owned JSON with `schema_version: 1`: unknown additive
+  fields are ignored on read, invalid/oversized/missing files yield an empty
+  cache, and removing/renaming a field, changing the bounds or widening what is
+  stored requires a new schema version and ADR (ADR 0019).
 - No production data exists in tests: sidecar tests build fixtures and dummy
   artifacts; model-gated tests use the developer's `models/` directory;
   Playwright integration tests use deterministic mocked Tauri IPC and sidecar
@@ -378,22 +411,82 @@ adapter; `src/core/feedback.ts` builds the fixed-repository GitHub issue URL.
   never logged and shared scrub helpers enforce the redaction rules (ADR 0018,
   `docs/planning/contracts.md` §6.6).
 
+### 5.6 Molecule search, cache and canvas placement
+
+`docs/planning/sequences/molecule-search.puml`. The user opens the app's own
+**Search** dialog from the custom editor toolbar button with id `zuro:search`
+(label/title **Search**), beside Save/New/Export/Models — not from the File
+menu or backstage rail. Opening the dialog cancels any armed template tool;
+closing never saves, switches tabs or calls `setMolecule`. The dialog shows a
+single query input, results, **Clear cache**, a persistent privacy note and a
+one-time non-blocking first-use notice (`localStorage["zuro.search.notice"]`).
+
+- **Local-first stages:** the trimmed query first searches the local Structure
+  Library by display name and aliases (case-insensitive exact/free-text). If no
+  usable local entry exists, it searches the app-data recent+starred cache the
+  same way; only with no usable cache match does the webview ask the sidecar
+  `POST /v2/search/pubchem` with `{ "query": "<trimmed>" }`. The first stage
+  with usable results wins; empty query makes no request. Local stages work
+  offline.
+- **Result model and identity:** results carry source, id, name, aliases,
+  smiles or ket, InChIKey/identity and optional normalized metadata (formula,
+  molecular weight, IUPAC name). Identity is `inchikey:<InChIKey>` when
+  derivable through Indigo, otherwise `source:id` (`library:<slug>` or
+  `pubchem:<cid>`); merge/dedupe is deterministic with precedence library >
+  starred cache > recent cache > live PubChem. Each card shows an
+  Indigo-rendered preview (placeholder on failure), name, source label
+  (`Local library` / `PubChem` / `Cached PubChem`), metadata when present,
+  choose and Star/Unstar actions. Results cap at 10 per displayed stage.
+- **Sidecar proxy and privacy:** the sidecar route validates the 1–256-char
+  query, applies a fixed `User-Agent: Zuro/<version>`, HTTPS-only PubChem PUG
+  REST host, 5 s total timeout, at most one in-flight search and 1 s minimum
+  interval, and returns up to 10 normalized results. Only the trimmed query
+  text leaves the machine; documents, images, logs, canvas state and secrets
+  never do. No matches is `200 { "results": [] }`; timeout, rate-limit,
+  offline/unavailable and upstream failures map to `503`/`429` with
+  `{ error, code, retry_after_seconds }`. Search failures log an event without
+  query or structure text. Errors render as an in-dialog `role="alert"` banner
+  and never block local search or the editor (`contracts.md` §3.7, §5.1).
+- **Cache:** `<appDataDir>/search-cache.json` schema 1 holds `recent` (≤20) and
+  `starred` (≤50) normalized online results with `cached_at`; placed PubChem
+  results update `recent`, Star/Unstar toggles `starred`, Clear empties both.
+  Writes are atomic and non-fatal; a missing, malformed, oversized or
+  unreadable file is an empty cache. Cache matching includes stored query
+  aliases for repeat offline use (`contracts.md` §5.1.2).
+- **Placement:** choosing a result closes the dialog and arms Ketcher's
+  `template` tool with the result structure (library `ket`, online `smiles`
+  converted through existing Indigo convert), exactly like selecting a
+  Structure Library template. The structure follows the pointer and places on
+  the next canvas click in the **current active tab only** — no new tab, no
+  new document, no path change, no `setMolecule` reload. The placed fragment
+  is editable drawn content (select, move, edit, undo/redo) and dirties the
+  active tab through the normal editor change event. `Escape` or opening the
+  backstage cancels arming; conversion/arming failure reports through the
+  existing in-app error surface without changing the document.
+- **Pure/adapters split:** `src/core/search*.ts` owns matching/indexing,
+  identity/merge, cache schema/bounds and disclosure state; `src/services/`
+  owns the HTTP client, app-data cache adapter and placement seam; the React
+  dialog and controller only render and dispatch them. The sidecar owns
+  `transport/search.rs` and `service/search*.rs` (PubChem client, rate limit,
+  normalization, identity helper); Vitest stays pure/source contracts and
+  Playwright owns the rendered flow.
+
 ## 6. Cross-cutting concerns
 
-| Concern        | Decision                                                                                                                                                                                                                                                                                             |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Configuration  | Environment variables only: `INDIGO_PORT`, `CHEMISTRY_MODELS_DIR`, `CHEMISTRY_MODEL_CATALOG` (support override), `ORT_DYLIB_PATH`, `TAURI_DEV_HOST`                                                                                                                                                  |
-| Secrets        | None. The app has no credentials; model downloads are anonymous HTTPS                                                                                                                                                                                                                                |
-| Logging        | `tauri-plugin-log` rotating file `<appDataDir>/logs/zuro.log`, 2 MB × 5 files, plus stdout, and forwarded sidecar output; structured lifecycle/model-state/error event fields; no secrets, images or document content (ADR 0018)                                                                     |
-| Error taxonomy | `AppError` → `{ "error": "..." }`; 400/404/409/413/422/500/503. The 413 from `DefaultBodyLimit` is the documented plain-text exception                                                                                                                                                               |
-| Security       | Loopback-only HTTP with CORS enabled for the webview; Tauri capabilities are the single source of filesystem scope; no cloud surface; support diagnostics are local-only and feedback opens a user-reviewed GitHub issue in the browser (ADR 0018)                                                   |
-| Privacy        | No telemetry. Only the opt-in model download (`GET` artifacts), the user's feedback browser navigation and the explicit save actions contact external targets; diagnostics/logs exclude secrets, images, documents and raw document content                                                          |
-| Performance    | CPU-only inference, lazy cached sessions, one intra-op thread. Authoritative reference-VM capture (`perf/baseline.json`): `filter.classify` p50 61.176 ms/p95 71.104 ms; `ocsr.warm.recognize` p50 1791.688 ms/p95 2026.948 ms. Gate in `docs/harness/perf.md` (§6.1, ADR 0013)                      |
-| Observability  | `GET /v2/health` (uptime, PID, port, Indigo, ONNX Runtime API generation, model ids present), `GET /v2/models`, the structured rotating log and the About support diagnostics summary/recent errors (ADR 0018)                                                                                       |
-| Compatibility  | glibc ≥ 2.36, webkit2gtk 4.1, Windows 10/11 with WebView2. Indigo is platform-pinned; ONNX Runtime is 1.31.0 on both platforms                                                                                                                                                                       |
-| Identity       | Product name **Zuro**, bundle identifier `dev.spalax.zuro`, Trazo logo (Ultramar `#3B82F6`), app-data under the identifier, `zuro.recent` recent key with legacy fallback; legacy `dev.spalax.ChemistryDraw` migrated non-destructively on first run. Model and repository URLs unchanged (ADR 0016) |
-| Design tokens  | Ultramar accent ramp (`#3B82F6` / `#2563EB` / `#1D4ED8`, light `#60A5FA` / `#93C5FD`, wash `rgba(59,130,246,0.10)`), success `#15803D`; error/warning/neutrals and atom/bond/canvas/export colours unchanged. Ketcher teal accent overridden in app CSS/variables only (ADR 0016)                    |
-| Attribution    | Unofficial community packaging of Ketcher (EPAM, Apache 2.0); Indigo and model provenance credited; Hugging Face `spalax-dev/chemistry-draw-ocsr` and GitHub URLs preserved                                                                                                                          |
+| Concern        | Decision                                                                                                                                                                                                                                                                                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Configuration  | Environment variables only: `INDIGO_PORT`, `CHEMISTRY_MODELS_DIR`, `CHEMISTRY_MODEL_CATALOG` (support override), `ORT_DYLIB_PATH`, `TAURI_DEV_HOST`                                                                                                                                                                                                           |
+| Secrets        | None. The app has no credentials; model downloads and PubChem search are anonymous HTTPS (only the query text is sent to PubChem)                                                                                                                                                                                                                             |
+| Logging        | `tauri-plugin-log` rotating file `<appDataDir>/logs/zuro.log`, 2 MB × 5 files, plus stdout, and forwarded sidecar output; structured lifecycle/model-state/error event fields; search failures omit query/structure text; no secrets, images or document content (ADR 0018, ADR 0019)                                                                         |
+| Error taxonomy | `AppError` → `{ "error": "..." }`; 400/404/409/413/422/500/503. The 413 from `DefaultBodyLimit` is the documented plain-text exception. Search adds `429` plus `code`/`retry_after_seconds` on its route                                                                                                                                                      |
+| Security       | Loopback-only HTTP with CORS enabled for the webview; Tauri capabilities are the single source of filesystem scope; no cloud surface; support diagnostics are local-only and feedback opens a user-reviewed GitHub issue in the browser (ADR 0018); PubChem is reached only through the sidecar proxy with a fixed host/headers/timeout/rate limit (ADR 0019) |
+| Privacy        | No telemetry. Only the opt-in model download (`GET` artifacts), the local-first PubChem query fallback (trimmed query text only, via sidecar), the user's feedback browser navigation and the explicit save actions contact external targets; diagnostics/logs exclude secrets, images, documents and raw document content                                    |
+| Performance    | CPU-only inference, lazy cached sessions, one intra-op thread. Authoritative reference-VM capture (`perf/baseline.json`): `filter.classify` p50 61.176 ms/p95 71.104 ms; `ocsr.warm.recognize` p50 1791.688 ms/p95 2026.948 ms. Gate in `docs/harness/perf.md` (§6.1, ADR 0013)                                                                               |
+| Observability  | `GET /v2/health` (uptime, PID, port, Indigo, ONNX Runtime API generation, model ids present), `GET /v2/models`, the structured rotating log and the About support diagnostics summary/recent errors (ADR 0018)                                                                                                                                                |
+| Compatibility  | glibc ≥ 2.36, webkit2gtk 4.1, Windows 10/11 with WebView2. Indigo is platform-pinned; ONNX Runtime is 1.31.0 on both platforms                                                                                                                                                                                                                                |
+| Identity       | Product name **Zuro**, bundle identifier `dev.spalax.zuro`, Trazo logo (Ultramar `#3B82F6`), app-data under the identifier, `zuro.recent` recent key with legacy fallback; legacy `dev.spalax.ChemistryDraw` migrated non-destructively on first run. Model and repository URLs unchanged (ADR 0016)                                                          |
+| Design tokens  | Ultramar accent ramp (`#3B82F6` / `#2563EB` / `#1D4ED8`, light `#60A5FA` / `#93C5FD`, wash `rgba(59,130,246,0.10)`), success `#15803D`; error/warning/neutrals and atom/bond/canvas/export colours unchanged. Ketcher teal accent overridden in app CSS/variables only (ADR 0016)                                                                             |
+| Attribution    | Unofficial community packaging of Ketcher (EPAM, Apache 2.0); Indigo and model provenance credited; Hugging Face `spalax-dev/chemistry-draw-ocsr` and GitHub URLs preserved                                                                                                                                                                                   |
 
 ### 6.1 Performance measurement and gate
 
@@ -439,12 +532,15 @@ only the boundary: Tauri IPC (dialogs, fs, window, log, opener, support commands
 `log_dir`/`support_info` and sidecar port) and sidecar `/v2/*` HTTP with
 deterministic fixtures for model setup, recognition states (model missing,
 downloading, verifying, ready, verify-corrupt, recognition success,
-`below_threshold`, failure/503 and offline/timeout) and the support snapshot
-(log location/files, health/model data, no secrets/images/document content).
-Automated tests never download models, contact Hugging Face or GitHub, upload
-diagnostics, launch a real sidecar or run ONNX inference; Vitest stays pure
-helpers/source contracts and Playwright owns rendered UI flows (file workflow,
-backstage, Models dialog, recognition and the About support view).
+`below_threshold`, failure/503 and offline/timeout), the support snapshot
+(log location/files, health/model data, no secrets/images/document content)
+and molecule search (`POST /v2/search/pubchem` results/empty/timeout/429/
+offline/upstream error plus the mocked `<appDataDir>/search-cache.json` cache
+and placement flow). Automated tests never download models, contact Hugging
+Face, PubChem or GitHub, upload diagnostics, launch a real sidecar or run ONNX
+inference; Vitest stays pure helpers/source contracts and Playwright owns
+rendered UI flows (file workflow, backstage, Models dialog, recognition, the
+About support view and the Search dialog/placement).
 
 Packaged-app validation (installer, first-run, real sidecar, real model
 download/verify/repair/recognition and uninstall) and one real-model smoke stay
@@ -476,6 +572,7 @@ shape this architecture are:
 | [0016](adr/0016-zuro-identity-contract.md)             | Adopt the Zuro identity contract                                          |
 | [0017](adr/0017-playwright-integration-tests.md)       | Adopt Playwright integration tests with mocked boundaries                 |
 | [0018](adr/0018-privacy-safe-support-diagnostics.md)   | Privacy-safe support diagnostics, feedback and structured logging         |
+| [0019](adr/0019-local-first-molecule-search.md)        | Local-first molecule search, PubChem proxy and canvas placement           |
 
 If a story changes the architecture, it must update this document and add an ADR
 in the same activity.

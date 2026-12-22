@@ -136,7 +136,13 @@ describe("useModelIntegration command dispatch", () => {
 
   it("dispatches the zuro: command ids declared by the toolbar", () => {
     expect(dispatchedIds).toEqual(CUSTOM_BUTTONS.map((button) => button.id));
-    expect(dispatchedIds).toEqual(["zuro:save", "zuro:new", "zuro:export", "zuro:models"]);
+    expect(dispatchedIds).toEqual([
+      "zuro:save",
+      "zuro:new",
+      "zuro:export",
+      "zuro:models",
+      "zuro:search",
+    ]);
   });
 
   it("uses no legacy chemistry-draw command id or log prefix", () => {

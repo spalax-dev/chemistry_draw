@@ -248,6 +248,36 @@ real network, documents or secrets:
   rotation constants, the log-file metadata listing or a `/v2/health` field must
   fail a test. Host tests never launch Tauri or read real log contents.
 
+### 4.6 Molecule search proxy and identity
+
+US-004 adds `POST /v2/search/pubchem` and its normalization/identity service
+(`src-tauri/sidecar/src/tests/search.rs` → `transport/search.rs`,
+`service/search*.rs`). Tests are deterministic and never contact PubChem: they
+use `test_app()` with a loopback HTTP stub or injected client/clock/rate-limit
+seams.
+
+- **Normalized success/empty:** asserts the exact result fields (`source`, `id`,
+  `name`, `aliases`, `smiles`, `inchikey`, `identity`, metadata or `null`), the
+  10-result cap, dropping records without SMILES, dedupe by identity and
+  `200 { "results": [] }` on no match.
+- **Validation and error codes:** empty/whitespace/over-256/non-string query or
+  malformed JSON → `400 invalid_query` with no upstream request; stalled
+  upstream → `503 timeout`; connection refused/offline → `503 unavailable`;
+  upstream 5xx/malformed body → `503 upstream_error`; local in-flight/1 s
+  cooldown or upstream 429 → `429 rate_limited` with bounded
+  `retry_after_seconds` and no upstream call when limited locally.
+- **Identity helper:** derivable structures yield `inchikey:<UPPER InChIKey>`
+  through Indigo; underivable/malformed structures fall back to
+  `pubchem:<id>`; merged results keep deterministic order.
+- **Privacy/logging:** error bodies and captured structured logs carry no query
+  text, upstream URL with query, raw upstream body, document content, image or
+  secret; failures log `event=search_failed` without the query. Existing Indigo,
+  health and model routes stay unchanged while search fails.
+- **Mutation rule:** dropping a normalized/error field or `code`, letting the
+  query appear in logs/errors, skipping timeout/rate-limit handling, sending
+  more than the query, or deduping only by id when an InChIKey is derivable must
+  each fail a test. No test uses a real network or PubChem.
+
 ---
 
 ## 5. Frontend
@@ -419,14 +449,19 @@ contracts, and Playwright owns rendered flows.
   fixtures cover `support_info`/`log_dir` (log directory and base file names, no
   log contents), `/v2/info`/`/v2/health`/`/v2/models` snapshots and opener
   recording for the feedback URL; no fixture contains secrets, images, documents
-  or raw document content. The suite never downloads models, contacts Hugging
-  Face or GitHub, uploads diagnostics, launches a real sidecar or runs ONNX
+  or raw document content. Search fixtures cover `POST /v2/search/pubchem`
+  normalized results, empty results, timeout, rate-limit (`429` with
+  `retry_after_seconds`), upstream error and offline/abort plus the mocked
+  `<appDataDir>/search-cache.json` file; no fixture contains documents, images,
+  logs or secrets. The suite never downloads models, contacts Hugging Face,
+  PubChem or GitHub, uploads diagnostics, launches a real sidecar or runs ONNX
   inference.
 - **Coverage:** file workflow (new/open/save/export and close guard), backstage
   (Welcome/Open/Models/About navigation and recent/template surfaces), the About
   support view (diagnostics copy/save, log location/files, recent errors and the
-  prefilled GitHub feedback URL), Models dialog states and the recognition
-  states above.
+  prefilled GitHub feedback URL), Models dialog states, the recognition states
+  above and the search toolbar/dialog (local-first, cached offline, online
+  fallback, disclosure, cache controls, errors and click-to-arm placement).
 - **CI vs manual:** Ubuntu CI installs Chromium explicitly and runs
   `pnpm test:e2e` without adding packaged-app or real-model checks.
   Packaged-app checks (installer, first-run, real sidecar, real model download/
@@ -469,6 +504,47 @@ US-003 support coverage mirrors `docs/testing.md` §6.6 and
 truncation cap, changing the GitHub repository/encoding or adding automatic
 payload, dropping structured log fields or rotation constants, or making a
 network request from diagnostics/feedback must each fail a test.
+
+### 5.5 Molecule search cache, disclosure and placement
+
+US-004's frontend coverage mirrors `docs/testing.md` §6.7 and
+`docs/planning/contracts.md` §5.1:
+
+- **Vitest pure modules (`src/core/search*.test.ts`).** Local index matching on
+  display names + aliases (case-insensitive exact/free text, empty query);
+  staged local-first decisions (library hit stops, cache hit stops, only both
+  misses call the client, remote error keeps local results); 10-result cap and
+  usability (KET/SMILES present); identity `inchikey:<KEY>` vs
+  `source:id` fallback and deterministic merge precedence; cache schema 1
+  parse/serialize/validation, 20 recent/50 starred caps, alias retention,
+  524,288-byte cap, star/unstar/clear and atomic-write failure fallback;
+  disclosure/first-use state; search client adapter with fake fetch (body
+  `{ query }`, 6 s abort, error-code/retry mapping) with no Tauri import or
+  network.
+- **Source/contract tests.** `src/ui/toolbarIcons.test.ts` and the search
+  source-contract suite pin the `zuro:search` custom button/label and glyph
+  rules, the dialog's persistent disclosure/first-use non-blocking state,
+  result card source labels/preview/star controls, Clear cache and the
+  placement seam arming Ketcher's template tool without new tabs or
+  `setMolecule`.
+- **Playwright (`e2e/search.spec.ts`).** With mocked Tauri IPC/fs
+  (`<appDataDir>/search-cache.json`), mocked `/v2/*` fixtures and deterministic
+  render/convert fixtures: toolbar Search opens the own dialog (not File menu/
+  backstage), persistent disclosure and one-time non-blocking notice; local
+  library result stops before cache/network (works when search route aborts);
+  seeded cache serves `Cached PubChem` offline without a request; online
+  fallback sends only the trimmed query and shows preview/name/source/metadata;
+  timeout/429/503/offline banners leave the editor interactive and local search
+  working; Star/Unstar/Clear update the cache file; choosing a result arms
+  pointer-following placement on the current canvas with no new tab and the
+  placed structure supports select/move/edit/undo; placement failure shows an
+  in-app error without changing the document. No test contacts PubChem or any
+  real host.
+- **Mutation rule:** reversing local-first order, calling PubChem on a hit,
+  dropping a cache cap/validation/clear, hiding or making blocking the
+  disclosure/first-use notice, merging without InChIKey when derivable,
+  creating a tab/`setMolecule` on placement, or letting a remote failure hide
+  local results must each fail a test.
 
 ---
 

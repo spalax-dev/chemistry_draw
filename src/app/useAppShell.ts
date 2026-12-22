@@ -12,17 +12,15 @@
  * the window.
  */
 
-import { useCallback, useEffect, useState } from "react";
-import { isTauri } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useCallback, useState } from "react";
 
-import { windowTitleTarget } from "../controllers/tabController";
 import { useAppCommands } from "./useAppCommands";
 import { useDialogs } from "./hooks/useDialogs";
 import { useEditorSession } from "./hooks/useEditorSession";
 import { useLibrary } from "./hooks/useLibrary";
 import { useModelIntegration } from "./useModelIntegration";
 import { useRecents } from "./hooks/useRecents";
+import { useSearchIntegration } from "./useSearchIntegration";
 import { useSupport } from "./hooks/useSupport";
 import { useShellEffects } from "./useShellEffects";
 import { useTabs } from "./hooks/useTabs";
@@ -76,7 +74,18 @@ export function useAppShell() {
     handleFileMenuOpenChange,
     dialogOpenRef,
     dialogsOpen,
+    searchOpen,
+    setSearchOpen,
   } = useDialogs({ backstageOpen });
+
+  const search = useSearchIntegration({
+    apiBase,
+    templates,
+    ketcherRef,
+    searchOpen,
+    setSearchOpen,
+    showError,
+  });
 
   // A missing engine is reported once through the existing notice dialog; the
   // window and the rest of the shell stay usable. The user acknowledges it.
@@ -99,15 +108,7 @@ export function useAppShell() {
     ketcherRef,
   });
 
-  // Window title mirrors the active tab and keeps `tabTitle`'s dirty marker;
-  // only the desktop shell writes it (see `controllers/tabController.ts`).
-  useEffect(() => {
-    const title = windowTitleTarget(tabSet, isTauri());
-    if (title === null) return;
-    getCurrentWindow()
-      .setTitle(title)
-      .catch((error) => console.warn("[zuro] could not set the window title:", error));
-  }, [tabSet]);
+  // Window title effect moved to `useShellEffects`; see that module.
 
   const {
     loadTabIntoEditor,
@@ -179,10 +180,12 @@ export function useAppShell() {
     saveActiveTab,
     startNewDocument,
     setExportOpen,
+    openSearch: search.openSearch,
   });
 
   useShellEffects({
     ready,
+    tabSet,
     restorePromise,
     allocateTabId,
     loadTabIntoEditor,
@@ -208,6 +211,7 @@ export function useAppShell() {
   });
 
   return {
+    ...search,
     tabSet,
     recent,
     fileMenuOpen,

@@ -1,0 +1,123 @@
+@startuml
+title Zuro — Local-first molecule search, cache and click-to-arm placement
+
+actor "User" as user
+participant "Toolbar Search button +\nui/SearchDialog" as ui
+participant "Search controller/core\n(search*, searchCache)" as search
+participant "Local Structure Library\n(names + aliases, KET)" as library
+participant "Search cache\n<appDataDir>/search-cache.json" as cache
+participant "services/searchClient\n(+6 s client abort)" as client
+participant "indigo-server\ntransport/search + service/search" as sidecar
+participant "PubChem PUG REST API\n(public HTTPS)" as pubchem
+participant "Ketcher editor\ntemplate tool" as editor
+
+== Open the own Search dialog ==
+user -> ui: click toolbar Search (zuro:search)
+ui -> search: open dialog
+search -> editor: cancel any armed template tool
+search -> cache: read cache (schema 1)
+cache --> search: entries or empty on missing/corrupt/oversized
+search --> ui: show query input, persistent disclosure, first-use notice (non-blocking)
+note right of ui
+  Search is its own toolbar dialog, not the File menu or
+  backstage rail. Opening/closing never saves or changes tabs.
+  The persistent note says only the query is sent to PubChem;
+  documents, images, logs and secrets never leave the app.
+end note
+
+== Search local library first ==
+user -> ui: enter query
+ui -> search: searchLocalFirst(trimmed query)
+alt query is empty
+  search --> ui: empty results, no cache read, no request
+else non-empty query
+  search -> library: match display name + aliases (case-insensitive exact/substring)
+  alt usable library match exists
+    library --> search: local results (source library, ket)
+    search -> search: merge/dedupe by identity (inchikey: or library:<slug>)
+    search --> ui: show results with preview, name, Local library
+    note right of search
+      No cache read and no PubChem request.
+      Local search works with the sidecar offline.
+    end note
+  else no usable library match
+    search -> cache: match name, aliases, iupac_name and stored query aliases
+    alt usable cached match exists
+      cache --> search: cached online results (source pubchem, cached)
+      search -> search: merge/dedupe with starred before recent
+      search --> ui: show results labelled Cached PubChem; no network
+    else no usable cache match
+      search -> client: searchPubChem(query)
+      client -> sidecar: POST /v2/search/pubchem { query }
+      sidecar -> sidecar: validate 1-256 chars; check in-flight/cooldown
+      alt rate limited locally or upstream 429
+        sidecar --> client: 429 { error, code: rate_limited, retry_after_seconds }
+        client --> search: normalized rate-limited error
+        search --> ui: non-blocking role=alert banner with retry hint; local search still works
+      else allowed upstream call
+        sidecar -> pubchem: HTTPS GET PUG REST by name (fixed User-Agent, 5 s timeout, query only)
+        alt results found
+          pubchem --> sidecar: molecule records
+          sidecar -> sidecar: normalize fields, derive/validate InChIKey via Indigo,
+          sidecar -> sidecar: dedupe by identity, cap 10 results
+          sidecar --> client: 200 { results: [...] }
+          client --> search: normalized results (source pubchem)
+          search -> search: merge/dedupe by inchikey: or pubchem:<id>
+          search --> ui: show previews, names, PubChem source and metadata
+        else no results
+          pubchem --> sidecar: no match response
+          sidecar --> client: 200 { results: [] }
+          client --> search: empty results
+          search --> ui: show no-results state
+        else timeout, offline or upstream failure
+          pubchem --> sidecar: timeout / connection failure / 5xx
+          sidecar -> sidecar: log event=search_failed without query/structure
+          sidecar --> client: 503 { error, code: timeout|unavailable|upstream_error }
+          client --> search: normalized error
+          search --> ui: non-blocking role=alert banner; editor and local search stay usable
+        end
+      end
+      note over client,sidecar
+        The webview never calls PubChem. Only the trimmed query
+        text leaves the machine; error bodies never echo the
+        query, raw upstream body or structure text.
+      end note
+    end
+  end
+end
+
+== Star, clear and cache writes ==
+user -> ui: Star/Unstar a result or Clear cache
+ui -> search: update cache state
+search -> cache: atomic bounded JSON write (recent <=20, starred <=50)
+cache --> search: persisted, or failure logged and non-fatal in-memory use
+search --> ui: updated result list / empty cache
+
+== Choose a result and place it on the current canvas ==
+user -> ui: choose a result
+ui -> search: place result
+alt online result needs conversion
+  search -> sidecar: POST /v2/indigo/convert (smiles -> KET) if needed
+  sidecar --> search: KET
+end
+search -> editor: arm template tool with result structure (pointer follows)
+search --> ui: close dialog
+note right of editor
+  Exact Structure Library template arming path: no new tab,
+  no new document, no setMolecule reload. Placement targets
+  only the active tab/canvas.
+end note
+user -> editor: click canvas
+editor -> editor: place editable fragment; active tab becomes dirty via change event
+editor --> user: structure can be selected, moved, edited and undone/redone
+alt conversion or arming fails
+  editor --> search: error
+  search --> ui: existing in-app error surface; tabs/document/history unchanged
+end
+note over ui,editor
+  Escape or opening the backstage cancels an armed result tool
+  without changing the document. Cache records a placed
+  online result in recent.
+end note
+
+@enduml

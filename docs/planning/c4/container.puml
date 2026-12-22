@@ -6,13 +6,15 @@ title Zuro (1.x line) — Containers
 Person(user, "Chemist, teacher or student", "Uses the editor, documents and recognition")
 
 System_Boundary(app, "Zuro desktop application (dev.spalax.zuro)") {
-  Container(webview, "Ketcher webview", "React 18, TypeScript, Vite 6, ketcher-react / ketcher-core 3.21", "Backstage, editor tabs, File menu, recent structures, document workflow, in-app dialogs, model setup UI, Zuro tokens/About, local support diagnostics/feedback, error mapping")
+  Container(webview, "Ketcher webview", "React 18, TypeScript, Vite 6, ketcher-react / ketcher-core 3.21", "Backstage, editor tabs, File menu, recent structures, document workflow, in-app dialogs, model setup UI, Zuro tokens/About, local support diagnostics/feedback, own Search dialog with local-first results/cache/placement, error mapping")
 
   Container(host, "Tauri host", "Rust, Tauri v2", "Window lifecycle, first-run legacy app-data migration, free-port selection, sidecar spawn/supervision, environment, log forwarding, indigo_port, log_dir and support_info commands")
 
-  Container(sidecar, "indigo-server sidecar", "Rust, axum 0.7, tokio 1", "HTTP /v2 API: Indigo operations, ONNX filter, OCSR, model delivery, Ketcher job shim, health")
+  Container(sidecar, "indigo-server sidecar", "Rust, axum 0.7, tokio 1", "HTTP /v2 API: Indigo operations, ONNX filter, OCSR, model delivery, Ketcher job shim, PubChem search proxy with timeout/rate-limit/normalization, health")
 
   ContainerDb(documents, "User documents", "Filesystem", ".ket documents (one per tab), exported Molfile/SMILES/InChI/SVG/PNG, per-tab snapshots under <app_data>/recovery/tabs and previews under <app_data>/previews (app_data = dev.spalax.zuro)")
+
+  ContainerDb(search_cache, "Search cache", "Filesystem <app_data>/search-cache.json", "Bounded schema-1 JSON of recent (<=20) and starred (<=50) online search results with aliases; checked before PubChem, cleared by the user, works offline")
 
   ContainerDb(models, "Model store", "Filesystem under <app_data>/models", "manifest.json plus classifier, encoder, decoder and vocabulary artifacts under dev.spalax.zuro")
 }
@@ -25,15 +27,19 @@ Container_Ext(huggingface, "Hugging Face model repository", "HTTPS object host",
 
 Container_Ext(github_issues, "GitHub issue tracker (spalax-dev/chemistry_draw)", "HTTPS web site in the system browser", "Feedback issue form prefilled and submitted only by the user")
 
-Rel(user, webview, "Draws, saves, exports and recognizes")
+Container_Ext(pubchem, "PubChem PUG REST API", "HTTPS public API (NIH)", "Online molecule name search fallback; receives only the trimmed query text from the sidecar")
+
+Rel(user, webview, "Draws, searches molecules, saves, exports and recognizes")
 Rel(webview, host, "Invokes commands and uses plugins", "Tauri IPC")
-Rel(webview, sidecar, "Calls the Indigo, filter, OCSR and model routes", "HTTP 127.0.0.1:<port>/v2")
+Rel(webview, sidecar, "Calls the Indigo, filter, OCSR, model and molecule-search routes", "HTTP 127.0.0.1:<port>/v2")
 Rel(webview, documents, "Reads and writes .ket documents, per-tab snapshots and previews", "Tauri fs plugin")
+Rel(webview, search_cache, "Reads and writes the bounded search cache", "Tauri fs plugin")
 Rel(host, sidecar, "Spawns, configures, logs and stops", "Process, environment, stdio")
 Rel(sidecar, indigo, "Calls", "C FFI")
 Rel(sidecar, onnx_runtime, "Loads at runtime", "dlopen / LoadLibrary")
 Rel(sidecar, models, "Reads and writes artifacts and manifest")
 Rel(sidecar, huggingface, "Fetches artifacts with resume", "HTTPS GET Range")
+Rel(sidecar, pubchem, "Sends only the trimmed query text for online fallback", "HTTPS GET with timeout and rate limit")
 Rel(webview, github_issues, "Opens prefilled issue via system browser (manual review/submit)", "User action; no app upload")
 
 note right of webview
@@ -46,6 +52,17 @@ note right of webview
   About holds the local-only diagnostics summary, log
   location/recent errors and the feedback form; diagnostics
   are saved/attached manually and never auto-uploaded (ADR 0018).
+  Search (ADR 0019): own toolbar Search dialog; local library
+  names+aliases, then cache, then sidecar PubChem proxy; chosen
+  result arms pointer-following placement in the current tab.
+end note
+
+note right of sidecar
+  Search proxy POST /v2/search/pubchem centralises the fixed
+  User-Agent, 5 s timeout, rate limit, error normalization and
+  InChIKey identity helper. Only the query leaves the machine
+  and only to PubChem; documents/images/logs/secrets are never
+  sent or logged.
 end note
 
 note right of host

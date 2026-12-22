@@ -19,6 +19,7 @@ mod paths;
 mod preload;
 mod recognition;
 mod render;
+mod search;
 mod stereochemistry;
 mod structural_errors;
 mod support;
@@ -102,6 +103,18 @@ pub fn test_app_and_state_with_catalog(
     let state = AppState::with_catalog(9321, models_dir, catalog);
     let app = build_router(state.clone());
     (app, state)
+}
+
+/// Builds a test app whose search proxy uses an injected service.
+///
+/// The search tests point the PubChem client at a loopback stub and inject a
+/// deterministic clock/timeout seam, so no test contacts PubChem or another
+/// host. The default bundled catalog is used and no model preload hook is
+/// installed.
+pub fn test_app_with_search(search: crate::service::search::SearchService) -> axum::Router {
+    init_tracing();
+    let state = AppState::with_search(9321, models_dir(), search);
+    build_router(state)
 }
 
 /// Builds a test app whose catalog is the injected support-override error.

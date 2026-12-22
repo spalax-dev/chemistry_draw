@@ -20,6 +20,12 @@ export interface TemplateSource {
   group: TemplateGroup;
   /** The serialized structure (`KetSerializer.serializeMicromolecules`). */
   ket: string;
+  /** Optional aliases (abbreviation or declared synonyms) for local search. */
+  aliases?: readonly string[];
+  /** Optional SMILES used as an identity/preview input when available. */
+  smiles?: string;
+  /** Optional InChIKey used as a canonical search identity when available. */
+  inchikey?: string | null;
 }
 
 /** One Welcome card backed by a real library entry the editor can load. */
@@ -31,6 +37,12 @@ export interface LibraryTemplate {
   group: TemplateGroup;
   /** The entry's own KET; the only structure a card inserts or previews. */
   ket: string;
+  /** Optional aliases (abbreviation/declared synonyms) for local search. */
+  aliases?: string[];
+  /** Optional SMILES used as an identity/preview input when available. */
+  smiles?: string;
+  /** Optional InChIKey used as a canonical search identity when available. */
+  inchikey?: string | null;
 }
 
 /** `"Acetic Acid"` → `"acetic-acid"`; non-alphanumerics collapse to one dash. */
@@ -71,7 +83,28 @@ export function buildLibraryTemplates(entries: readonly TemplateSource[]): Libra
     }
     usedIds.add(id);
 
-    templates.push({ id, name, group: entry.group, ket: entry.ket });
+    const aliases: string[] = [];
+    const seenAliases = new Set<string>([nameKey]);
+    for (const alias of entry.aliases ?? []) {
+      const trimmed = alias.trim();
+      if (trimmed.length === 0) continue;
+      const aliasKey = trimmed.toLowerCase();
+      if (seenAliases.has(aliasKey)) continue;
+      seenAliases.add(aliasKey);
+      aliases.push(trimmed);
+    }
+    const smiles = typeof entry.smiles === "string" ? entry.smiles.trim() : "";
+    const inchikey = typeof entry.inchikey === "string" ? entry.inchikey.trim() : "";
+
+    templates.push({
+      id,
+      name,
+      group: entry.group,
+      ket: entry.ket,
+      ...(aliases.length > 0 ? { aliases } : {}),
+      ...(smiles.length > 0 ? { smiles } : {}),
+      ...(inchikey.length > 0 ? { inchikey } : {}),
+    });
   }
 
   return templates;

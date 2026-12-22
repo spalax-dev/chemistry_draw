@@ -67,6 +67,16 @@ const MODELS_GLYPH = outline(
   "M5.25 12C5.25 13.25 8.25 14.25 12 14.25C15.75 14.25 18.75 13.25 18.75 12",
 );
 
+/**
+ * A magnifying glass: open the molecule Search dialog. The lens and handle sit
+ * inside the shared 15x15 live area so the stroke weight matches the other
+ * toolbar glyphs.
+ */
+const SEARCH_GLYPH = outline(
+  "M15.75 10.75C15.75 13.511 13.511 15.75 10.75 15.75C7.989 15.75 5.75 13.511 5.75 10.75C5.75 7.989 7.989 5.75 10.75 5.75C13.511 5.75 15.75 7.989 15.75 10.75",
+  "M14.25 14.25L18.75 18.75",
+);
+
 /** One `.Ketcher-root` rule that masks the transparent `<img>` into a glyph. */
 const iconRule = (alt: string, glyph: string): string => {
   const mask = `url("${glyph}")`;
@@ -92,6 +102,7 @@ export const TOOLBAR_ICON_STYLES = [
   iconRule("New", NEW_GLYPH),
   iconRule("Export", EXPORT_GLYPH),
   iconRule("Models", MODELS_GLYPH),
+  iconRule("Search", SEARCH_GLYPH),
 ].join("\n");
 
 /**
@@ -107,4 +118,5 @@ export const CUSTOM_BUTTONS = [
   { id: "zuro:new", imageLink: TRANSPARENT_ICON, title: "New" },
   { id: "zuro:export", imageLink: TRANSPARENT_ICON, title: "Export" },
   { id: "zuro:models", imageLink: TRANSPARENT_ICON, title: "Models" },
+  { id: "zuro:search", imageLink: TRANSPARENT_ICON, title: "Search" },
 ];

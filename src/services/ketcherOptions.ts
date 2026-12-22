@@ -1,6 +1,6 @@
 /**
  * Ketcher runtime integration seams that are not exposed through the public
- * API. Four private seams meet here:
+ * API. Five private seams meet here:
  *
  * - `app.imagoVersions` (and the derived `Recognize` disabled state) lives in
  *   the Redux store owned by Ketcher's React tree. Ketcher 3.21 narrowed
@@ -18,6 +18,11 @@
  *   `template-lib` toolbar button, and `cancelActiveTool` sends the Escape the
  *   canvas already handles, so the backstage can open the real Structure
  *   Library and a template cannot follow the pointer over app chrome.
+ * - Search placement arms a chosen result through the same Redux `ACTION`
+ *   (`{ tool: "template", opts: template }`) Ketcher's Structure Library
+ *   selection dispatches: library KETs parse directly and online SMILES convert
+ *   through the Indigo route first. It never creates a tab or replaces the
+ *   canvas (`setMolecule`).
  * - The editor needs a struct-service provider pointed at the sidecar, and its
  *   Recognize promise must not replay a stale result; the provider and the
  *   `/v2/info` resolution live here.
@@ -57,11 +62,13 @@ import {
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 
+import type { SearchResult } from "../core/search";
 import {
   buildLibraryTemplates,
   type LibraryTemplate,
   type TemplateSource,
 } from "../core/templateLibrary";
+import type { FetchLike } from "./modelSetup";
 
 /** The only part of the Redux store this adapter needs. */
 export interface KetcherStore {
@@ -331,6 +338,198 @@ export function cancelActiveTool(ketcher: Ketcher | null): boolean {
     }),
   );
   return true;
+}
+
+/** Indigo convert output format that produces a Ketcher `.ket` structure. */
+export const INDIGO_CONVERT_KET_FORMAT = "chemical/x-indigo-ket";
+
+/** Bounded timeout for the search-placement SMILES -> KET conversion. */
+export const SEARCH_PLACEMENT_TIMEOUT_MS = 6000;
+
+/** Optional I/O seams for {@link convertSmilesToKet}. */
+export interface ConvertSmilesToKetOptions {
+  /** Injectable fetch implementation; defaults to bound `fetch`. */
+  fetch?: FetchLike;
+  /** Abort timeout in milliseconds; defaults to 6000. */
+  timeoutMs?: number;
+}
+
+/** A template payload shaped like a Ketcher Structure Library entry. */
+export interface KetcherTemplatePayload {
+  /** The parsed structure the template tool follows and places. */
+  struct: Struct;
+  /** Library-like metadata; `group` keeps the tool in classic (non-FG) mode. */
+  props: {
+    /** Template group label; must not be a Functional Groups/Salts group. */
+    group: string;
+    /** Display name used by the template tool and previews. */
+    name: string;
+  };
+}
+
+function indigoConvertUrl(apiBase: string): string {
+  const base = apiBase.replace(/\/+$/, "");
+  return base.endsWith("/v2") ? `${base}/indigo/convert` : `${base}/v2/indigo/convert`;
+}
+
+/**
+ * Converts an online search result's SMILES to a Ketcher `.ket` structure
+ * through the loopback Indigo convert route (`POST /v2/indigo/convert`).
+ *
+ * Only the SMILES text is sent to the local sidecar; PubChem is never called.
+ * Missing input, a missing sidecar base, a non-OK response or a body without a
+ * `struct` reject with a user-safe message (never containing the structure).
+ *
+ * @param apiBase - resolved sidecar base (`http://127.0.0.1:<port>/v2/`), or `null`.
+ * @param smiles - SMILES from the chosen search result.
+ * @param options - optional fetch/timeout seams for tests.
+ * @returns the converted KET text.
+ */
+export async function convertSmilesToKet(
+  apiBase: string | null,
+  smiles: string,
+  options: ConvertSmilesToKetOptions = {},
+): Promise<string> {
+  const struct = typeof smiles === "string" ? smiles.trim() : "";
+  if (struct.length === 0) {
+    throw new Error("The search result has no SMILES structure to convert.");
+  }
+  if (apiBase === null || apiBase.trim().length === 0) {
+    throw new Error("The chemistry engine is not available to convert the structure.");
+  }
+
+  const fetchImpl: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
+  const timeoutMs = options.timeoutMs ?? SEARCH_PLACEMENT_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    let response: Response;
+    try {
+      response = await fetchImpl(indigoConvertUrl(apiBase), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          struct,
+          output_format: INDIGO_CONVERT_KET_FORMAT,
+        }),
+        signal: controller.signal,
+      });
+    } catch {
+      throw new Error("Could not convert the structure with the chemistry engine.");
+    }
+    if (!response.ok) {
+      throw new Error("Could not convert the structure with the chemistry engine.");
+    }
+
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      throw new Error("The chemistry engine returned an unreadable structure.");
+    }
+    if (!isRecord(body) || typeof body.struct !== "string" || body.struct.trim().length === 0) {
+      throw new Error("The chemistry engine returned an empty structure.");
+    }
+    return body.struct;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Builds a Structure Library-shaped template from a search result KET. The
+ * structure is parsed with Ketcher's own `KetSerializer` so the template tool
+ * follows the pointer with the same molecule geometry as a library entry.
+ *
+ * @param result - normalized search result whose name labels the template.
+ * @param ket - KET text from a library result or an online conversion.
+ * @returns the template tool payload.
+ * @throws Error when the KET cannot be parsed as a micromolecule structure.
+ */
+export function buildSearchTemplate(result: SearchResult, ket: string): KetcherTemplatePayload {
+  const serializer = new KetSerializer();
+  const struct = serializer.deserializeMicromolecules(ket);
+  return {
+    struct,
+    props: {
+      group: "Template Library",
+      name: result.name,
+    },
+  };
+}
+
+/**
+ * Arms Ketcher's `template` tool through the mounted Redux store, dispatching
+ * the same `ACTION` payload as selecting a Structure Library template. The tool
+ * follows the pointer and places on the next canvas click in the current tab;
+ * no tab, document path or `setMolecule` reload is involved.
+ *
+ * @param ketcher - the mounted editor, or `null`.
+ * @param template - Structure Library-shaped template payload.
+ * @returns `true` when the action was dispatched; `false` when the editor/store
+ * is missing or a dispatch throws.
+ */
+export function armTemplateTool(ketcher: Ketcher | null, template: unknown): boolean {
+  const store = findKetcherStore(ketcher);
+  if (store === null) return false;
+  try {
+    store.dispatch({ type: "TMPL_SELECT", data: { selected: template } });
+    store.dispatch({
+      type: "ACTION",
+      action: { tool: "template", opts: template },
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Arms one search result for click-to-place on the current canvas: library
+ * results parse their KET directly, online/cached results convert their SMILES
+ * through the Indigo convert route first. The structure is armed through
+ * Ketcher's template tool exactly like a Structure Library entry; this function
+ * never creates a tab, changes the document path or calls `setMolecule`.
+ *
+ * @param ketcher - the mounted editor, or `null`.
+ * @param apiBase - resolved sidecar base for the online conversion.
+ * @param result - chosen search result.
+ * @param options - optional fetch/timeout seams for the conversion.
+ * @throws Error when the editor is missing, the result has no usable structure,
+ * conversion fails or the template tool cannot be armed.
+ */
+export async function armSearchResult(
+  ketcher: Ketcher | null,
+  apiBase: string | null,
+  result: SearchResult,
+  options: ConvertSmilesToKetOptions = {},
+): Promise<void> {
+  if (ketcher === null) {
+    throw new Error("The editor is not ready to place the structure.");
+  }
+
+  let ket: string | null;
+  if (result.source === "library") {
+    ket = typeof result.ket === "string" ? result.ket : null;
+  } else {
+    ket = await convertSmilesToKet(
+      apiBase,
+      typeof result.smiles === "string" ? result.smiles : "",
+      options,
+    );
+  }
+  if (typeof ket !== "string" || ket.trim().length === 0) {
+    throw new Error("The search result has no usable structure to place.");
+  }
+
+  const template = buildSearchTemplate(result, ket);
+  if (!armTemplateTool(ketcher, template)) {
+    throw new Error("The editor could not arm the structure for placement.");
+  }
 }
 
 async function fetchWithTimeout(url: string, ms: number): Promise<Response> {
