@@ -721,6 +721,88 @@ on disk.
    preview, validation or thumbnail field. Thumbnails exist only under
    `<appDataDir>/previews/`.
 
+### Responsive layout (US-006, ADR 0021)
+
+> Run against the desktop build (`task run`) and, for touch, notch and on-screen
+> keyboard checks, a real phone/tablet WebView (US-007 consumes this contract).
+> Browser emulation proves layout, reachability and `pointer: coarse` rules but
+> cannot prove a physical notch or a real OS soft keyboard. Record each item's
+> observed result on the actual device/VM; do not mark a manual item from a
+> Playwright run.
+
+Reference viewports are contract values, not device names: `360×640` (phone
+portrait, compact), `640×360` (phone landscape, medium), `768×1024` (tablet,
+medium), `900×600` (narrow desktop window, medium), `1280×800` (default desktop,
+desktop) and `1920×1080` (wide desktop, wide). The Tauri window default stays
+`1280×800` and its minimum is `360×480`.
+
+1. **Reference viewports and controls.** Resize the desktop window through
+   `900×600`, `360×480` (the Tauri minimum) and `1920×1080`, and check the
+   reference sizes on phone/tablet WebViews. At every size there is no
+   page-level horizontal scroll, app chrome does not cover the toolbar or
+   canvas, the canvas keeps a usable drawing area, and File, Save, New, Export,
+   Models and Search stay reachable. On narrow widths Ketcher 3.21 collapses
+   New, Export, Models and Search behind its own dropdown next to Save: open it
+   and confirm the entries are visible, not clipped, and work; every native
+   Ketcher tool stays reachable too.
+2. **Backstage reflow.** Below 1024 px the rail + pane becomes a single pane
+   with a compact selectable section nav above it: Welcome, Open, Models and
+   About are all reachable from the nav, Welcome is the default, Models still
+   opens the real `ModelSetupDialog` above the overlay, and Back to editor,
+   Escape and the focus trap behave as on desktop. At `1280×800` and
+   `1920×1080` the rail stays beside the pane.
+3. **Tab strip.** Open enough documents to overflow the strip: labels stay in
+   one horizontally scrolling row (never wrapping into rows that eat canvas
+   height), every tab is reachable, the active tab is scrolled into view, and
+   the dirty dot, naming tooltip and accessible label are unchanged. Home and
+   File stay fixed before the list.
+4. **Template grid and recent structures.** The Welcome template grid shows
+   4 columns on desktop/wide, 2 at medium widths and 1 on compact with no
+   nested horizontal scrolling and four real cards. Below 1024 px the Recent
+   structures table renders as stacked labelled cards keeping thumbnail, name,
+   format, size, validation status, date and Open/Remove; desktop keeps the
+   table.
+5. **Dialogs, Models and Search.** Below 1024 px and in short viewports (for
+   example `640×360` and `900×600`) dialogs fill the safe area with a scrollable
+   body and sticky header/actions; every action and focused field stays
+   reachable, while role, accessible name, focus trap and Escape are unchanged.
+   At `1280×800` the centered panel is unchanged. Long search result lists
+   scroll inside the body with Clear cache/Close sticky.
+6. **Touch targets and mobile input.** On a real touch screen (`pointer: coarse`)
+   measure the custom toolbar controls (including the collapsed dropdown
+   entries), tabs and close control, backstage nav/cards/table actions, dialog
+   and Models buttons/fields, search controls and File menu items: each is at
+   least `44×44` CSS pixels, inputs use at least `16px` text, and nothing is
+   reachable only by hover. With a mouse (`pointer: fine`) desktop density is
+   unchanged.
+7. **Safe areas, notches and orientation.** On a device with a notch/cutout or
+   home indicator, the shell, backstage, tab strip, toolbar, near-full-screen
+   dialogs and sticky actions stay inside the safe area in both portrait and
+   landscape (`viewport-fit=cover`, `env(safe-area-inset-*)`). Rotate while a
+   dirty document, multiple tabs, an open dialog and a typed query are active:
+   the document, tabs, dirty state, undo history, dialog and input value
+   survive, the editor is not remounted, and the layout tier updates (`360×640`
+   compact ↔ `640×360` medium).
+8. **Real on-screen keyboard (manual, cannot be emulated).** Focus the Search
+   query input and a dialog input on a real phone WebView: the shell/dialog
+   follows the visual viewport, the focused field scrolls above the keyboard,
+   and the sticky actions remain reachable. No fixed height clips the field.
+9. **Desktop `1280×800` unchanged.** Drawing, toolbar density, centered dialog
+   panels, layout, performance and the `1280×800` default window with the
+   `360×480` minimum remain as before; wide `1920×1080` uses the desktop shell
+   with extra width.
+
+**Automated evidence (ACT-04, local Linux Chromium with mocked Tauri/sidecar
+boundaries; no real device, notch, OS keyboard or network):**
+
+| Check                                     | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Playwright responsive matrix              | `e2e/responsive.spec.ts` in all six `viewport-*` projects (`360×640`, `640×360`, `768×1024`, `900×600`, `1280×800`, `1920×1080`): **36 passed, 6 skipped** (coarse-only touch-target test skipped on the three fine projects; fine-density test skipped on the three coarse projects). Covers no page overflow, viewport meta/safe-area report, backstage single-pane vs rail+pane, template grid columns 1/2/4, stacked recent cards vs table, usable canvas and reachable Ketcher toolbar/File menu controls, horizontal tab-strip scroll with active tab visible, Models/Search near-full-screen scrollable body with sticky actions, coarse `44px` targets and `16px` inputs, orientation/resize state preservation. |
+| Default Playwright suite                  | Default `chromium` `1280×800` project ignores `responsive.spec.ts` and the existing **81** tests stay green. The full `pnpm exec playwright test` run is **117 passed, 6 skipped** (123 total: 81 existing + 42 matrix; the 6 skips are the conditional coarse/fine tests).                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Vitest + policy/contract tests            | Vitest **1089 passed** (including the responsive CSS/source contracts updated for the wrapping Ketcher toolbar); policy tests remain green.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Layout defect fixed by the matrix         | Narrow Ketcher toolbars previously scrolled horizontally with `overflow-y: hidden`, which clipped Ketcher 3.21's own collapsed custom-buttons dropdown (New/Export/Search unreachable). The app-level override now wraps the toolbar rows and keeps `overflow: visible`, preserving every tool and the canvas area.                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Pending manual rows (real device/WebView) | Phone portrait/landscape `360×640`/`640×360`, tablet `768×1024`, narrow desktop `900×600` and `360×480` minimum, wide `1920×1080`, real touch-target measurements, notches/safe areas, real on-screen keyboard above the focused field, and unchanged desktop `1280×800` drawing/performance.                                                                                                                                                                                                                                                                                                                                                                                                                            |
+
 ### Self-contained AppImage (0.2.0)
 
 The 0.2.0 AppImage bundles GTK3, WebKitGTK 4.1 and the WebKit helper processes

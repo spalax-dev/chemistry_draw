@@ -347,7 +347,9 @@ describe("Ketcher responsive override boundary", () => {
     expect(responsiveSection).not.toBe("");
     expect(responsiveSection).toMatch(/@media \(max-width: 1023px\)/);
     expect(responsiveSection).toContain('[data-testid="top-toolbar"]');
-    expect(responsiveSection).toMatch(/overflow-x:\s*auto/);
+    expect(responsiveSection).toMatch(/flex-wrap:\s*wrap/);
+    expect(responsiveSection).toMatch(/overflow:\s*visible/);
+    expect(responsiveSection).not.toMatch(/overflow-x:\s*auto/);
     expect(responsiveSection).toContain('[class*="App-module_app"]');
     expect(responsiveSection).toContain("minmax(0, 1fr)");
     expect(responsiveSection).toMatch(/@media \(pointer: coarse\)/);
