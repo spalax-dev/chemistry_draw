@@ -10,6 +10,12 @@
  * `renderPreview`. The Back to editor label uses the resolved tab naming when
  * supplied (ADR 0020, §5.2.1), keeping the dirty `*` marker, and falls back to
  * `tabTitle` otherwise.
+ *
+ * Responsive grid (ADR 0021): the template grid columns collapse through the
+ * CSS custom property set by `responsive.css` (existing desktop columns,
+ * reduced at medium, single column at compact) with no nested horizontal
+ * scrolling, while the shared recent table below stacks into cards on narrow
+ * viewports.
  */
 
 import { useMemo, useState, type CSSProperties } from "react";
@@ -55,7 +61,7 @@ const TEMPLATES_LABEL: CSSProperties = {
 
 const TEMPLATE_GRID: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+  gridTemplateColumns: "var(--zuro-template-columns, repeat(auto-fit, minmax(150px, 1fr)))",
   gap: 12,
   maxWidth: 720,
 };
@@ -249,7 +255,7 @@ export function WelcomeSection({
       {templates.length === 0 ? (
         <>
           {templatesLoading && (
-            <div style={TEMPLATE_GRID} aria-hidden="true">
+            <div className="zuro-template-grid" style={TEMPLATE_GRID} aria-hidden="true">
               {Array.from({ length: TEMPLATE_CARD_COUNT }, (_, index) => (
                 <TemplateSkeletonCard key={index} />
               ))}
@@ -258,7 +264,7 @@ export function WelcomeSection({
           {!templatesLoading && <p style={EMPTY_HINT}>No templates available</p>}
         </>
       ) : (
-        <div style={TEMPLATE_GRID}>
+        <div className="zuro-template-grid" style={TEMPLATE_GRID}>
           {visibleTemplates.map((template) => (
             <WelcomeTemplateCard
               key={template.id}

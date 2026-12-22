@@ -79,7 +79,13 @@ const VARIANTS: Record<ButtonVariant, { idle: CSSProperties; hover: CSSPropertie
 };
 
 /** An in-app button; always a real `<button type="button">` with a label. */
-export function Button({ variant = "secondary", disabled, style, ...rest }: ButtonProps) {
+export function Button({
+  variant = "secondary",
+  disabled,
+  style,
+  className,
+  ...rest
+}: ButtonProps) {
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
   const palette = VARIANTS[variant];
@@ -89,6 +95,7 @@ export function Button({ variant = "secondary", disabled, style, ...rest }: Butt
     <button
       {...rest}
       type="button"
+      className={["zuro-button", className].filter(Boolean).join(" ")}
       disabled={disabled}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => {

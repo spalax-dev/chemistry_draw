@@ -10,6 +10,13 @@
  * preview. The table only renders the rows it is given (the App caps them to the
  * recent list), shows one muted loading row while the loader runs and one muted
  * `No recent structures` row for an empty list.
+ *
+ * Responsive table (ADR 0021): below the desktop breakpoint the same table
+ * rows become stacked cards via `responsive.css`; every cell keeps its
+ * `data-label` and value (thumbnail, name, format, size, validation status,
+ * date) plus the Open/Remove actions without horizontal table scrolling.
+ * Desktop keeps the table, and `(pointer: coarse)` gives the actions 44px
+ * targets.
  */
 
 import { useState, type CSSProperties } from "react";
@@ -228,11 +235,16 @@ function RecentStructureRow({
 
   return (
     <tr
+      className="zuro-recent-row"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={rowStyle}
     >
-      <td style={NAME_CELL}>
+      <td
+        className="zuro-recent-cell zuro-recent-cell-name"
+        data-label="Structure Name"
+        style={NAME_CELL}
+      >
         <span style={NAME_CONTENT}>
           <span aria-hidden="true" style={THUMBNAIL}>
             {row.preview === null ? (
@@ -242,24 +254,30 @@ function RecentStructureRow({
             )}
           </span>
           <span style={NAME_TEXT}>
-            <span style={NAME} title={row.path}>
+            <span className="zuro-recent-name" style={NAME} title={row.path}>
               {row.name}
             </span>
             <span style={NAME_SUBTITLE}>Ketcher document</span>
           </span>
         </span>
       </td>
-      <td style={META_CELL}>{row.format}</td>
-      <td style={META_CELL}>{row.sizeLabel}</td>
-      <td style={CELL}>
+      <td className="zuro-recent-cell" data-label="Format" style={META_CELL}>
+        {row.format}
+      </td>
+      <td className="zuro-recent-cell" data-label="Size" style={META_CELL}>
+        {row.sizeLabel}
+      </td>
+      <td className="zuro-recent-cell" data-label="Indigo Validation" style={CELL}>
         <span style={{ ...BADGE, color: badge.color, background: badge.wash }}>
           <span aria-hidden="true" style={{ ...BADGE_DOT, background: badge.color }} />
           {badge.label}
         </span>
       </td>
-      <td style={META_CELL}>{row.modifiedLabel}</td>
-      <td style={CELL}>
-        <span style={ACTIONS}>
+      <td className="zuro-recent-cell" data-label="Last Modified" style={META_CELL}>
+        {row.modifiedLabel}
+      </td>
+      <td className="zuro-recent-cell" data-label="Actions" style={CELL}>
+        <span className="zuro-recent-actions" style={ACTIONS}>
           <button
             type="button"
             aria-label={`Open ${row.name}`}
@@ -296,7 +314,7 @@ export function RecentStructuresTable({
   onRemove,
 }: RecentStructuresTableProps) {
   return (
-    <table aria-label="Recent structures" style={TABLE}>
+    <table className="zuro-recent-table" role="table" aria-label="Recent structures" style={TABLE}>
       <thead>
         <tr>
           <th scope="col" style={HEADER_CELL}>
@@ -321,14 +339,14 @@ export function RecentStructuresTable({
       </thead>
       <tbody>
         {loading ? (
-          <tr>
-            <td colSpan={COLUMNS} style={MESSAGE_CELL}>
+          <tr className="zuro-recent-row zuro-recent-message-row">
+            <td colSpan={COLUMNS} className="zuro-recent-message" style={MESSAGE_CELL}>
               Loading recent structures…
             </td>
           </tr>
         ) : rows.length === 0 ? (
-          <tr>
-            <td colSpan={COLUMNS} style={MESSAGE_CELL}>
+          <tr className="zuro-recent-row zuro-recent-message-row">
+            <td colSpan={COLUMNS} className="zuro-recent-message" style={MESSAGE_CELL}>
               No recent structures
             </td>
           </tr>

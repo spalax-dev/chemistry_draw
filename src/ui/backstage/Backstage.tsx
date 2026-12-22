@@ -9,6 +9,14 @@
  * close. Escape closes it; the rail's Back to editor is the only top-level
  * exit control (the Welcome pane offers Back to editor for an open document).
  * Sections are presentational; `App` owns every command and data source.
+ *
+ * Responsive backstage (ADR 0021): below the desktop breakpoint the same
+ * rail + pane collapses to a single pane with the section nav shown as a
+ * horizontally scrollable compact selector above the active pane. All four
+ * sections stay reachable, Welcome remains the default, Models still opens the
+ * real `ModelSetupDialog` above the overlay, and the focus trap/Escape/Back to
+ * editor semantics are unchanged. Safe-area padding and the visual viewport
+ * height keep the overlay inside notches and above the on-screen keyboard.
  */
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
@@ -87,7 +95,10 @@ const FOCUSABLE = [
 
 const OVERLAY: CSSProperties = {
   position: "fixed",
-  inset: 0,
+  top: "var(--zuro-viewport-offset-top, 0px)",
+  left: 0,
+  right: 0,
+  height: "var(--zuro-viewport-height, 100vh)",
   // Above the editor and its dialogs; document dialogs raise themselves above
   // the backstage so Save As / Export still work from this view.
   zIndex: tokens.zIndex.backstage,
@@ -104,7 +115,7 @@ const TOP_BAR: CSSProperties = {
   alignItems: "center",
   gap: 12,
   flex: "0 0 auto",
-  height: 56,
+  height: "var(--zuro-backstage-topbar-height, 56px)",
   padding: "0 16px",
   boxSizing: "border-box",
   background: tokens.color.surface,
@@ -185,7 +196,7 @@ const CONTENT: CSSProperties = {
   minHeight: 0,
   overflowY: "auto",
   boxSizing: "border-box",
-  padding: 24,
+  padding: "var(--zuro-backstage-content-padding, 24px)",
   background: tokens.color.surface,
 };
 
@@ -441,6 +452,7 @@ export function Backstage({
   return (
     <div
       ref={overlayRef}
+      className="zuro-backstage"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -464,10 +476,10 @@ export function Backstage({
         </div>
       </header>
 
-      <div style={BODY}>
-        <nav aria-label="Backstage sections" style={RAIL}>
+      <div className="zuro-backstage-body" style={BODY}>
+        <nav className="zuro-backstage-rail" aria-label="Backstage sections" style={RAIL}>
           <div style={RAIL_LABEL}>File operations</div>
-          <div style={RAIL_LIST}>
+          <div className="zuro-backstage-rail-list" style={RAIL_LIST}>
             {BACKSTAGE_SECTIONS.map((entry, index) => {
               const active = entry.id === current;
               return (
@@ -476,6 +488,7 @@ export function Backstage({
                   ref={(node) => {
                     railRefs.current[index] = node;
                   }}
+                  className="zuro-rail-button"
                   type="button"
                   aria-current={active ? "page" : undefined}
                   tabIndex={active ? 0 : -1}
@@ -499,7 +512,9 @@ export function Backstage({
           </div>
         </nav>
 
-        <main style={CONTENT}>{renderSection()}</main>
+        <main className="zuro-backstage-content" style={CONTENT}>
+          {renderSection()}
+        </main>
       </div>
     </div>
   );
