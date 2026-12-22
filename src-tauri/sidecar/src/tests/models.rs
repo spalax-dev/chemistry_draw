@@ -1488,8 +1488,9 @@ fn ensure_space_rejects_insufficient_free_space() {
 
 // ── /v2/info capability gating ────────────────────────────────
 
-/// A clean install advertises `imago_versions: []`, so Ketcher disables
-/// Recognize; the rest of the info payload is unchanged.
+/// A clean install advertises `imago_versions: []`, so Ketcher disables its
+/// image-recognition entry (Open → Open from image); the rest of the info
+/// payload is unchanged.
 #[tokio::test]
 async fn info_hides_the_capability_without_models() {
     let root = TempModelRoot::absent("info-empty");
@@ -1541,7 +1542,7 @@ async fn info_advertises_the_capability_after_the_dummy_download() {
     assert_eq!(
         body["imago_versions"],
         json!(["local-ocsr"]),
-        "installed models must enable Recognize, got: {body}"
+        "installed models must enable image recognition, got: {body}"
     );
 
     std::fs::remove_file(root.join(VOCAB_PATH))

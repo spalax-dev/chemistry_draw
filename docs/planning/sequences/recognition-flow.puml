@@ -1,15 +1,15 @@
 @startuml
-title Zuro Recognize Molecule — image → filter → OCSR → Indigo → molfile
+title Zuro image recognition (Open → Open from image) — image → filter → OCSR → Indigo → molfile
 
 actor "User" as user
-participant "Ketcher editor\n(Recognize dialog)" as ketcher
+participant "Ketcher editor\n(Open → Open from image)" as ketcher
 participant "App.tsx\n(StaleSafe provider)" as app
 participant "indigo-server\ntransport/imago" as sidecar
 participant "service/jobs\n(in-memory store)" as jobs
 participant "service/ml\n(filter + OCSR)" as ml
 participant "Indigo\n(service/indigo_ops)" as indigo
 
-user -> ketcher: choose an image and confirm Recognize
+user -> ketcher: Open → Open from image, choose an image, Add to Canvas
 ketcher -> app: recognize(blob) through the struct service
 app -> app: take a monotonic token; only the latest may settle
 app -> sidecar: POST /v2/imago/uploads[?version] with raw image bytes

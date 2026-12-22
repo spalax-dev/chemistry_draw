@@ -363,7 +363,8 @@ export function ModelSetupDialog({
             ) : null}
             {status.download.state === "ready" ? (
               <div style={{ ...MUTED, marginTop: "2px" }}>
-                Installed models are used by the built-in Recognize control.
+                Installed models power image recognition from Ketcher's Open dialog (Open from
+                image).
               </div>
             ) : null}
           </div>
@@ -381,7 +382,10 @@ export interface ModelSetupControllerOptions {
   apiBase: string | null;
   /** Live mirror of `apiBase` for callbacks that must not re-subscribe. */
   apiBaseRef: MutableRefObject<string | null>;
-  /** The mounted editor, read lazily for the Recognize capability sync. */
+  /**
+   * The mounted editor, read lazily for the image-recognition capability sync
+   * (Open dialog → Open from image).
+   */
   ketcherRef: MutableRefObject<Ketcher | null>;
   /** Whether App's error dialog is open; the one-time auto-open waits for it. */
   errorOpen: boolean;
@@ -424,8 +428,8 @@ export interface ModelSetupController {
 
 /**
  * Owns the model setup lifecycle for `App.tsx`: the `/v2/models` reads, the
- * download/verify/repair actions, the in-place Recognize capability sync and
- * the one-time auto-open on a clean install.
+ * download/verify/repair actions, the in-place image-recognition capability
+ * sync and the one-time auto-open on a clean install.
  *
  * Only one status request is in flight at a time (a new read aborts the
  * previous one), and a response that arrives after the dialog closes is
@@ -461,7 +465,8 @@ export function useModelSetup({
    * Copies the sidecar's advertised `imago_versions` into Ketcher's option
    * store. The store update does not remount the editor or call
    * `setMolecule`, so the canvas, selection and undo history survive; the
-   * no-op action inside the adapter refreshes the Recognize control state.
+   * no-op action inside the adapter refreshes the image-recognition entry state
+   * (Open → Open from image).
    */
   const applyImagoVersions = useCallback(
     (versions: string[]) => {
@@ -480,7 +485,7 @@ export function useModelSetup({
       if (!applyKetcherAppOptions(ketcher, { server: true, imagoVersions: versions })) {
         console.warn(
           "[zuro] could not update the Ketcher option store; " +
-            "the Recognize control may need a restart.",
+            "the image-recognition entry in Ketcher's Open dialog may need a restart.",
         );
         return;
       }
@@ -736,9 +741,9 @@ export function useModelSetup({
     return () => clearInterval(timer);
   }, [modelsOpen, modelDownloadState, refreshModels]);
 
-  // Ready flips the Recognize capability without remounting the editor; a
-  // non-ready status clears it. Opening the dialog on a ready install retries a
-  // transient `/v2/info` failure.
+  // Ready flips the image-recognition capability without remounting the editor;
+  // a non-ready status clears it. Opening the dialog on a ready install retries
+  // a transient `/v2/info` failure.
   useEffect(() => {
     if (!ready || apiBase === null || modelReady === null) return;
     if (!modelReady) {

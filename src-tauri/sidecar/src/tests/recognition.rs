@@ -1,4 +1,5 @@
-//! Recognize Molecule end-to-end flow: the Ketcher-compatible
+//! Image-recognition end-to-end flow (Ketcher Open → Open from image):
+//! the Ketcher-compatible
 //! `/v2/imago/uploads` job protocol, the in-memory job store, the
 //! filter → OCSR → molfile outcome mapping and the synthetic
 //! `imago_versions` capability.
@@ -160,10 +161,10 @@ fn prediction(smiles: &str, confidence: f64, incomplete: bool) -> OcsrPrediction
 
 // ── Info compatibility (installed temp root) ─────────────────
 
-/// Ketcher recomputes the Recognize control's `disabled` state from this list
-/// after `GET /v2/info`: exactly one synthetic entry enables the shim when both
-/// model families are installed. The capability is gated on the manifest and the
-/// artifacts (B3), so the test stages an installed temp root.
+/// Ketcher recomputes the image-recognition entry's `disabled` state from this
+/// list after `GET /v2/info`: exactly one synthetic entry enables the shim when
+/// both model families are installed. The capability is gated on the manifest
+/// and the artifacts (B3), so the test stages an installed temp root.
 #[tokio::test]
 async fn info_advertises_the_synthetic_imago_capability() {
     let root = installed_model_root("info-capability");

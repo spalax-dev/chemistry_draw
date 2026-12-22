@@ -25,7 +25,7 @@
 //!
 //! The pair also preloads on model install/verify through
 //! [`ModelRegistry::preload_ocsr`], following ADR 0013 (performance baseline and
-//! gate): the first Recognize must not pay the ~92 s cold load. A failed
+//! gate): the first recognition must not pay the ~92 s cold load. A failed
 //! preload is reported, not cached, so a later inference retries instead of
 //! inheriting the failure ([`super::preload`]).
 //!

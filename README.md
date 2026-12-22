@@ -34,17 +34,19 @@
 - **Native performance** — uses a Rust sidecar with native
   [Indigo](https://github.com/epam/Indigo) for cheminformatics (instead of
   WebAssembly).
-- **Recognize Molecule** — convert a PNG, JPEG or WebP image into an editable
-  structure with the local ONNX classifier and OCSR model. No cloud service.
-  The classifier threshold is calibrated and OCSR confidence is reported as an
-  informational warning; see
+- **Image recognition from Open** — in Ketcher's native **Open** dialog choose
+  **Open from image** (it opens **Import Structure from Image**) to convert a
+  PNG, JPEG or WebP image into an editable structure with the local ONNX
+  classifier and OCSR model. No cloud service. The classifier threshold is
+  calibrated and OCSR confidence is reported as an informational warning; see
   [threshold calibration](docs/benchmarks/threshold-calibration.md).
 - **First-run model setup** — the recognition models (~309 MiB, `sizes.download.models`
   in the authoritative baseline `perf/baseline.json`) are not bundled; while
   setup needs attention (models missing, an update, a repair, an
   active/cancelled/failed run, or a recognition failure that reports the models
   unavailable) a **Models** toolbar entry opens a dialog that downloads,
-  resumes, verifies or repairs them. The attention override lasts until Verify
+  resumes, verifies or repairs them. The same dialog is reachable from the
+  backstage **Models** pane. The attention override lasts until Verify
   reports the files good or a completed download reads healthy — accepting a
   request is not proof, and a new recognition failure invalidates an earlier
   run's pending proof — and the dialog shows a short Verify note while it is
@@ -66,7 +68,38 @@
   result and a cached Indigo-rendered thumbnail.
 - **Document tabs** — keep several `.ket` documents open in one window; every
   tab keeps its own unsaved content and the set is restored on relaunch.
-- **Offline-first** — runs entirely on your machine.
+- **Molecule search** — an in-app **Search** dialog opens from the editor
+  toolbar. It searches the local Structure Library names and aliases first,
+  then the app's recent/starred cache, and only if both miss sends the trimmed
+  query to PubChem through the sidecar; choosing a result arms
+  pointer-following placement on the current canvas (the next click places it)
+  without creating a new tab. The dialog carries a persistent privacy note and
+  a one-time first-use notice.
+- **Automatic tab naming** — tabs take a name from their content: a saved or
+  imported filename first, then a curated common/INN name, a cached or online
+  PubChem lookup, a formula/component descriptor, or `Untitled`. The hover
+  tooltip shows which source supplied the name; Save As suggests a sanitized
+  automatic filename and there is no inline rename.
+- **Adaptive layout** — works from the window's `360×480` minimum and narrow
+  windows up to wide monitors: a compact single-pane backstage with section
+  navigation below 1024 px, horizontally scrollable tabs, dialogs with
+  scrollable bodies and sticky actions, and touch-sized targets and safe-area
+  handling under a coarse pointer. Phone landscape is treated as the primary
+  compact orientation. The packaged targets remain Linux and Windows desktop;
+  a mobile WebView target is not shipped yet.
+- **Support diagnostics and feedback** — the backstage **About** pane builds a
+  local-only JSON diagnostics summary (versions, sidecar and model status, log
+  location/files, recent errors) with secrets, images, documents and raw
+  log/document content redacted or excluded; you review and attach it manually,
+  and Copy JSON/Save JSON never upload anything. A feedback form opens a
+  prefilled GitHub issue in `spalax-dev/chemistry_draw` in your browser for you
+  to review and submit.
+- **Offline-first** — drawing, Indigo operations, local recognition and
+  document handling run on your machine. Model downloads are opt-in, and
+  online PubChem fallbacks go only through the sidecar: search sends just the
+  trimmed query after local library/cache misses, and tab naming sends only the
+  canonical SMILES identity after its local layers miss. Images, documents and
+  files never leave the machine.
 
 ## Screenshots
 

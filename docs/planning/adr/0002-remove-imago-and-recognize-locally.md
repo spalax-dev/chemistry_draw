@@ -21,6 +21,11 @@ disables the control when `/v2/info` returns an empty `imago_versions` list. A
 recognition feature therefore has to satisfy a client protocol named after a
 backend it no longer uses.
 
+> **Rendered entry note (US-008).** In Ketcher 3.21 that control appears as
+> the native **Open** dialog's **Open from image** file drop (which opens
+> **Import Structure from Image**), not as a separate visible **Recognize
+> Molecule** toolbar button. This historical decision is unchanged.
+
 ## Decision
 
 Remove Imago completely and recognize with a local, on-device pipeline:

@@ -85,7 +85,7 @@ api --> app: ready: true, installed_bytes == total_bytes
 app -> api: GET /v2/info
 api --> app: imago_versions: ["local-ocsr"]
 app -> store: APP_OPTIONS, UPDATE, no-op ACTION
-store --> app: Recognize control recomputed and enabled
+store --> app: image-recognition entry (Open → Open from image) recomputed and enabled
 app -> dialog: hide the Models control once the install is healthy
 dialog --> user: Later closes the dialog; the canvas and undo history survive
 

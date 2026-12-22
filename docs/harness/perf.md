@@ -61,7 +61,7 @@ metric (`n`, `p50`, `p95`, `min`, `max`, `mean`), a point-in-time metric
   `ocsr.cold.spawn_to_response` adds process start and health.
 - **Warm** is recognition after the pair is open. Only warm inference gates.
 - The pair preloads on model **install/verify** (ACT-03), so a ready model store
-  does not charge the cold load to the first Recognize. The driver still uses a
+  does not charge the cold load to the first recognition. The driver still uses a
   fresh sidecar for the cold capture, because it must observe the load.
 - Both figures are recorded in the baseline. `perf/baseline.json` deliberately
   does not gate `ocsr.cold.*`: it is reported so the first-use cost stays

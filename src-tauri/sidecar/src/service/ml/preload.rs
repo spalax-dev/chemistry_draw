@@ -1,17 +1,17 @@
 //! Model-pair preloading: single-flight loading and the readiness report.
 //!
 //! ADR 0013 (performance baseline and gate) records that the OCSR
-//! encoder/decoder pair took about 92 s to open on the first Recognize of the
+//! encoder/decoder pair took about 92 s to open on the first recognition of the
 //! 2026-11 close machine. The pair therefore preloads on **model install/verify**
-//! instead of on the first Recognize: the user is already waiting for the model
-//! transaction, and the first recognition no longer pays the cold load.
+//! instead of on the first recognition: the user is already waiting for the
+//! model transaction, and the first recognition no longer pays the cold load.
 //!
 //! This module owns the two pieces that make that decision safe:
 //!
 //! - [`PreloadSlot`] caches a successful load for the process lifetime but does
 //!   **not** cache a failure. A preload that fails (runtime missing, artifact
 //!   corrupt, graph contract broken) leaves the slot empty, so a later
-//!   Recognize or a later install/verify retries instead of inheriting a
+//!   recognition or a later install/verify retries instead of inheriting a
 //!   poisoned cache.
 //! - [`PreloadReport`] is the readiness/timing signal. `status` says whether the
 //!   pair is ready, the manifest does not declare it, or it is unavailable;

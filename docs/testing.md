@@ -196,9 +196,9 @@ Rules:
   evaluates the exact installed `parametrizeUrl` source with `new Function`, so
   it is the real installed helper, not a copy of the expected implementation;
   it still does not run Ketcher.
-- The end-to-end behaviour — Recognize polling `/v2/imago/uploads/:id` through
-  an `apiPath` with an explicit port — remains the manual recognition check in
-  `docs/verification.md`.
+- The end-to-end behaviour — image-recognition polling `/v2/imago/uploads/:id`
+  through an `apiPath` with an explicit port — remains the manual recognition
+  check in `docs/verification.md`.
 - Keep the assertions narrow: the `ReBond` guard is upstream in 3.21.0, so both
   tests name only the `parametrizeUrl` symbols and the two `remoteStructService`
   dist paths. `e1-ketcher.test.mjs` runs in `node --test` and in the harness
@@ -216,7 +216,7 @@ also need a loadable ONNX Runtime, so the ML suite splits in two:
   comparator, the 400/413/503 error paths, the recognition job store and
   upload protocol, and anything that does not open a real session.
 - **Model-gated**: real inference, the tensor-contract guard, the
-  contract-mismatch path and the end-to-end Recognize pipeline are marked
+  contract-mismatch path and the end-to-end image-recognition pipeline are marked
   `#[ignore = "requires local ONNX model"]` and run only when the model root
   exists. They also need a loadable ONNX Runtime (`ORT_DYLIB_PATH`).
 
@@ -557,7 +557,7 @@ only the OCSR entry and asserts a `200`, the exact SMILES
 this fixture; the confidence is pinned as a range so a different CPU or ONNX
 Runtime build cannot make the suite brittle.
 
-### Recognize Molecule compatibility tests
+### Image-recognition compatibility tests (Ketcher Open → Open from image)
 
 The `/v2/imago/uploads` shim has three test layers. The suite that replaces the
 old absence contract also pins `/v2/info` to exactly
@@ -715,8 +715,10 @@ Rules:
   styling").
 - The `ErrorDialog` rendering itself — title, copy, Close button and
   Ketcher-style backdrop — is not unit-tested (Vitest renders no React) and is
-  covered by the manual check in `docs/verification.md` section 2,
-  "Recognize Molecule end to end".
+  covered by the manual image-recognition check in `docs/verification.md`
+  section 2. The rendered entry point is Ketcher's native **Open** dialog →
+  **Open from image** (which opens **Import Structure from Image**), not a
+  separate visible **Recognize Molecule** toolbar control.
 - Do not mock Tauri in these tests. The I/O adapters (`appDataDir`,
   `writeTextFile`, `onCloseRequested`) stay thin and are covered manually.
 - Clearing `dirty` and the recovery snapshot is **not** part of the pure
@@ -857,7 +859,7 @@ Assertions recorded by that gated flow:
 5. **Recognition-unavailable attention**: before the failure the flow re-asserts
    that the `Models` control is hidden (the install is healthy). On the ready
    install the dummy artifacts are not loadable ONNX graphs, so `/v2/info`
-   advertises the ids but a Recognize attempt ends `FAILURE` with the
+   advertises the ids but an image-recognition attempt ends `FAILURE` with the
    model-unavailable message. After dismissing the in-app `ErrorDialog`, the
    `Models` control is visible even though the status is ready, and clicking it
    opens the dialog; the dialog shows **Models ready** with the muted attention
@@ -996,8 +998,9 @@ auto-open/Later, download/progress/ready, cancel, retry, verify/repair, the
 Verify-fail → Repair → ready reset, the dialog without a license/source block,
 the dialog at 1280x800 and 900x600, and the capability update without canvas
 loss),
-"Recognize Molecule end to end" (the in-app `ErrorDialog` for recognition
-failures with no native alert), "Tab naming" (saved filename precedence, curated/
+the manual image-recognition check (Ketcher Open → Open from image) in
+`docs/verification.md` §2 (the in-app `ErrorDialog` for recognition failures
+with no native alert), "Tab naming" (saved filename precedence, curated/
 descriptor/cached/online names and layer tooltip, background all-tab naming,
 content-change debounce, multi-component labels, failure/offline retention and
 Save As suggestion/manual rename), "Responsive layout" (the reference
@@ -1452,7 +1455,7 @@ LD_LIBRARY_PATH=$PWD/src-tauri/lib/linux-x86_64 \
 LD_LIBRARY_PATH=$PWD/src-tauri/lib/linux-x86_64 \
   cargo test -p indigo-server info_endpoint_returns_version
 
-# Recognize compatibility job protocol (no model needed)
+# Image-recognition compatibility job protocol (no model needed)
 LD_LIBRARY_PATH=$PWD/src-tauri/lib/linux-x86_64 \
   cargo test -p indigo-server tests::recognition
 

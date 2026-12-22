@@ -288,8 +288,8 @@ XDG_DATA_HOME=$CLEAN_DATA ./build/appimage/squashfs-root/AppRun
 ```
 
 The host creates `$CLEAN_DATA/dev.spalax.zuro/models`; the **Models**
-dialog auto-opens, Download fills that root, and Recognize enables without a
-restart. On Windows the path is
+dialog auto-opens, Download fills that root, and image recognition (Open → Open
+from image) enables without a restart. On Windows the path is
 `%APPDATA%\dev.spalax.zuro\models`, and the CI job covers the empty
 `/v2/models` and `/v2/info` `[]` smoke (it never downloads the models).
 
@@ -321,8 +321,10 @@ mkdir -p build/appimage
 ## Windows 10/11 (x86_64)
 
 Windows uses the prebuilt EPAM Indigo 1.49.0 DLLs instead of the Docker
-builder. It runs the same sidecar as Linux; B2 re-enables Recognize Molecule
-through the local filter + OCSR pipeline and its Ketcher-compatible job shim.
+builder. It runs the same sidecar as Linux; B2 re-enables image recognition
+through the local filter + OCSR pipeline and its Ketcher-compatible job shim
+(rendered in Ketcher 3.21 from the native **Open** dialog → **Open from image**,
+which opens **Import Structure from Image**, not a standalone toolbar control).
 
 Prerequisites:
 

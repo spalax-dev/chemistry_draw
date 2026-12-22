@@ -10,9 +10,9 @@ use crate::state::AppState;
 /// Returns the Indigo version and the API base URL.
 ///
 /// `imago_versions` is a synthetic capability list: Ketcher disables its
-/// built-in Recognize control when the list is empty, and the sidecar serves
-/// that protocol with the local OCSR model. It does not advertise an Imago
-/// build.
+/// image-recognition entry (native Open dialog → Open from image) when the list
+/// is empty, and the sidecar serves that protocol with the local OCSR model. It
+/// does not advertise an Imago build.
 ///
 /// The capability is gated by the installed model set (B3): it appears only
 /// when the generated manifest parses and every catalog artifact exists under
@@ -33,7 +33,8 @@ pub async fn get_info(State(state): State<AppState>) -> Json<serde_json::Value> 
         // different one when 9321 is busy.
         "api_path": format!("http://127.0.0.1:{}/v2", state.port),
         // Synthetic capability: the compatibility shim runs the local OCSR
-        // model, and Ketcher needs a non-empty list to enable Recognize.
+        // model, and Ketcher needs a non-empty list to enable image recognition
+        // in its Open dialog (Open from image).
         "imago_versions": imago_versions,
     }))
 }

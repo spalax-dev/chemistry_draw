@@ -138,8 +138,9 @@ produces artifacts; a release publishes the same installers CI validated.
 
 ## 7. Deliberate omissions
 
-- **Imago and OpenCV** — removed end to end; the recognition control is served by
-  the local pipeline behind a compatibility shim (ADR 0002).
+- **Imago and OpenCV** — removed end to end; the image-recognition entry
+  (Ketcher's Open dialog → **Open from image**) is served by the local pipeline
+  behind a compatibility shim (ADR 0002).
 - **Python, TensorFlow and a GPU provider** — the toolchain used them offline to
   produce the models; the app does not ship them.
 - **Bundled model weights** — the installers would grow by ~324 MB

@@ -23,9 +23,9 @@
    sets `ORT_DYLIB_PATH` and `CHEMISTRY_MODELS_DIR`, and skips both gated tests
    and the info line names the missing piece otherwise. OCSR model-gated tests
    additionally need `models/ocsr-handdrawn-fp32/` (encoder, decoder step and
-   vocabulary) and self-skip when those files are absent. The Recognize
-   Molecule success/rejection tests use the same gate; the job store, upload
-   protocol, 404 and missing-model tests always run.
+   vocabulary) and self-skip when those files are absent. The image-recognition
+   success/rejection tests (Ketcher Open → Open from image) use the same gate;
+   the job store, upload protocol, 404 and missing-model tests always run.
 9. Review the applicable checkpoints: the 0.x history in
    `docs/history/0x-checkpoints.md` and the harness gates in
    `docs/harness/CHECKPOINTS.md`.
@@ -114,8 +114,8 @@ pnpm exec playwright test e2e/<spec>.spec.ts   # one spec
   `jq .imago_versions` returns `["local-ocsr"]` when the models are installed
   (and `[]` on a clean install) — the synthetic capability list, not an Imago
   build. On a clean install the **Models** setup dialog opens automatically at
-  startup (see "Model setup UI (B3)" below) and Recognize stays disabled until
-  the download completes.
+  startup (see "Model setup UI (B3)" below) and the image-recognition entry
+  (Open → Open from image) stays disabled until the download completes.
 - `curl -s http://127.0.0.1:9321/v2/health` reports `"status": "ok"` and has no
   `imago_worker` field.
 - Closing the window kills `indigo-server` (no orphan on the port).
@@ -144,8 +144,8 @@ downloader creates on demand.
   `GET /v2/models` answers `200` with `ready: false`,
   `manifest_present: false`, `total_bytes: 323987190`, both models
   `installed: false` with their `missing` lists and `download.state: "idle"`.
-  `/v2/info` answers `imago_versions: []`, so Recognize is disabled, while
-  Indigo operations still work.
+  `/v2/info` answers `imago_versions: []`, so the image-recognition entry
+  (Open → Open from image) is disabled, while Indigo operations still work.
 
   ```bash
   BASE=http://127.0.0.1:9321
@@ -247,8 +247,8 @@ CHEMISTRY_MODELS_DIR=$CLEAN task run
    block, no Hugging Face URL and no repeated license paragraph (attribution
    stays in `NOTICE` and the docs). **No download has started**:
    `GET /v2/models` reports `download.state: "idle"` and the log shows no
-   artifact request. The built-in **Recognize** control is disabled
-   (`/v2/info` advertises `[]`).
+   artifact request. Ketcher's image-recognition entry (**Open** dialog →
+   **Open from image**) is disabled (`/v2/info` advertises `[]`).
 2. **Later.** Click **Later** (and repeat after reopening with Escape): the
    dialog closes, no download starts, the app draws and runs Indigo operations,
    and the **Models** control (still visible because the install is not ready)
@@ -263,7 +263,8 @@ CHEMISTRY_MODELS_DIR=$CLEAN task run
    `323987190` and `$CLEAN/manifest.json` exists. The **Models** control
    disappears from the toolbar as soon as the ready status is observed (ready,
    no update, no verify repair); the open dialog is not force-closed and stays
-   until **Later**. **Recognize is enabled without a restart**: the canvas is
+   until **Later**. **Image recognition is enabled without a restart**
+   (Open → Open from image): the canvas is
    not reloaded, the structure drawn in step 2 is still there, and `Ctrl+Z`
    still undoes into the pre-download history (the editor was not remounted;
    Ketcher's option store was updated in place). `jq .imago_versions` on
@@ -316,8 +317,7 @@ CHEMISTRY_MODELS_DIR=$CLEAN task run
    the control visible until a Verify report with `ok: true` or a completed
    download-style run whose status is healthy; an accepted `202` is not proof,
    and the dialog shows a muted note asking for Verify while the override is
-   armed. See "Recognize Molecule end
-   to end". A healthy ready install has no toolbar path to Verify once the
+   armed. See "Image recognition end to end (Open → Open from image)". A healthy ready install has no toolbar path to Verify once the
    dialog is closed; the backend verify/repair semantics stay covered by the
    sidecar suite.
 8. **Update label.** In the same temp root only, set `catalog_version` to `0` in
@@ -475,7 +475,8 @@ gated/manual smoke.
       editor paints and the **Models** control is present in the toolbar. It
       lists both families and sizes, shows `Not installed` and `idle`, and no
       artifact request is made; there is no **Licenses and source** block or
-      source URL. Recognize is disabled (`/v2/info` is `[]`).
+      source URL. Image recognition (Open → Open from image) is disabled
+      (`/v2/info` is `[]`).
       `$CLEAN_DATA/dev.spalax.zuro/` exists and `models/` is empty.
    2. **Later and reopen.** **Later** closes it; the app draws, runs Layout and
       saves a `.ket` file. **Models** reopens the same state and the dialog does
@@ -484,17 +485,18 @@ gated/manual smoke.
       polled in the dialog; at the end it is ready with 323,987,190 installed
       bytes and `$CLEAN_DATA/dev.spalax.zuro/models/manifest.json`,
       and the **Models** control disappears from the toolbar.
-      **Recognize enables without a restart**: the structure, selection and
-      undo history are intact (no remount). Use **Recognize Molecule** with
-      `caffeine.png`: the structure is inserted (the packaged models, runtime
-      and Indigo all ran).
+      **Image recognition enables without a restart** (Open → Open from image):
+      the structure, selection and undo history are intact (no remount). Use
+      Ketcher's native **Open** dialog → **Open from image** (which opens
+      **Import Structure from Image**) with `caffeine.png`: the structure is
+      inserted (the packaged models, runtime and Indigo all ran).
    4. **Document workflow.** Save, Save As, Open, New and an Export still work
       while the Models state changes; no native alert or second OS window
       appears for any setup step.
    5. **Restart with installed models.** Relaunch with the same `CLEAN_DATA`:
       no dialog auto-opens and no **Models** control appears (ready, no update,
-      no last verify repair); Recognize stays enabled. A second fresh
-      `CLEAN_DATA` repeats step 1.
+      no last verify repair); image recognition (Open → Open from image) stays
+      enabled. A second fresh `CLEAN_DATA` repeats step 1.
 
 5. **Windows CI smoke.** The `windows` job
    (`.github/actions/windows-build/action.yml`) runs the release sidecar with
@@ -552,10 +554,12 @@ Zuro, and the package/binary/desktop entry are named `zuro`.
 - `ldd src-tauri/lib/linux-x86_64/libindigo-renderer.so` resolves
   `libfontconfig.so.1` from the host (e.g. `/lib64/` on Fedora,
   `/usr/lib/x86_64-linux-gnu/` on Debian), not from the bundled directory.
-- Recognize Molecule is visible on every platform. With the models installed it
-  inserts a structure end to end (see below). On a clean install B3 gates the
-  capability: `/v2/info` advertises no `imago_versions`, so the control is
-  disabled until the model download completes.
+- Image recognition is reachable on every platform through Ketcher's native
+  **Open** dialog → **Open from image** (which opens **Import Structure from
+  Image**); there is no separate visible **Recognize Molecule** toolbar control.
+  With the models installed it inserts a structure end to end (see below). On a
+  clean install B3 gates the capability: `/v2/info` advertises no
+  `imago_versions`, so the entry is disabled until the model download completes.
 
 ### Image filter
 
@@ -667,20 +671,22 @@ gitignored and never bundled.
   below, and only when both model families' artifacts are installed: no OCSR or
   other inference fields, and the rest of its payload is unchanged.
 
-### Recognize Molecule end to end
+### Image recognition end to end (Ketcher Open → Open from image)
 
 Requires both model sets (`models/manifest.json`, the classifier file and the
 three OCSR artifacts) and a loadable ONNX Runtime. Without them `/v2/info`
-advertises `imago_versions: []` and Ketcher disables the control; the
+advertises `imago_versions: []` and Ketcher disables the image-recognition entry
+(Open → Open from image); the
 model-unavailable job path stays a sidecar contract, and the **Models** setup
-dialog (above) is the supported way to install the models and enable the
-control.
+dialog (above) is the supported way to install the models and enable the entry.
 
-- The toolbar shows **Recognize Molecule** and opens Ketcher's "Import
-  Structure from Image" dialog. The dialog does **not** show an "Imago version"
-  selector: `src/overrides.css` hides Ketcher's label because the local OCSR
-  model has no version choice. The capability list still enables the control,
-  and the optional version query remains accepted and ignored.
+- In Ketcher's native **Open** dialog choose **Open from image** (the file
+  drop); it opens Ketcher's **Import Structure from Image** dialog. There is no
+  separate visible **Recognize Molecule** toolbar control. The dialog does
+  **not** show an "Imago version" selector: `src/overrides.css` hides Ketcher's
+  label because the local OCSR model has no version choice. The capability list
+  enables this entry, and the optional version query remains accepted and
+  ignored.
 - Choose `src-tauri/sidecar/fixtures/caffeine.png` and confirm the preview. The
   dialog uploads, waits 300 ms and then polls every 500 ms until the job leaves
   `PENDING`; once it is `SUCCESS`, the dialog offers **Add to Canvas**. The
@@ -718,7 +724,7 @@ control.
   manifest-valid ready root whose artifacts are not loadable, checks the two
   repair paths: (a) a Verify `ok: false` → **Later** → reopen from **Models**
   still shows **Repair** with the control visible, and closing again leaves it
-  visible; (b) a Recognize attempt ends in the model-unavailable `FAILURE` body
+  visible; (b) an image-recognition attempt ends in the model-unavailable `FAILURE` body
   while `/v2/info` advertises the ids, and after the `ErrorDialog` is dismissed
   the **Models** control is visible and opens the dialog. That is the only
   way the attention override is exercised without corrupting a real install;
@@ -746,7 +752,8 @@ control.
   structure could not be read confidently and must not show a partial
   structure.
 - Models missing: on a clean root (or after renaming `models/`) `/v2/info`
-  returns `imago_versions: []`, the Recognize control is disabled, `/v2/health`
+  returns `imago_versions: []`, the image-recognition entry (Open → Open from
+  image) is disabled, `/v2/health`
   lists no model and Indigo keeps working. A direct `POST /v2/imago/uploads`
   still ends `FAILURE` with the model-unavailable message, but the UI cannot
   reach that path while the capability is absent.
@@ -1294,7 +1301,8 @@ gate, not a CI step:
    carry the multi-language `ketcher-react` build, not the English-only npm
    bundle.
 2. **Sidecar wiring after the switch.** With the language changed, draw a
-   structure, run Layout/Clean, Open and Export, and Recognize Molecule with
+   structure, run Layout/Clean, Open and Export, and image recognition
+   (Open → Open from image) with
    `src-tauri/sidecar/fixtures/caffeine.png`. All reach the sidecar; `/v2/info`
    still answers 1.49.0 and the API base is the bound port (no
    `127.0.0.1undefined`).
@@ -1302,8 +1310,9 @@ gate, not a CI step:
    root" and "Clean install (B3)") and confirm `/v2/info` reports 1.49.0 from the
    packaged libraries, with `imago_versions` following the installed models.
 4. **GUI contracts on 3.21.** Re-run the "Toolbar integration", "In-app dialog
-   styling", "Documents, autosave and recovery" and "Recognize Molecule end to
-   end" checklists on the 3.21 build. The unit contracts are green; the rendered
+   styling", "Documents, autosave and recovery" and "Image recognition end to
+   end (Open → Open from image)" checklists on the 3.21 build. The unit
+   contracts are green; the rendered
    toolbar, dialogs and recognition surface are not unit-tested.
 5. **Full harness.** `node scripts/harness.mjs --activity ACT-05` (the
    orchestrator runs it serially) and the full `node scripts/harness.mjs` with
@@ -1391,8 +1400,8 @@ Verify before closing (the gates and the user approval are described in
       Download with polling/progress, the
       Download/Resume/Repair/Update/Verify/Cancel/Retry
       labels, in-dialog offline/disk errors with no native alert, the dialog
-      without a license/source block, and Recognize enabling after ready
-      without a remount or canvas loss
+      without a license/source block, and image recognition (Open → Open from
+      image) enabling after ready without a remount or canvas loss
 - [ ] Clean install is verified: the packaged payloads carry no model weights
       and keep Indigo/ONNX Runtime, the AppImage sidecar serves the empty
       `/v2/models` + `/v2/info` contract and runs the real download/verify plus
@@ -1414,9 +1423,11 @@ Verify before closing (the gates and the user approval are described in
 - [ ] `/v2/imago/uploads` is the compatibility shim (POST returns `upload_id`,
       GET reports PENDING/SUCCESS/FAILURE, unknown id 404, TTL expiry covered),
       and no Imago worker, library or native binary is shipped
-- [ ] Recognize Molecule is visible, a model-gated image inserts a V2000
-      structure, and no-molecule/low-confidence/unsupported/model-unavailable
-      failures show friendly dialogs rather than raw JSON
+- [ ] Image recognition is reachable through Ketcher's native **Open** dialog
+      → **Open from image** (no separate visible **Recognize Molecule** toolbar
+      control), a model-gated image inserts a V2000 structure, and
+      no-molecule/low-confidence/unsupported/model-unavailable failures show
+      friendly dialogs rather than raw JSON
 - [ ] `scripts/fetch-onnxruntime.sh` is executable, checksummed and
       ShellCheck-clean
 - [ ] Save/Save As write `.ket` only; Export never changes path or format
@@ -1424,8 +1435,8 @@ Verify before closing (the gates and the user approval are described in
       dock), the native Save As entry is hidden through `buttons.save.hidden`,
       remaining library saves write through Tauri, and the `file-saver` alias is
       the only third-party override
-- [ ] Ketcher's built-in Recognize entry is not hidden and the Imago version
-      selector is hidden by `src/overrides.css`
+- [ ] Ketcher's built-in image-recognition entry (Open → Open from image) is
+      not hidden and the Imago version selector is hidden by `src/overrides.css`
 - [ ] New dialogs are in-app components with Ketcher tokens, `role="dialog"`,
       `aria-modal`, focus trap and Escape handling — no new Tauri native dialog
 - [ ] Vitest (`pnpm test`) and the harness block that runs it are green

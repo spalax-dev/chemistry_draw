@@ -3,7 +3,8 @@
  *
  * It owns everything the model surface needs beyond the base shell: the
  * `useModelSetup` lifecycle (status reads, download/verify/repair actions, the
- * Recognize capability sync), the Models toolbar control and its
+ * image-recognition capability sync for Ketcher's Open dialog → Open from image
+ * entry), the Models toolbar control and its
  * `CUSTOM_BUTTON_PRESSED` dispatch, the in-app editor-error reporting, and the
  * dialog-open mirror that keeps document shortcuts from firing behind the
  * Models dialog. Extracting it keeps `useAppShell` a composition root.

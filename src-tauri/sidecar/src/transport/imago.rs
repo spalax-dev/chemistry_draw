@@ -1,6 +1,7 @@
 //! Ketcher compatibility shim for the Imago upload/job protocol.
 //!
-//! Ketcher's built-in Recognize Molecule control hardcodes `POST
+//! Ketcher's built-in image-recognition entry (native Open dialog → Open from
+//! image, opening Import Structure from Image) hardcodes `POST
 //! {apiPath}imago/uploads` followed by `GET {apiPath}imago/uploads/:id`. The
 //! route names are Ketcher's, not ours: no Imago library, worker or job format
 //! is involved. The handler stores the raw image in the in-memory job store

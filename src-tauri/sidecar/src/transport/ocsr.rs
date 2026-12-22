@@ -28,7 +28,7 @@
 //! The model pair normally preloads on install/verify (ADR 0013, performance
 //! baseline and gate), so this route reuses an already-open pair. The lazy load
 //! below stays the fallback: a sidecar started against an existing install, or a
-//! preload that failed, still loads on the first Recognize instead of refusing
+//! preload that failed, still loads on the first recognition instead of refusing
 //! to serve.
 
 use axum::{

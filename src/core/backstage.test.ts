@@ -308,7 +308,8 @@ describe("backstage Settings pane removal", () => {
 /**
  * Ketcher's own settings button stays visible: the toolbar dialog is still the
  * settings surface (`docs/conventions.md` §6.5). The 1.x line hides only Save;
- * Recognize stays visible for the local OCSR flow.
+ * Ketcher's image-recognition entry (Open → Open from image) stays enabled for
+ * the local OCSR flow.
  */
 type ButtonEntry = { hidden?: boolean };
 
