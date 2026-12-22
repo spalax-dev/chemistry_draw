@@ -6,9 +6,9 @@ title Zuro (1.x line) — Containers
 Person(user, "Chemist, teacher or student", "Uses the editor, documents and recognition")
 
 System_Boundary(app, "Zuro desktop application (dev.spalax.zuro)") {
-  Container(webview, "Ketcher webview", "React 18, TypeScript, Vite 6, ketcher-react / ketcher-core 3.21", "Backstage, editor tabs, File menu, recent structures, document workflow, tab naming layers/curated index/descriptor/background scheduler/cache, in-app dialogs, model setup UI, Zuro tokens/About, local support diagnostics/feedback, own Search dialog with local-first results/cache/placement, error mapping")
+  Container(webview, "Ketcher webview", "React 18, TypeScript, Vite 6, ketcher-react / ketcher-core 3.21", "Backstage, editor tabs, File menu, recent structures, document workflow, tab naming layers/curated index/descriptor/background scheduler/cache, in-app dialogs, model setup UI, Zuro tokens/About, responsive shell/breakpoints/touch-safe-area/keyboard handling and minimal Ketcher CSS overrides, local support diagnostics/feedback, own Search dialog with local-first results/cache/placement, error mapping")
 
-  Container(host, "Tauri host", "Rust, Tauri v2", "Window lifecycle, first-run legacy app-data migration, free-port selection, sidecar spawn/supervision, environment, log forwarding, indigo_port, log_dir and support_info commands")
+  Container(host, "Tauri host", "Rust, Tauri v2", "Window lifecycle (default 1280x800, minimum 360x480), first-run legacy app-data migration, free-port selection, sidecar spawn/supervision, environment, log forwarding, indigo_port, log_dir and support_info commands")
 
   Container(sidecar, "indigo-server sidecar", "Rust, axum 0.7, tokio 1", "HTTP /v2 API: Indigo operations, ONNX filter, OCSR, model delivery, Ketcher job shim, PubChem search proxy, PubChem common-name lookup proxy with timeout/rate-limit/normalization, health")
 
@@ -63,6 +63,14 @@ note right of webview
   component descriptor, or Untitled; tooltip shows the layer and
   Save As suggests a sanitized filename. Naming is debounced and
   never blocks drawing or saving.
+  Responsive layout (ADR 0021): layout by viewport width (compact
+  <600, medium 600-1023, desktop >=1024, wide >=1440); below desktop
+  backstage single-pane + section nav, scrolling compact tabs, grid
+  loses columns, recent table stacks, dialogs near-full-screen with
+  scrollable body/sticky actions. Coarse pointer >=44px targets;
+  env(safe-area-inset-*) + viewport-fit=cover; visualViewport keeps
+  the focused field above the keyboard; Ketcher keeps its own
+  responsive toolbar with minimal app CSS overrides only.
 end note
 
 note right of sidecar
@@ -80,6 +88,8 @@ note right of host
   dev.spalax.ChemistryDraw recovery/tabs snapshots and the
   model store into dev.spalax.zuro. Non-destructive and
   idempotent; legacy data stays intact.
+  Responsive layout (ADR 0021) is webview-only; the host keeps
+  the default 1280x800 window and lowers the minimum to 360x480.
 end note
 
 LAYOUT_WITH_LEGEND()

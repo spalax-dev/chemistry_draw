@@ -487,8 +487,11 @@ contracts, and Playwright owns rendered flows.
   `<appDataDir>/search-cache.json` file; tab-naming fixtures cover curated local
   identities, canonical SMILES/gross-formula/component data,
   `POST /v2/names/pubchem` found/no-match/timeout/rate-limit/upstream-error/
-  offline responses and the mocked `<appDataDir>/naming-cache.json` file; no
-  fixture contains documents, images, file paths, logs or secrets. The suite
+  offline responses and the mocked `<appDataDir>/naming-cache.json` file;
+  responsive coverage fixture/project data holds the six reference viewports
+  (`360×640`, `640×360`, `768×1024`, `900×600`, `1280×800`, `1920×1080`) and
+  deterministic viewport/orientation/coarse-pointer emulation settings only.
+  No fixture contains documents, images, file paths, logs or secrets. The suite
   never downloads models, contacts Hugging Face, PubChem or GitHub, uploads
   diagnostics, launches a real sidecar or runs ONNX inference.
 - **Coverage:** file workflow (new/open/save/export and close guard), backstage
@@ -496,9 +499,12 @@ contracts, and Playwright owns rendered flows.
   support view (diagnostics copy/save, log location/files, recent errors and the
   prefilled GitHub feedback URL), Models dialog states, the recognition states
   above, the search toolbar/dialog (local-first, cached offline, online
-  fallback, disclosure, cache controls, errors and click-to-arm placement) and
-  tab naming (layers, layer tooltip, background naming, content-change debounce,
-  cached/offline behavior, multi-component descriptor and Save As suggestion).
+  fallback, disclosure, cache controls, errors and click-to-arm placement), tab
+  naming (layers, layer tooltip, background naming, content-change debounce,
+  cached/offline behavior, multi-component descriptor and Save As suggestion)
+  and the responsive viewport matrix at the six reference viewports (no
+  horizontal overflow, reflow, dialogs/Models, canvas, coarse-pointer targets
+  and orientation).
 - **CI vs manual:** Ubuntu CI installs Chromium explicitly and runs
   `pnpm test:e2e` without adding packaged-app or real-model checks.
   Packaged-app checks (installer, first-run, real sidecar, real model download/
@@ -506,10 +512,14 @@ contracts, and Playwright owns rendered flows.
   gated so heavier checks never slow every CI run. Windows and Linux VM
   validation is user-run manual validation with evidence recorded in
   `docs/harness/manual-checklist.md`; GitHub-hosted Windows CI already builds
-  the NSIS installer.
+  the NSIS installer. The viewport matrix projects run the same mocked boundary
+  at the six reference viewports with deterministic viewport, orientation and
+  coarse-pointer/touch emulation helpers.
 - **Determinism:** use locator conditions and assertion polling, never arbitrary
-  sleeps; no test depends on the developer's machine, network or time of day.
-  Update the mocks and fixtures in the same activity as any contract they mirror.
+  sleeps; each project/test fixes its viewport from the reference matrix (the
+  default `1280×800` coverage stays); no test depends on the developer's
+  machine, network or time of day. Update the mocks and fixtures in the same
+  activity as any contract they mirror.
 
 ### 5.4 Support diagnostics and feedback tests
 
@@ -628,6 +638,68 @@ US-005's frontend coverage mirrors `docs/testing.md` §6.8 and
   lookup failure, blocking drawing/saving/switching on naming, adding inline
   rename/candidate cycling or changing the Save As sanitizer/`.ket` suggestion
   must each fail a test.
+
+### 5.7 Responsive layout, breakpoints and viewport matrix
+
+US-006's coverage mirrors `docs/testing.md` §6.9 and
+`docs/planning/contracts.md` §5.3 (ADR 0021). It splits into policy and
+source/CSS contract tests, the Playwright viewport matrix and manual
+real-device entries. No automated test needs a real device, OS keyboard, notch
+or pixel screenshot as its only assertion.
+
+- **Policy contract tests (`scripts/lib/*.test.mjs`, ACT-02).** Read the real
+  `playwright.config.ts`, `e2e/support/` and policy helpers and pin the six
+  reference viewports (`360×640`, `640×360`, `768×1024`, `900×600`, `1280×800`,
+  `1920×1080`), the breakpoint values (`<600` compact, `600–1023` medium,
+  `>=1024` desktop, `>=1440` wide), the preserved `1280×800` default
+  project/coverage and deterministic viewport/orientation/coarse-pointer
+  emulation helpers. Removing a reference viewport, changing a breakpoint,
+  dropping coarse-pointer emulation/no-overflow assertion or skipping the
+  `1280×800` matrix entry must fail a policy test.
+- **Vitest/CSS and source contracts (ACT-03).** Colocated tests under
+  `src/ui/`/`src/app/` assert the real breakpoint tokens/CSS and config files:
+  `src-tauri/tauri.conf.json` keeps default `1280×800` and sets
+  `minWidth: 360`/`minHeight: 480`; `index.html` carries
+  `width=device-width, initial-scale=1.0, viewport-fit=cover`; CSS pins
+  below-desktop backstage single pane + selectable section nav, horizontal
+  scrolling compact tab strip without wrap/clipping, template grid column
+  collapse (single column compact), stacked recent structures rows/cards,
+  near-full-screen dialogs including Models with scrollable body and sticky
+  actions, `>=44×44` CSS px `(pointer: coarse)` targets and mobile input
+  behavior, `env(safe-area-inset-*)` padding and visualViewport/focus keyboard
+  handling; the app-CSS-only Ketcher override boundary preserves every tool
+  and adds no own/forked compact toolbar or Ketcher patch. Vitest still renders
+  no React and mocks no Tauri; these are source/CSS contracts over the real
+  files.
+- **Playwright viewport matrix (`e2e/responsive.spec.ts`, ACT-04).** With the
+  mocked Tauri/sidecar boundary and deterministic context options covering
+  viewport size, orientation and coarse-pointer/touch emulation, run the key
+  flows at all six reference viewports: no page horizontal overflow
+  (`scrollWidth` fits the viewport) and no clipped controls; controls visible
+  and reachable; backstage single pane with working section nav; tab strip
+  scrolls horizontally with all tabs reachable; template grid loses columns;
+  recent table is stacked rows/cards; dialogs and Models are usable with
+  scrollable body and sticky actions; the canvas keeps a usable size and all
+  tools remain reachable; coarse-pointer targets measure at least `44px`; both
+  `360×640` and `640×360` orientations work. Existing `1280×800` specs stay
+  green and desktop behavior is unchanged. Tests use locator conditions and
+  assertion polling, never arbitrary sleeps, and do not try to emulate a real
+  OS soft keyboard (assert focus/scroll handling and viewport CSS; the real
+  keyboard is manual).
+- **Manual checklist (ACT-04, `docs/harness/manual-checklist.md`).** Add
+  evidence entries for real phone/tablet/desktop WebViews at the reference
+  sizes (including the `360×480` minimum window), portrait/landscape, touch
+  target reachability, notches/safe areas, a real on-screen keyboard not
+  covering the focused field, and unchanged desktop `1280×800` drawing and
+  performance.
+- **Mutation rule:** changing a breakpoint, raising the window minimum above
+  `360×480`, dropping the `1280×800` default/viewport coverage, removing
+  `viewport-fit=cover` or `env(safe-area-inset-*)`, wrapping/clipping the tab
+  strip, hiding a Ketcher tool or adding an own compact toolbar/patch, leaving
+  a dialog fixed-size/clipped on compact, dropping `44px` coarse-pointer
+  targets, remounting/resetting the editor on resize/orientation or leaving
+  horizontal overflow at a reference viewport must each fail a test or manual
+  check. Production code must not gain test-only responsive branches.
 
 ---
 

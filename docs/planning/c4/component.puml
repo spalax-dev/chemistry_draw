@@ -72,6 +72,9 @@ note right of sidecar
   identity with 5 s timeout, rate limit and no-match = 200 null.
   No other layer calls PubChem or logs queries/identities/names/
   structures.
+  Responsive layout (ADR 0021) changes no sidecar route, service or
+  contract: breakpoints, coarse-pointer targets, safe areas,
+  keyboard focus and Ketcher CSS overrides live in the webview.
 end note
 
 LAYOUT_WITH_LEGEND()

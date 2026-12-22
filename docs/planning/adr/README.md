@@ -38,6 +38,7 @@
 | [0018](0018-privacy-safe-support-diagnostics.md)   | Privacy-safe support diagnostics, feedback and logging    | accepted                   | 2026-12-21 |
 | [0019](0019-local-first-molecule-search.md)        | Local-first molecule search, PubChem proxy and placement  | accepted                   | 2026-12-21 |
 | [0020](0020-tab-naming.md)                         | Tab naming from canvas content with local/online names    | accepted                   | 2026-12-22 |
+| [0021](0021-responsive-layout.md)                  | Responsive layout for phone, tablet and desktop viewports | accepted                   | 2026-12-22 |
 
 ADRs 0002–0007 were reconstructed from the code, the manifests and the existing
 documentation on 2026-11-21. Their dates record the reconstruction, not the
