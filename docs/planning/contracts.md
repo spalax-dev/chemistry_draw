@@ -8,10 +8,12 @@
 > **Reconstructed from the code and the existing docs on 2026-11-21.** Updated
 > for the US-01 port of the `main` 0.1.8 backstage/file workflow (ADR 0009) and
 > for the US-002 Zuro identity contract (ADR 0016), for the US-001 Playwright
-> test boundary (ADR 0017) and for the US-003 privacy-safe support diagnostics,
-> feedback and structured logging contract (ADR 0018); the sidecar and model
-> contracts are unchanged apart from the identity migration, storage keys and
-> the support command/log privacy rules.
+> test boundary (ADR 0017), for the US-003 privacy-safe support diagnostics,
+> feedback and structured logging contract (ADR 0018) and for the US-004
+> local-first molecule search, PubChem proxy, cache and placement contract
+> (ADR 0019); the sidecar and model contracts are unchanged apart from the
+> identity migration, storage keys, the support command/log privacy rules and
+> the additive `/v2/search/pubchem` route.
 >
 > Sources: `docs/architecture.md` §5 (backstage, tabs, documents), §6 (API
 > surface), §7 (ONNX and models), §8–§9 (native libraries and packaging) and §10
@@ -42,6 +44,9 @@
 | Support diagnostics summary | Webview support snapshot builder | Backstage About support view; saved JSON | In-memory JSON (`schema_version: 1`), saved/copied manually                     | ADR 0018            |
 | Feedback issue link         | Webview feedback URL builder     | System browser (GitHub)                  | HTTPS URL opened by the user; no app network or backend                         | ADR 0018            |
 | Structured log events       | Host, sidecar and frontend       | Rotating log file; support flow          | Tagged `key=value` text lines in `<appDataDir>/logs/zuro.log`                   | ADR 0018            |
+| Molecule search proxy       | `indigo-server`                  | Search dialog (webview)                  | `POST /v2/search/pubchem` on `127.0.0.1:<port>`                                 | ADR 0019            |
+| Search result cache         | Webview cache adapter            | Search dialog; offline/repeat lookup     | `<appDataDir>/search-cache.json` (schema 1)                                     | ADR 0019            |
+| Search dialog and placement | Search UI + placement adapter    | User; active Ketcher editor              | Toolbar `zuro:search` dialog + Ketcher `template` tool                          | ADR 0019            |
 
 A contract without a consumer is not a contract; delete it.
 
@@ -59,10 +64,15 @@ A contract without a consumer is not a contract; delete it.
 - **Error envelope:** every `AppError` is `{ "error": "<actionable message>" }`
   with one of `400`, `404`, `409`, `422`, `500`, `503`. The `413` from axum's
   `DefaultBodyLimit` is the documented exception: its body is plain text
-  (`Failed to buffer the request body`), not JSON.
+  (`Failed to buffer the request body`), not JSON. The additive
+  `POST /v2/search/pubchem` route keeps the envelope and adds `code` and
+  `retry_after_seconds` fields; it may also answer `429` for its own rate limit
+  (§3.7). Existing routes and statuses are unchanged.
 - **Idempotency:** `GET` routes are read-only. `POST /v2/models/download` is
   idempotent in the artifact sense; model operations and download runs are not
-  otherwise retryable without a new request.
+  otherwise retryable without a new request. `POST /v2/search/pubchem` is a
+  read-only proxy lookup: it mutates no document or cache state and repeated
+  queries may be rate-limited (§3.7).
 - **Versioning:** the `/v2` prefix is the contract generation. Additive fields and
   new routes are allowed; removing or renaming a field is breaking and needs a new
   version plus an ADR.
@@ -325,6 +335,99 @@ mismatch is `corrupt`, with `expected_sha256` and `actual_sha256` when a hash wa
 computed. `ok` is true only when every artifact is present and matches; `repair`
 is `null` then. Verification is read-only; the download route is the repair path.
 
+### 3.7 Molecule search proxy (ADR 0019)
+
+`POST /v2/search/pubchem` is the single sidecar route for online molecule name
+search. It is additive: existing Indigo, filter, OCSR, model and compatibility
+routes keep their shapes and failure modes. The sidecar owns the network
+client, headers, timeout, rate limit and response normalization; the webview
+never calls PubChem directly.
+
+Request body (the only accepted field is `query`):
+
+```json
+{ "query": "aspirin" }
+```
+
+- `query` is a required string. It is trimmed before validation and use; it
+  must be 1–256 Unicode characters. Empty, whitespace-only, non-string,
+  missing or over-long input is `400` with the envelope below
+  (`code: "invalid_query"`). Other fields in the request body are ignored and
+  never forwarded.
+- **Upstream:** the sidecar sends only the trimmed query text to PubChem's
+  public PUG REST API over HTTPS at `https://pubchem.ncbi.nlm.nih.gov/rest/pug/`
+  (name lookup then property lookup for the returned CIDs; at most one search
+  logical operation per request), with a fixed `User-Agent: Zuro/<version>`
+  and `Accept: application/json`, no cookies, no credentials and no redirects
+  away from the PubChem host. Documents, images, logs, canvas state, tab
+  names/paths and secrets are never sent.
+- **Bounds:** **5 s total** timeout across the upstream exchange; **10**
+  normalized results maximum; records without a non-empty SMILES are dropped.
+  No PubChem match (or an upstream "no result" response) is
+  `200 { "results": [] }`, not an error.
+- **Rate limit:** at most one upstream search is in flight per sidecar process
+  and at least **1 s** separates upstream starts. A request arriving while one
+  is in flight or inside the cooldown answers `429` without making an upstream
+  request, with `retry_after_seconds` rounded up to the remaining wait.
+  An upstream `429` maps to `429` with `Retry-After` parsed in seconds
+  (clamped to `0..60`, default `5` when missing/invalid). The window is
+  in-memory; a sidecar restart clears it.
+- **Normalization:** each result has exactly these fields (unknown future
+  fields are additive; consumers ignore them):
+
+```json
+{
+  "results": [
+    {
+      "source": "pubchem",
+      "id": "2244",
+      "name": "Aspirin",
+      "aliases": ["acetylsalicylic acid"],
+      "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+      "inchikey": "BSYNRYMUTXBXSQ-UHFFFAOYSA-N",
+      "identity": "inchikey:BSYNRYMUTXBXSQ-UHFFFAOYSA-N",
+      "molecular_formula": "C9H8O4",
+      "molecular_weight": 180.16,
+      "iupac_name": "2-acetyloxybenzoic acid"
+    }
+  ]
+}
+```
+
+- `source` is `"pubchem"`; `id` is the PubChem CID as a decimal string;
+  `name` is the PubChem title, falling back to IUPAC name and then
+  `PubChem CID <id>`; `smiles` is the isomeric SMILES when present, else
+  canonical SMILES (required non-empty); `aliases` is a string array (may be
+  `[]`) carrying source synonyms/IUPAC variations.
+- `molecular_formula`, `molecular_weight` (number) and `iupac_name` are
+  `null` when absent; `inchikey` is a 27-character InChIKey (or `null` when
+  not derivable through Indigo). `identity` is
+  `inchikey:<UPPER-CASE InChIKey>` when an InChIKey is derivable through
+  Indigo, otherwise `pubchem:<id>`. The sidecar deduplicates response results
+  by `identity`, keeping the first occurrence, and never invents chemistry.
+- **Errors:** the standard `{ "error": "..." }` envelope gains two additive
+  fields on this route: `code` and `retry_after_seconds` (non-negative integer
+  or `null`). `error` is actionable, never contains the query, raw upstream
+  body, complete upstream URL or structure text.
+
+| Condition                                                 | HTTP | `code`           | `retry_after_seconds`        |
+| --------------------------------------------------------- | ---- | ---------------- | ---------------------------- |
+| Missing/empty/too-long/non-string `query`, malformed JSON | 400  | `invalid_query`  | `null`                       |
+| Sidecar in-flight/cooldown limit or upstream HTTP 429     | 429  | `rate_limited`   | remaining wait / parsed hint |
+| 5 s total upstream timeout                                | 503  | `timeout`        | `null`                       |
+| Offline, DNS, connection refused, TLS or unreachable host | 503  | `unavailable`    | `null`                       |
+| Upstream 5xx, malformed or unusable upstream body         | 503  | `upstream_error` | `null`                       |
+
+- **Logging/privacy:** search failures log a structured event without the
+  query, upstream URL or raw structure, with stable fields
+  `event=search_failed`, `code=<code>` and `upstream_status=<status>`.
+  Successful searches never log queries or result structures. No secrets,
+  image bytes or document content enter the search path or logs.
+- **Fixture contract:** e2e mocks and sidecar tests supply deterministic
+  results and each normalized error code; automated tests never contact
+  PubChem or any real host. A contract change to this route updates the mock
+  fixture and tests in the same activity (§6.5).
+
 ## 4. Model catalog and manifest
 
 ### 4.1 Catalog
@@ -531,6 +634,167 @@ ADR 0009. The rules that must not be broken are:
   autosave, restore or close guard; Open/Import cannot pick a file; Save/Export
   download; the recent list still uses `localStorage`.
 
+### 5.1 Molecule search, cache and canvas placement (ADR 0019)
+
+The Search dialog is the one entry point for local-first molecule lookup and
+placement. It is additive to the editor: it never creates or switches tabs,
+never saves and never replaces the canvas content.
+
+#### 5.1.1 Local-first stages and matching
+
+- The query is trimmed; an empty query yields an empty result list and no
+  cache read, no sidecar request and no network call.
+- **Stage 1, local Structure Library:** match case-insensitively against each
+  entry's display `name` and `aliases` (local library aliases come from the
+  entry's display name/abbreviation and any declared alias). A match is an
+  exact normalized name/alias or a free-text substring of one. Usable results
+  carry a non-empty `ket`.
+- **Stage 2, local cache:** only if Stage 1 has no usable match, match the same
+  query case-insensitively against cached `name`, `aliases`, `iupac_name` and
+  the stored query aliases. Usable results carry a non-empty `smiles`.
+- **Stage 3, PubChem fallback:** only if Stage 2 has no usable match, call
+  `POST /v2/search/pubchem` with `{ "query": "<trimmed>" }` (§3.7). The first
+  stage with usable results is shown; the later stages are skipped. Local
+  stages work with no network and with the sidecar unavailable.
+- Normalized frontend result (fields match the wire/cache JSON to keep one
+  schema; UI labels derive from `source` and `cached`):
+
+```ts
+type SearchSource = "library" | "pubchem";
+type SearchCacheBucket = "recent" | "starred";
+
+interface SearchResult {
+  source: SearchSource;
+  id: string;
+  name: string;
+  aliases: string[];
+  smiles: string | null;
+  ket: string | null;
+  inchikey: string | null;
+  identity: string;
+  molecular_formula: string | null;
+  molecular_weight: number | null;
+  iupac_name: string | null;
+  cached: boolean;
+  cache_bucket: SearchCacheBucket | null;
+  starred: boolean;
+}
+```
+
+- **Identity and merge:** identity is `inchikey:<UPPER-CASE InChIKey>` when an
+  InChIKey is derivable through Indigo, otherwise `<source>:<id>`
+  (`library:<slug>`, `pubchem:<cid>`). Merging is deterministic and
+  non-mutating: dedupe candidates by `identity`, keep the first occurrence
+  with precedence `library` > cache `starred` > cache `recent` > live
+  `pubchem`, fill missing metadata from later duplicates and preserve first
+  occurrence order. Results are capped at **10** per displayed stage.
+
+#### 5.1.2 Search cache file
+
+- **Path:** `<appDataDir>/search-cache.json` under the `dev.spalax.zuro`
+  app-data directory. No new Tauri command, capability or fs scope is needed
+  (`$APPDATA/**` already covers it).
+- **Schema version 1** (UTF-8, app-owned JSON):
+
+```json
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-21T12:34:56.000Z",
+  "recent": [
+    {
+      "source": "pubchem",
+      "id": "2244",
+      "name": "Aspirin",
+      "aliases": ["acetylsalicylic acid", "aspirin"],
+      "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+      "inchikey": "BSYNRYMUTXBXSQ-UHFFFAOYSA-N",
+      "identity": "inchikey:BSYNRYMUTXBXSQ-UHFFFAOYSA-N",
+      "molecular_formula": "C9H8O4",
+      "molecular_weight": 180.16,
+      "iupac_name": "2-acetyloxybenzoic acid",
+      "cached_at": "2026-12-21T12:34:56.000Z"
+    }
+  ],
+  "starred": []
+}
+```
+
+- `recent` holds at most **20** entries and `starred` at most **50** entries;
+  each entry is a normalized online result plus ISO-8601 UTC `cached_at`
+  (no `ket`, `cached`, `cache_bucket` or `starred` fields are stored inside
+  entries). Lists are newest/starred first, deduplicated by `identity`.
+- `aliases` of a cached entry include the trimmed query that retrieved it so
+  repeated offline queries match. Entries are capped (at most 8 aliases of
+  256 chars each, 256-char name/alias, 4096-char SMILES, 512-char IUPAC
+  name, 27-char InChIKey, 64-char formula); the whole serialized file stays
+  at or below **524,288 bytes** and lists are trimmed oldest-first if
+  needed.
+- A placed PubChem result updates `recent` (moves/inserts to front, sets
+  `cached_at`, trims to 20). Starring adds/updates `starred` (trims to 50);
+  unstarring removes only from `starred`; recent placement records remain.
+  **Clear** empties both lists and persists the empty schema version 1 file.
+  Cache search merges recent + starred with starred precedence.
+- Reads validate `schema_version: 1` and each field; a missing, malformed,
+  oversized or unreadable file yields an empty cache (never guessed, never
+  blocks). Writes are atomic (temporary file then rename) and failure is
+  logged (scrubbed) and non-fatal, leaving an in-memory session cache. The
+  cache is not migrated from legacy `dev.spalax.ChemistryDraw` data and
+  contains no documents, images, logs or secrets.
+- Bounds/constants are contract values:
+  `SEARCH_QUERY_MAX_CHARS = 256`, `SEARCH_MAX_RESULTS = 10`,
+  `SEARCH_CACHE_MAX_RECENT = 20`, `SEARCH_CACHE_MAX_STARRED = 50`,
+  `SEARCH_CACHE_MAX_BYTES = 524288`.
+
+#### 5.1.3 Dialog, toolbar entry and disclosure
+
+- **Toolbar button:** one custom editor toolbar entry with id `zuro:search`,
+  title/aria-label **Search**, beside the existing Save/New/Export/Models
+  controls. It is not added to the File menu or the backstage rail. Opening
+  the search dialog cancels any armed template tool first; closing it does
+  not save, switch tabs or call `setMolecule`.
+- **Dialog:** app-owned in-app `Dialog`, `role="dialog"` accessible name
+  **Search molecules**, with a query input (accessible name **Search query**),
+  a result list, **Clear cache**, close control and `Escape` handling. While
+  open it counts as an app dialog: document shortcuts are skipped and the
+  editor keeps its content. Empty query shows an empty state and no requests.
+- **Result card:** structure preview (existing Indigo render path; deterministic
+  placeholder on preview failure), result `name`, source label (**Local
+  library** / **PubChem** / **Cached PubChem**), normalized metadata when
+  present (molecular formula, molecular weight, IUPAC name), a choose/Place
+  action, and for online/cached results a **Star**/**Unstar** control. Preview
+  failure never removes a usable result.
+- **Persistent disclosure:** always visible in the dialog: only the trimmed
+  query text is sent to PubChem when no local match exists; documents, images,
+  logs and secrets never leave the app. **First-use notice:** shown once in a
+  non-blocking inline notice with a dismiss control on the first dialog open;
+  seen state is stored in `localStorage["zuro.search.notice"] = "seen"` with
+  an in-memory fallback when storage fails. It never blocks typing, local
+  search or closing.
+- **Errors:** timeout, rate-limited (show retry hint when present),
+  unavailable/offline and upstream failure render as an in-dialog
+  `role="alert"` banner; the input stays usable, local library search still
+  works and no native dialog or modal block appears. The client aborts at
+  **6000 ms** (`SEARCH_CLIENT_TIMEOUT_MS = 6000`) as a safety net beyond the
+  sidecar's 5 s bound and maps the sidecar `code` to the banner. Search logs
+  never include the query or resulting structures.
+
+#### 5.1.4 Click-to-arm canvas placement
+
+- Choosing a result closes the Search dialog and arms the result via
+  Ketcher's `template` tool exactly like a Structure Library template
+  selection: the structure follows the pointer and places on the next canvas
+  click. Library results use their `ket`; online results convert `smiles` to a
+  structure/KET through the existing Indigo convert route before arming.
+- Placement targets the **current active tab/canvas only**: no new tab, no new
+  document, no path change and no `setMolecule` document reload. The placed
+  structure is editable drawn content: selection, move, edit and undo/redo
+  work, and the active tab becomes dirty through the normal editor change
+  event.
+- `Escape` or opening the backstage cancels an armed result tool without
+  changing the document. Conversion, arming or placement failure is reported
+  through the existing in-app error surface and leaves tabs, paths, document
+  content and undo history unchanged.
+
 ## 6. Host contracts
 
 ### 6.1 Tauri commands
@@ -610,14 +874,22 @@ app, a real sidecar, the user's filesystem or the network.
   deterministic `support_info`/`log_dir` (log directory and base file names, no
   log contents), `/v2/info`/`/v2/health`/`/v2/models` snapshots and opener
   recording for the feedback URL; no fixture contains secrets, images,
-  documents or raw document content. Automated tests never download models,
-  contact Hugging Face or GitHub, upload diagnostics or run ONNX inference.
+  documents or raw document content. Search fixtures cover
+  `POST /v2/search/pubchem` normalized results, empty results, timeout,
+  rate-limit (`429` with `retry_after_seconds`), upstream error and
+  offline/abort, plus the mocked app-data cache file; search responses carry
+  only normalized public molecule fields and error codes, and the mocked Tauri
+  fs boundary records cache reads/writes. Automated tests never download
+  models, contact Hugging Face, PubChem or GitHub, upload diagnostics or run
+  ONNX inference.
 - **Drift rule:** when a contract in §3 or §6 changes, the affected e2e mock and
   fixture change in the same activity. The real boundary remains covered by the
   sidecar suite, packaging contract tests and the manual/packaged checks.
 - **Scope split:** the file workflow, backstage, Models dialog, the support
   About view (diagnostics copy/save, log location/files, recent errors and the
-  feedback prefilled URL) and the recognition states above are automated.
+  feedback prefilled URL), the search toolbar/dialog (local-first, cached
+  offline, online fallback, disclosure, cache controls, errors and
+  click-to-arm placement) and the recognition states above are automated.
   Packaged-app checks (installer, first-run, real sidecar, real model
   download/verify/repair/recognition, uninstall) and one real-model smoke stay
   manual or gated; Windows and Linux VM validation is user-run with evidence in
@@ -871,6 +1143,16 @@ ADR.
   `src-tauri/src/support.rs`, the sidecar observability helper, their suites
   and the Playwright support fixtures. A change to the excluded-data or
   manual-attachment rule needs a new ADR/schema version.
+- **Molecule search, cache and placement (ADR 0019):** owned by the search
+  contract; a change is reviewed against the sidecar
+  `transport/search.rs`/`service/search*.rs` and `tests/search.rs`, the pure
+  `src/core/search*.ts` modules and their Vitest suites,
+  `src/services/search*.ts`/`src/services/ketcherOptions.ts`, the search UI/
+  controller (`src/ui/SearchDialog.tsx`, `src/controllers/searchController.ts`,
+  `src/app` wiring), the cache schema in `<appDataDir>/search-cache.json`, the
+  `e2e/support/` search fixtures and `e2e/search.spec.ts`. Changing a field,
+  error code, cache schema/limits, disclosure text rule, identity precedence
+  or the no-new-tab placement contract needs a new ADR or schema version.
 
 ## 9. Open questions
 

@@ -6,9 +6,10 @@
 > **Reconstructed from the working tree on 2026-11-21** (branch `develop`).
 > Updated with the US-01 backstage/file-workflow and 0.1.8 baseline targets
 > (ADR 0009), the US-002 Zuro identity sources (ADR 0016), the US-001
-> Playwright test layout (ADR 0017) and the US-003 support diagnostics,
-> feedback and observability homes (ADR 0018). Paths are relative to the
-> repository root.
+> Playwright test layout (ADR 0017), the US-003 support diagnostics,
+> feedback and observability homes (ADR 0018) and the US-004 local-first
+> molecule search, cache and placement homes (ADR 0019). Paths are relative to
+> the repository root.
 
 ## 1. Tree
 
@@ -41,28 +42,37 @@
 │   └── raphael.min.js
 ├── src/                          frontend source and colocated tests
 │   ├── app/                      App.tsx composition, hooks and shell integration
-│   ├── controllers/              backstage, close, editor lifecycle, file, save, tab controllers
+│   │   └── hooks/                useSearch (dialog/search wiring), library, recents, support
+│   ├── controllers/              backstage, close, editor lifecycle, file, save, tab, search controllers
 │   ├── core/                     pure helpers and source contracts
 │   │   ├── diagnostics.ts        diagnostics summary/redaction and recent-error buffer
 │   │   ├── feedback.ts           prefilled GitHub issue URL builder
+│   │   ├── search.ts             normalized results, local library index, staged lookup, identity merge
+│   │   ├── searchIdentity.ts     canonical InChIKey identity and source:id fallback
+│   │   ├── searchCache.ts        cache schema/bounds, recent/starred/clear helpers
 │   │   └── ...                   tabs, document, autosave, recent list, backstage, library, errors
 │   ├── services/                 thin Tauri/HTTP/log adapters
 │   │   ├── logging.ts            console/error forwarding + recent-error capture
 │   │   ├── support.ts            host/sidecar/opener support adapter
+│   │   ├── searchClient.ts       POST /v2/search/pubchem client with timeout/error mapping
+│   │   ├── searchCacheStore.ts   <appDataDir>/search-cache.json Tauri fs adapter
+│   │   ├── searchPlacement.ts    result structure conversion + template arming seam
 │   │   └── ...                   indigoApi, modelSetup, tabStore, previewCache, ketcherOptions
 │   ├── main.tsx
 │   ├── ui/                       presentational components and tokens
 │   │   ├── tokens.ts             Zuro Ultramar palette, including accent/success
 │   │   ├── paletteCss.ts         token-derived CSS variables injected at runtime
+│   │   ├── SearchDialog.tsx      own Search dialog, disclosure, results, cache controls
+│   │   ├── search/               result card, preview, first-use notice, alerts
 │   │   ├── tabs/                 TabStrip and HomeButton
 │   │   ├── menu/                 FileMenu popup and keyboard
 │   │   ├── dialogs/              Dialog, document dialogs, ModelSetupDialog
 │   │   ├── backstage/            Welcome/Open/Models/About (+ SupportSection), cards, table
-│   │   └── ...                   editorButtons, toolbarIcons, toolbar hooks
+│   │   └── ...                   editorButtons, toolbarIcons (+ zuro:search), toolbar hooks
 │   └── *.test.ts                 Vitest suites, colocated with their module
 ├── e2e/                          Playwright UI integration tests (Vite dev server)
-│   ├── support/                  mocked Tauri IPC and sidecar /v2 fixtures (support_info/log_dir)
-│   └── *.spec.ts                 file workflow, backstage, Models, recognition, support
+│   ├── support/                  mocked Tauri IPC, /v2 fixtures and search cache/result helpers
+│   └── *.spec.ts                 file workflow, backstage, models dialog, recognition, support, search
 ├── src-tauri/
 │   ├── src/
 │   │   ├── main.rs               binary entry
@@ -80,12 +90,12 @@
 │   │       ├── error.rs          AppError → HTTP status
 │   │       ├── observability.rs  structured log event fields and scrub helper
 │   │       ├── state.rs          shared port, model root, job store
-│   │       ├── transport/        axum handlers per domain
-│   │       ├── service/          indigo_ops, recognition, jobs, ml/
+│   │       ├── transport/        axum handlers per domain (+ search.rs)
+│   │       ├── service/          indigo_ops, recognition, jobs, search, search_identity, types
 │   │       ├── service/ml/       runtime, registry, catalog, download,
 │   │       │                     preprocessing, classifier, OCSR, paths
 │   │       ├── ffi/              extern "C" Indigo bindings
-│   │       └── tests/            one module per sidecar domain (support.rs for logs)
+│   │       └── tests/            one module per sidecar domain (support.rs, search.rs)
 │   ├── capabilities/
 │   │   └── default.json          the webview's only permission source
 │   ├── icons/                    Trazo icon set (PNG sizes, ico, icns, Windows logos)
@@ -118,8 +128,8 @@
 │       ├── structure.md
 │       ├── contracts.md
 │       ├── c4/                   context, container, component
-│       ├── sequences/            recognition, model setup, backstage/file workflow, support diagnostics
-│       └── adr/                  decisions 0001-0018
+│       ├── sequences/            recognition, model setup, backstage/file workflow, support, molecule search
+│       └── adr/                  decisions 0001-0019
 ├── .harness/scripts/             harness engine, lib, spec, bootstrap, CLIs
 ├── scripts/                      packaging, native-lib tooling
 │   ├── docsgen.sh                TypeDoc + rustdoc
@@ -146,15 +156,19 @@
 | Folder                              | Holds                                                                                                           | Does not hold                                    |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `src/`                              | React/Ketcher integration, pure helpers (`core/`), thin adapters (`services/`), in-app dialogs, colocated tests | native calls, Node-only APIs, a second test tree |
+| `src/core/`                         | Pure search index/identity/merge/cache/disclosure helpers, template library, diagnostics and other pure models  | Tauri, HTTP, DOM or React rendering              |
+| `src/services/`                     | Thin adapters including sidecar search client, app-data search-cache file and placement/Ketcher seams           | business rules or React components               |
+| `src/controllers/`                  | Command controllers including search dialog orchestration and placement state                                   | Tauri or network I/O inline                      |
+| `src/ui/`                           | Presentational shell plus `SearchDialog` and search result cards; search toolbar glyph                          | direct fetch, fs or cache logic                  |
 | `src-tauri/src/`                    | Tauri host: lifecycle, commands, support info, log wiring                                                       | cheminformatics or inference                     |
 | `src-tauri/tests/`                  | Host integration tests for pure host helpers and lifecycle logic                                                | UI code, sidecar HTTP tests                      |
 | `src-tauri/sidecar/`                | the whole HTTP service and its ML/native layers                                                                 | UI code, packaging scripts                       |
-| `src-tauri/sidecar/src/transport/`  | HTTP parsing, media-type and body-cap validation, status codes                                                  | business logic, direct FFI                       |
-| `src-tauri/sidecar/src/service/`    | orchestration, domain errors, the job store                                                                     | HTTP types                                       |
+| `src-tauri/sidecar/src/transport/`  | HTTP parsing, media-type/body-cap/query validation, status codes (including `search.rs`)                        | business logic, direct FFI                       |
+| `src-tauri/sidecar/src/service/`    | orchestration, domain errors, the job store, `search` PubChem client/identity helper                            | HTTP types                                       |
 | `src-tauri/sidecar/src/service/ml/` | ONNX sessions, registry, catalog, downloader, preprocessing                                                     | HTTP handlers, `unsafe`                          |
 | `src-tauri/sidecar/src/ffi/`        | `extern "C"` bindings, the only `unsafe` code                                                                   | HTTP or ML logic                                 |
-| `src-tauri/sidecar/src/tests/`      | sidecar integration tests, one module per domain                                                                | fixtures outside `fixtures/`                     |
-| `e2e/`                              | Playwright UI integration specs and mocked boundary support (ADR 0017)                                          | production code, packaged-app or real-model runs |
+| `src-tauri/sidecar/src/tests/`      | sidecar integration tests, one module per domain (`search.rs` for the proxy)                                    | fixtures outside `fixtures/`                     |
+| `e2e/`                              | Playwright UI integration specs and mocked boundary support (ADR 0017); `search.spec.ts` for search/placement   | production code, packaged-app or real-model runs |
 | `scripts/`                          | harness, packaging, native-lib tooling, Node contract tests                                                     | product logic, inline CI-only scripts            |
 | `docs/planning/`                    | foundation documents and diagrams (hand written)                                                                | feature changelogs, generated output             |
 | `src-tauri/icons/`                  | Trazo app icon set (PNG sizes, `icon.ico`, `icon.icns`, Windows logos)                                          | runtime-generated or ignored assets              |
@@ -232,6 +246,21 @@ transport/  →  service/  →  ffi/
 - The host's support command reads paths and metadata only; it does not import
   chemistry or read log contents. Sidecar structured events use the shared
   observability helper without adding HTTP routes.
+- The search path is one-way too: `transport/search` validates and calls
+  `service/search`; the search service owns the PubChem HTTP client, timeout,
+  rate limit, normalization and identity helper (calling Indigo through
+  `indigo_ops`/`ffi` when deriving InChIKey), and no other container calls
+  PubChem. On the frontend, `src/ui/SearchDialog` renders `src/core/search*`
+  models and `src/controllers/searchController` commands; `src/services/`
+  holds the sidecar client (`searchClient.ts`), app-data cache adapter
+  (`searchCacheStore.ts`) and Ketcher template arming
+  (`searchPlacement.ts`/`ketcherOptions.ts`). The webview never imports a
+  network client for PubChem and placement never creates a tab or calls
+  `setMolecule`.
+- The search cache lives at `<appDataDir>/search-cache.json` through the
+  existing Tauri fs scope (`$APPDATA/**`) and the thin cache adapter; no new
+  Tauri command, capability or scope is added. Pure cache parse/bounds/clear
+  helpers stay in `src/core/searchCache.ts` so Vitest runs without Tauri.
 - A cross-package import requires an explicit export in that package's manifest.
 
 ## 5. Generated documentation
@@ -254,7 +283,8 @@ transport/  →  service/  →  ffi/
    `src-tauri/sidecar/src/tests/<domain>.rs` for a sidecar behaviour,
    `src-tauri/tests/<domain>.rs` for a host behaviour and `e2e/<flow>.spec.ts`
    for a browser UI integration flow (Playwright with mocked Tauri/sidecar
-   boundaries in `e2e/support/`; support coverage uses `e2e/support.spec.ts`).
+   boundaries in `e2e/support/`; support coverage uses `e2e/support.spec.ts`,
+   search/placement coverage uses `e2e/search.spec.ts`).
 3. Implement in the documented home.
 4. Update `docs/planning/contracts.md` when the change touches a boundary.
 5. Run the activity gate.
