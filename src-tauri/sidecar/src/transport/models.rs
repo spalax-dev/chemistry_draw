@@ -110,6 +110,20 @@ pub async fn post_verify(State(state): State<AppState>) -> Result<Json<VerifyRes
         .await
         .map_err(AppError::internal)?;
 
+    tracing::info!(
+        "model verify ok={} checked_bytes={} {}",
+        report.ok,
+        report.checked_bytes,
+        crate::observability::event_fields(
+            "model_verify",
+            &[
+                ("ok", report.ok.to_string()),
+                ("catalog_version", report.catalog_version.to_string()),
+                ("checked_bytes", report.checked_bytes.to_string()),
+            ]
+        )
+    );
+
     // The preload is bounded to the install/verify flow. On a passing report
     // the registry may be stale (models were just repaired), so refresh it;
     // on a failing report only probe the current registry so a missing install

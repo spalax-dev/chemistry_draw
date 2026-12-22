@@ -89,11 +89,11 @@ pub fn migrate_app_data(legacy: &Path, current: &Path) -> MigrationReport {
 /// no-op (clean install) and I/O failures are logged and retried next launch.
 pub fn migrate_legacy_app_data(current_app_data_dir: &Path) -> MigrationReport {
     let Some(legacy_dir) = legacy_app_data_dir(current_app_data_dir) else {
-        log::warn!(
-            "[zuro] app-data migration skipped: {} is not under {}",
+        crate::host_warn(format!(
+            "app-data migration skipped: {} is not under {}",
             current_app_data_dir.display(),
             CURRENT_APP_IDENTIFIER
-        );
+        ));
         return MigrationReport::default();
     };
     if !legacy_dir.is_dir() {
@@ -102,19 +102,27 @@ pub fn migrate_legacy_app_data(current_app_data_dir: &Path) -> MigrationReport {
 
     let report = migrate_app_data(&legacy_dir, current_app_data_dir);
     if report.failed > 0 {
-        log::warn!(
-            "[zuro] legacy app-data migration from {} incomplete: {} copied, {} skipped, \
+        crate::host_warn(format!(
+            "legacy app-data migration from {} incomplete: {} copied, {} skipped, \
              {} failed; retrying next launch",
             legacy_dir.display(),
             report.copied,
             report.skipped,
             report.failed
-        );
+        ));
     } else if report.copied > 0 {
         log::info!(
-            "[zuro] migrated {} item(s) from legacy app-data {}",
+            "[zuro] migrated {} item(s) from legacy app-data {} {}",
             report.copied,
-            legacy_dir.display()
+            legacy_dir.display(),
+            crate::support::event_fields(
+                "app_data_migration",
+                &[
+                    ("copied", report.copied.to_string()),
+                    ("skipped", report.skipped.to_string()),
+                    ("failed", report.failed.to_string()),
+                ]
+            )
         );
     }
     report
@@ -185,10 +193,10 @@ fn copy_dir_contents(
     let entries = match fs::read_dir(source_dir) {
         Ok(entries) => entries,
         Err(error) => {
-            log::warn!(
-                "[zuro] could not read legacy directory {}: {error}",
+            crate::host_warn(format!(
+                "could not read legacy directory {}: {error}",
                 source_dir.display()
-            );
+            ));
             report.failed += 1;
             return;
         }
@@ -198,10 +206,10 @@ fn copy_dir_contents(
         let entry = match entry {
             Ok(entry) => entry,
             Err(error) => {
-                log::warn!(
-                    "[zuro] could not read a legacy entry in {}: {error}",
+                crate::host_warn(format!(
+                    "could not read a legacy entry in {}: {error}",
                     source_dir.display()
-                );
+                ));
                 report.failed += 1;
                 continue;
             }
@@ -220,10 +228,10 @@ fn copy_dir_contents(
         let file_type = match entry.file_type() {
             Ok(file_type) => file_type,
             Err(error) => {
-                log::warn!(
-                    "[zuro] could not inspect legacy entry {}: {error}",
+                crate::host_warn(format!(
+                    "could not inspect legacy entry {}: {error}",
                     source.display()
-                );
+                ));
                 report.failed += 1;
                 continue;
             }
@@ -248,18 +256,18 @@ fn copy_file_if_missing(source: &Path, destination: &Path, report: &mut Migratio
         return;
     }
     let Some(parent) = destination.parent() else {
-        log::warn!(
-            "[zuro] could not migrate {}: destination has no parent",
+        crate::host_warn(format!(
+            "could not migrate {}: destination has no parent",
             source.display()
-        );
+        ));
         report.failed += 1;
         return;
     };
     if let Err(error) = fs::create_dir_all(parent) {
-        log::warn!(
-            "[zuro] could not create {} for migration: {error}",
+        crate::host_warn(format!(
+            "could not create {} for migration: {error}",
             parent.display()
-        );
+        ));
         report.failed += 1;
         return;
     }
@@ -271,10 +279,10 @@ fn copy_file_if_missing(source: &Path, destination: &Path, report: &mut Migratio
     let temporary = PathBuf::from(temporary);
     if let Err(error) = fs::copy(source, &temporary) {
         let _ = fs::remove_file(&temporary);
-        log::warn!(
-            "[zuro] could not copy legacy file {}: {error}",
+        crate::host_warn(format!(
+            "could not copy legacy file {}: {error}",
             source.display()
-        );
+        ));
         report.failed += 1;
         return;
     }
@@ -285,10 +293,10 @@ fn copy_file_if_missing(source: &Path, destination: &Path, report: &mut Migratio
     }
     if let Err(error) = fs::rename(&temporary, destination) {
         let _ = fs::remove_file(&temporary);
-        log::warn!(
-            "[zuro] could not install migrated file {}: {error}",
+        crate::host_warn(format!(
+            "could not install migrated file {}: {error}",
             destination.display()
-        );
+        ));
         report.failed += 1;
         return;
     }

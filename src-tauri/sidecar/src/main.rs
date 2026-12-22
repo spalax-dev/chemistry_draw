@@ -15,6 +15,7 @@ use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 use tracing::{error, info};
 
+use indigo_server::observability;
 use indigo_server::service::ml::paths::resolve_models_dir;
 use indigo_server::{build_router, AppState};
 
@@ -52,8 +53,13 @@ fn spawn_parent_watchdog() {
                 std::thread::sleep(std::time::Duration::from_secs(2));
                 let parent = std::os::unix::process::parent_id();
                 if parent != initial_parent {
+                    let fields = observability::event_fields(
+                        "sidecar_stop",
+                        &[("reason", "parent_exit".into())],
+                    );
                     eprintln!(
-                        "parent process exited (ppid {initial_parent} -> {parent}); shutting down"
+                        "parent process exited (ppid {initial_parent} -> {parent}); \
+                         shutting down {fields}"
                     );
                     std::process::exit(0);
                 }
@@ -71,7 +77,11 @@ fn spawn_stdin_watcher() {
         loop {
             match std::io::Read::read(&mut stdin, &mut buf) {
                 Ok(0) | Err(_) => {
-                    eprintln!("stdin closed; parent exited, shutting down");
+                    let fields = observability::event_fields(
+                        "sidecar_stop",
+                        &[("reason", "stdin_eof".into())],
+                    );
+                    eprintln!("stdin closed; parent exited, shutting down {fields}");
                     std::process::exit(0);
                 }
                 Ok(_) => {} // Ignore any input; we only care about EOF.
@@ -152,7 +162,16 @@ async fn main() {
             .location()
             .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
             .unwrap_or_else(|| "<unknown>".to_string());
-        eprintln!("PANIC at {location}: {info}");
+        let message = observability::scrub_message(&info.to_string());
+        let fields = observability::event_fields(
+            "panic",
+            &[
+                ("component", "transport".into()),
+                ("location", location.clone()),
+                ("message", message.clone()),
+            ],
+        );
+        eprintln!("indigo-server panic at {location}: {message} {fields}");
     }));
 
     tracing_subscriber::fmt()
@@ -172,18 +191,54 @@ async fn main() {
     let (listener, port) = match bind(preferred).await {
         Ok(bound) => bound,
         Err(e) => {
-            error!("could not bind any port starting at {preferred}: {e}");
+            let message = format!("could not bind any port starting at {preferred}: {e}");
+            error!(
+                "{} {}",
+                observability::scrub_message(&message),
+                observability::error_event("transport", &message)
+            );
             std::process::exit(1);
         }
     };
 
     // The host parses this line to learn the real port.
     println!("INDIGO_PORT={port}");
-    info!("indigo-server listening on http://127.0.0.1:{port}");
+    info!(
+        "indigo-server listening on http://127.0.0.1:{port} {}",
+        observability::event_fields(
+            "sidecar_start",
+            &[
+                ("port", port.to_string()),
+                ("version", env!("CARGO_PKG_VERSION").to_string()),
+            ]
+        )
+    );
 
     let models_dir = models_dir();
-    info!("model root: {}", models_dir.display());
-    let state = AppState::new(port, models_dir);
+    let state = AppState::new(port, models_dir.clone());
+    match state.catalog() {
+        Ok(catalog) => {
+            let status = state.downloads().models_status(&state.models_dir, &catalog);
+            info!(
+                "model root: {} {}",
+                models_dir.display(),
+                observability::model_state_event(
+                    status.download.state.as_str(),
+                    status.ready,
+                    status.installed_bytes,
+                    status.total_bytes,
+                )
+            );
+        }
+        Err(error) => {
+            let message = format!("model root: {}: {error:#}", models_dir.display());
+            error!(
+                "{} {}",
+                observability::scrub_message(&message),
+                observability::error_event("ml", &message)
+            );
+        }
+    }
 
     let cors = CorsLayer::new()
         .allow_origin(Any)
@@ -195,7 +250,12 @@ async fn main() {
         .layer(cors);
 
     if let Err(e) = axum::serve(listener, app).await {
-        error!("server failed: {e}");
+        let message = format!("server failed: {e}");
+        error!(
+            "{} {}",
+            observability::scrub_message(&message),
+            observability::error_event("transport", &message)
+        );
         std::process::exit(1);
     }
 }

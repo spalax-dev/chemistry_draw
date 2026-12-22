@@ -79,6 +79,20 @@ pub enum DownloadState {
     Failed,
 }
 
+impl DownloadState {
+    /// Stable lowercase state name used by structured log events and status.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Idle => "idle",
+            Self::Downloading => "downloading",
+            Self::Verifying => "verifying",
+            Self::Ready => "ready",
+            Self::Cancelled => "cancelled",
+            Self::Failed => "failed",
+        }
+    }
+}
+
 /// Download progress, serialized as the `download` object of `/v2/models`.
 #[derive(Debug, Clone, Serialize)]
 pub struct DownloadStatus {
@@ -411,6 +425,8 @@ impl DownloadManager {
             status.downloaded_bytes = 0;
             status.current_file = None;
             status.error = None;
+            drop(status);
+            log_model_state(&root, &catalog, DownloadState::Ready);
             return Ok(StartOutcome::Noop);
         }
 
@@ -635,18 +651,72 @@ async fn run(inner: Arc<Inner>, root: PathBuf, catalog: Arc<Catalog>) {
         Ok(RunOutcome::Completed | RunOutcome::Cancelled) => {}
         Err(error) => {
             let message = format!("{error:#}");
-            tracing::warn!("model download failed: {message}");
             let mut status = inner.lock();
             if matches!(
                 status.state,
                 DownloadState::Downloading | DownloadState::Verifying
             ) {
                 status.state = DownloadState::Failed;
-                status.error = Some(message);
+                status.error = Some(message.clone());
                 status.current_file = None;
             }
+            drop(status);
+            log_download_failure(&root, &catalog, &message);
+            log_model_state(&root, &catalog, DownloadState::Failed);
         }
     }
+}
+
+/// Emits a `model_state` event with the documented counters.
+fn log_model_state(root: &Path, catalog: &Catalog, state: DownloadState) {
+    let installed = InstalledSummary::scan(root, catalog);
+    tracing::info!(
+        "{}",
+        crate::observability::model_state_event(
+            state.as_str(),
+            installed.ready,
+            installed.installed_bytes,
+            catalog.total_bytes(),
+        )
+    );
+}
+
+/// Emits a download lifecycle event with the documented counters.
+fn log_download_event(
+    root: &Path,
+    catalog: &Catalog,
+    event: &str,
+    state: DownloadState,
+    error: Option<&str>,
+    readable: &str,
+) {
+    let installed = InstalledSummary::scan(root, catalog);
+    let line = crate::observability::download_event(
+        event,
+        state.as_str(),
+        installed.ready,
+        installed.installed_bytes,
+        catalog.total_bytes(),
+        error,
+    );
+    tracing::info!("{} {line}", crate::observability::scrub_message(readable));
+}
+
+/// Emits the structured failure events (detail event plus recent-error event).
+fn log_download_failure(root: &Path, catalog: &Catalog, message: &str) {
+    let installed = InstalledSummary::scan(root, catalog);
+    let readable =
+        crate::observability::scrub_message(&format!("model download failed: {message}"));
+    let line = crate::observability::download_event(
+        "download_failed",
+        DownloadState::Failed.as_str(),
+        installed.ready,
+        installed.installed_bytes,
+        catalog.total_bytes(),
+        Some(message),
+    );
+    tracing::warn!("{readable} {line}");
+    tracing::warn!("{}", crate::observability::error_event("ml", message));
 }
 
 async fn run_download(inner: &Arc<Inner>, root: &Path, catalog: &Catalog) -> Result<RunOutcome> {
@@ -659,6 +729,18 @@ async fn run_download(inner: &Arc<Inner>, root: &Path, catalog: &Catalog) -> Res
     })?;
 
     let installed = InstalledSummary::scan(root, catalog);
+    log_download_event(
+        root,
+        catalog,
+        "download_start",
+        DownloadState::Downloading,
+        None,
+        &format!(
+            "model download started: {} bytes total",
+            catalog.total_bytes()
+        ),
+    );
+    log_model_state(root, catalog, DownloadState::Downloading);
     let remaining = catalog
         .total_bytes()
         .saturating_sub(installed.installed_bytes);
@@ -688,7 +770,7 @@ async fn run_download(inner: &Arc<Inner>, root: &Path, catalog: &Catalog) -> Res
     for model in catalog.models.values() {
         for artifact in &model.artifacts {
             if inner.is_cancelled() {
-                finish_cancelled(inner, completed);
+                finish_cancelled(inner, root, catalog, completed);
                 return Ok(RunOutcome::Cancelled);
             }
 
@@ -699,7 +781,7 @@ async fn run_download(inner: &Arc<Inner>, root: &Path, catalog: &Catalog) -> Res
                     set_progress(inner, completed, None);
                 }
                 ArtifactOutcome::Cancelled { kept } => {
-                    finish_cancelled(inner, completed + kept);
+                    finish_cancelled(inner, root, catalog, completed + kept);
                     return Ok(RunOutcome::Cancelled);
                 }
             }
@@ -707,6 +789,7 @@ async fn run_download(inner: &Arc<Inner>, root: &Path, catalog: &Catalog) -> Res
     }
 
     set_state(inner, DownloadState::Verifying);
+    log_model_state(root, catalog, DownloadState::Verifying);
     let manifest = generate_manifest(catalog)?;
     write_manifest(root, &manifest)?;
     if !catalog::all_artifacts_present(root, catalog) {
@@ -724,7 +807,16 @@ async fn run_download(inner: &Arc<Inner>, root: &Path, catalog: &Catalog) -> Res
     status.downloaded_bytes = catalog.total_bytes();
     status.current_file = None;
     status.error = None;
-    tracing::info!("model download complete: {} bytes", catalog.total_bytes());
+    drop(status);
+    log_download_event(
+        root,
+        catalog,
+        "download_complete",
+        DownloadState::Ready,
+        None,
+        &format!("model download complete: {} bytes", catalog.total_bytes()),
+    );
+    log_model_state(root, catalog, DownloadState::Ready);
 
     Ok(RunOutcome::Completed)
 }
@@ -741,7 +833,12 @@ async fn run_installed_hook(inner: &Arc<Inner>) {
 
     tracing::info!("model install complete; preloading the OCSR model pair");
     if let Err(error) = tokio::task::spawn_blocking(move || hook()).await {
-        tracing::warn!("the installed-model preload panicked: {error}");
+        let message = format!("the installed-model preload panicked: {error}");
+        tracing::warn!(
+            "{} {}",
+            crate::observability::scrub_message(&message),
+            crate::observability::error_event("ml", &message)
+        );
     }
 }
 
@@ -777,10 +874,14 @@ async fn download_artifact(
                 tracing::info!("model artifact {} is already installed", artifact.path);
                 return Ok(ArtifactOutcome::Installed);
             }
-            tracing::warn!(
+            let message = format!(
                 "model artifact {} has sha256 {actual}, expected {}; replacing it",
-                artifact.path,
-                artifact.sha256
+                artifact.path, artifact.sha256
+            );
+            tracing::warn!(
+                "{} {}",
+                crate::observability::scrub_message(&message),
+                crate::observability::error_event("ml", &message)
             );
         }
     }
@@ -1149,7 +1250,12 @@ fn check_artifact(root: &Path, path: String, expected: String) -> ArtifactCheck 
             bytes,
         },
         Err(error) => {
-            tracing::warn!("could not hash model artifact {full:?}: {error:#}");
+            let message = format!("could not hash model artifact {full:?}: {error:#}");
+            tracing::warn!(
+                "{} {}",
+                crate::observability::scrub_message(&message),
+                crate::observability::error_event("ml", &message)
+            );
             ArtifactCheck {
                 path,
                 status: ArtifactStatus::Corrupt,
@@ -1199,13 +1305,22 @@ fn set_state(inner: &Inner, state: DownloadState) {
     inner.lock().state = state;
 }
 
-fn finish_cancelled(inner: &Inner, downloaded: u64) {
+fn finish_cancelled(inner: &Inner, root: &Path, catalog: &Catalog, downloaded: u64) {
     let mut status = inner.lock();
     status.state = DownloadState::Cancelled;
     status.downloaded_bytes = downloaded;
     status.current_file = None;
     status.error = None;
-    tracing::info!("model download cancelled after {downloaded} bytes; partial files kept");
+    drop(status);
+    log_download_event(
+        root,
+        catalog,
+        "download_cancel",
+        DownloadState::Cancelled,
+        None,
+        &format!("model download cancelled after {downloaded} bytes; partial files kept"),
+    );
+    log_model_state(root, catalog, DownloadState::Cancelled);
 }
 
 impl Inner {

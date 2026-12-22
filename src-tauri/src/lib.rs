@@ -11,11 +11,24 @@
 //! model attribution stay as credited; the model catalog URLs and external
 //! repository links are intentionally unchanged by the rebrand.
 //!
+//! # Logs and support diagnostics (ADR 0018)
+//!
+//! The rotating log stays `<appDataDir>/logs/zuro.log` with `tauri-plugin-log`:
+//! [`support::MAX_LOG_FILE_BYTES`] (2,000,000 bytes) per file and the last
+//! [`support::MAX_LOG_FILES`] (5) files kept, plus stdout. Lifecycle lines
+//! (`app_start`, `app_exit`, `sidecar_spawn`, `sidecar_ready`, `sidecar_exit`,
+//! `panic`) append stable `event=<name>` and `key=value` fields while keeping
+//! the existing `[zuro]` tag and readable text. Warn/error lines use
+//! `event=error component=host message=<scrubbed>`; sidecar output forwarded
+//! line by line is ANSI-stripped and scrubbed before logging. Logs never carry
+//! secrets, images or document content.
+//!
 //! Setup first runs the non-destructive legacy app-data migration (ADR 0016,
 //! [`app_data_migration`]) before resolving the model root or starting the
 //! sidecar.
 
 pub mod app_data_migration;
+pub mod support;
 
 #[allow(unused_imports)]
 use std::sync::{Arc, Mutex};
@@ -48,6 +61,38 @@ fn log_dir(app: tauri::AppHandle) -> Option<String> {
         .app_log_dir()
         .ok()
         .map(|p| p.to_string_lossy().to_string())
+}
+
+/// Support diagnostics metadata for the About/support flow (ADR 0018).
+///
+/// Returns the app version, descriptive OS/version/architecture/runtime
+/// strings, the app log directory and the base names of existing log files
+/// (newest first). It is additive and read-only, grants no new capability and
+/// never opens or returns log contents (`docs/planning/contracts.md` §6.6.1).
+#[tauri::command]
+fn support_info(app: tauri::AppHandle) -> support::SupportInfo {
+    crate::support::support_info(
+        app.package_info().version.to_string(),
+        app.path().app_log_dir().ok(),
+    )
+}
+
+/// Logs a scrubbed host warning with the structured error event fields.
+pub(crate) fn host_warn(message: impl AsRef<str>) {
+    let message = support::scrub_message(message.as_ref());
+    log::warn!(
+        "[zuro] {message} {}",
+        support::error_event("host", &message)
+    );
+}
+
+/// Logs a scrubbed host error with the structured error event fields.
+pub(crate) fn host_error(message: impl AsRef<str>) {
+    let message = support::scrub_message(message.as_ref());
+    log::error!(
+        "[zuro] {message} {}",
+        support::error_event("host", &message)
+    );
 }
 
 /// Native runtime directory: built by `task libs` on Linux and by
@@ -123,9 +168,12 @@ fn pick_free_port(preferred: u16) -> u16 {
 fn kill_sidecar(process: &SidecarProcess) {
     let child = process.0.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(child) = child {
-        log::info!("[zuro] stopping indigo-server");
+        log::info!(
+            "[zuro] stopping indigo-server {}",
+            support::event_fields("sidecar_stop", &[("reason", "app_exit".into())])
+        );
         if let Err(e) = child.kill() {
-            log::error!("[zuro] could not stop indigo-server: {e}");
+            host_error(format!("could not stop indigo-server: {e}"));
         }
     }
 }
@@ -135,13 +183,21 @@ fn kill_sidecar(process: &SidecarProcess) {
 /// Builds the app with:
 ///
 /// - **Plugins**, in order: `tauri-plugin-log` (stdout plus rotated files in
-///   the app log dir, info level, last five files kept), then
+///   the app log dir, info level, [`support::MAX_LOG_FILE_BYTES`] per file and
+///   the last [`support::MAX_LOG_FILES`] files kept), then
 ///   `tauri-plugin-opener`, `tauri-plugin-dialog`, `tauri-plugin-fs` and
 ///   `tauri-plugin-shell`.
 /// - **Commands** exposed to the frontend: `indigo_port` (the port the sidecar
-///   bound to) and `log_dir` (the rotated-log directory for support workflows).
+///   bound to), `log_dir` (the rotated-log directory for support workflows) and
+///   `support_info` (app/OS/runtime versions, log directory and log file base
+///   names without contents).
 /// - **Managed state**: [`IndigoPort`] holds the current sidecar port and
 ///   [`SidecarProcess`] keeps the child handle for shutdown.
+///
+/// Lifecycle log lines keep the `[zuro]` tag and readable text and append
+/// `event=<name>` plus `key=value` fields (`app_start`, `app_exit`,
+/// `sidecar_spawn`, `sidecar_ready`, `sidecar_exit`, `panic`); host warnings
+/// and errors use `event=error component=host message=<scrubbed>`.
 ///
 /// The setup hook resolves the native library directory (`lib/<platform>`,
 /// from `task libs` in development or the bundled resources in release),
@@ -164,7 +220,27 @@ pub fn run() {
     // Log panics with their location instead of losing them on stderr.
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        log::error!("panic: {info}");
+        let location = info
+            .location()
+            .map(|location| {
+                format!(
+                    "{}:{}:{}",
+                    location.file(),
+                    location.line(),
+                    location.column()
+                )
+            })
+            .unwrap_or_else(|| "<unknown>".to_string());
+        let message = support::scrub_message(&info.to_string());
+        let fields = support::event_fields(
+            "panic",
+            &[
+                ("component", "host".into()),
+                ("location", location),
+                ("message", message.clone()),
+            ],
+        );
+        log::error!("[zuro] panic: {message} {fields}");
         default_hook(info);
     }));
 
@@ -180,22 +256,27 @@ pub fn run() {
                 ])
                 .level(log::LevelFilter::Info)
                 // Keep the last handful of files instead of growing forever.
-                .max_file_size(2_000_000)
-                .rotation_strategy(RotationStrategy::KeepSome(5))
+                .max_file_size(support::MAX_LOG_FILE_BYTES)
+                .rotation_strategy(RotationStrategy::KeepSome(support::MAX_LOG_FILES))
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_shell::init())
-        .invoke_handler(tauri::generate_handler![indigo_port, log_dir])
+        .invoke_handler(tauri::generate_handler![indigo_port, log_dir, support_info])
         .setup(|app| {
+            let version = app.package_info().version.to_string();
             log::info!(
-                "[zuro] starting version {}",
-                app.package_info().version
+                "[zuro] starting version {version} {}",
+                support::event_fields("app_start", &[("version", version.clone())])
             );
             if let Ok(dir) = app.path().app_log_dir() {
-                log::info!("[zuro] logs directory: {}", dir.display());
+                log::info!(
+                    "[zuro] logs directory: {} {}",
+                    dir.display(),
+                    support::event_fields("log_dir", &[("dir", dir.to_string_lossy().to_string())])
+                );
             }
             // First-run legacy app-data migration runs before model-root
             // resolution and before the frontend can read recovery snapshots.
@@ -204,10 +285,9 @@ pub fn run() {
                     app_data_migration::migrate_legacy_app_data(&data_dir);
                 }
                 Err(error) => {
-                    log::warn!(
-                        "[zuro] could not resolve the app data directory for legacy \
-                         migration: {error}"
-                    );
+                    host_warn(format!(
+                        "could not resolve the app data directory for legacy migration: {error}"
+                    ));
                 }
             }
             let preferred_port: u16 = std::env::var("INDIGO_PORT")
@@ -252,10 +332,10 @@ pub fn run() {
             let sidecar_cmd = match app.shell().sidecar("indigo-server") {
                 Ok(cmd) => Some(cmd.env("INDIGO_PORT", port.to_string())),
                 Err(e) => {
-                    log::error!(
-                        "[zuro] could not create the indigo-server sidecar command; \
+                    host_error(format!(
+                        "could not create the indigo-server sidecar command; \
                          starting without the engine: {e}"
-                    );
+                    ));
                     None
                 }
             };
@@ -271,9 +351,9 @@ pub fn run() {
                     match std::env::join_paths(paths) {
                         Ok(path) => sidecar_cmd.env("PATH", path),
                         Err(e) => {
-                            log::warn!(
-                                "[zuro] could not prepend the native library path to PATH: {e}"
-                            );
+                            host_warn(format!(
+                                "could not prepend the native library path to PATH: {e}"
+                            ));
                             sidecar_cmd
                         }
                     }
@@ -299,10 +379,10 @@ pub fn run() {
                             sidecar_cmd.env("ORT_DYLIB_PATH", path.to_string_lossy().to_string())
                         }
                         None => {
-                            log::warn!(
-                                "[zuro] ONNX Runtime not found in {}; the classifier will answer 503",
+                            host_warn(format!(
+                                "ONNX Runtime not found in {}; the classifier will answer 503",
                                 std::path::Path::new(&lib_path).display()
-                            );
+                            ));
                             sidecar_cmd
                         }
                     }
@@ -326,7 +406,8 @@ pub fn run() {
                     match models_dir {
                         Some(path) => {
                             log::info!("[zuro] model root = {}", path.display());
-                            sidecar_cmd.env("CHEMISTRY_MODELS_DIR", path.to_string_lossy().to_string())
+                            sidecar_cmd
+                                .env("CHEMISTRY_MODELS_DIR", path.to_string_lossy().to_string())
                         }
                         None => sidecar_cmd,
                     }
@@ -340,18 +421,18 @@ pub fn run() {
                             Ok(data) => {
                                 let path = data.join("models");
                                 if let Err(error) = std::fs::create_dir_all(&path) {
-                                    log::warn!(
-                                        "[zuro] could not create the model root {}: {error}",
+                                    host_warn(format!(
+                                        "could not create the model root {}: {error}",
                                         path.display()
-                                    );
+                                    ));
                                 }
                                 Some(path)
                             }
                             Err(error) => {
-                                log::warn!(
-                                    "[zuro] could not resolve the app data directory for \
+                                host_warn(format!(
+                                    "could not resolve the app data directory for \
                                      models: {error}; the sidecar will use its default model root"
-                                );
+                                ));
                                 None
                             }
                         },
@@ -360,17 +441,29 @@ pub fn run() {
                     match models_dir {
                         Some(path) => {
                             log::info!("[zuro] model root = {}", path.display());
-                            sidecar_cmd.env("CHEMISTRY_MODELS_DIR", path.to_string_lossy().to_string())
+                            sidecar_cmd
+                                .env("CHEMISTRY_MODELS_DIR", path.to_string_lossy().to_string())
                         }
                         None => sidecar_cmd,
                     }
                 };
 
                 tauri::async_runtime::spawn(async move {
+                    log::info!(
+                        "[zuro] spawning indigo-server {}",
+                        support::event_fields(
+                            "sidecar_spawn",
+                            &[
+                                ("port", port.to_string()),
+                                ("version", env!("CARGO_PKG_VERSION").to_string()),
+                            ]
+                        )
+                    );
                     match sidecar_cmd.spawn() {
                         Ok((mut rx, child)) => {
                             // Keep the handle so we can kill it on exit.
-                            *sidecar_state.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(child);
+                            *sidecar_state.0.lock().unwrap_or_else(|e| e.into_inner()) =
+                                Some(child);
 
                             while let Some(event) = rx.recv().await {
                                 match event {
@@ -378,38 +471,77 @@ pub fn run() {
                                         let text = strip_ansi(&String::from_utf8_lossy(&line));
                                         // The sidecar reports the port it actually bound
                                         // to, which may differ if the preferred one was busy.
-                                        if let Some(rest) = text.trim().strip_prefix("INDIGO_PORT=") {
+                                        if let Some(rest) = text.trim().strip_prefix("INDIGO_PORT=")
+                                        {
                                             if let Ok(actual) = rest.trim().parse::<u16>() {
                                                 if let Ok(mut current) = port_state.0.lock() {
                                                     *current = actual;
                                                 }
                                                 log::info!(
-                                                    "[zuro] indigo-server port = {actual}"
+                                                    "[zuro] indigo-server port = {actual} {}",
+                                                    support::event_fields(
+                                                        "sidecar_ready",
+                                                        &[
+                                                            ("port", actual.to_string()),
+                                                            (
+                                                                "version",
+                                                                env!("CARGO_PKG_VERSION")
+                                                                    .to_string(),
+                                                            ),
+                                                        ]
+                                                    )
                                                 );
                                             }
                                         }
-                                        log::info!(target: "indigo-server", "{}", text.trim_end());
+                                        log::info!(
+                                            target: "indigo-server",
+                                            "{}",
+                                            support::scrub_message(text.trim_end())
+                                        );
                                     }
                                     CommandEvent::Stderr(line) => {
                                         let text = strip_ansi(&String::from_utf8_lossy(&line));
-                                        log::warn!(target: "indigo-server", "{}", text.trim_end());
+                                        log::warn!(
+                                            target: "indigo-server",
+                                            "{}",
+                                            support::scrub_message(text.trim_end())
+                                        );
                                     }
                                     CommandEvent::Terminated(payload) => {
-                                        log::error!(
-                                            "[zuro] indigo-server exited with {:?}",
-                                            payload.code
+                                        let code = payload
+                                            .code
+                                            .map(|code| code.to_string())
+                                            .unwrap_or_else(|| "none".to_string());
+                                        let signal = payload
+                                            .signal
+                                            .map(|signal| signal.to_string())
+                                            .unwrap_or_else(|| "none".to_string());
+                                        let message = support::scrub_message(&format!(
+                                            "indigo-server exited (code={code}, signal={signal})"
+                                        ));
+                                        let fields = support::event_fields(
+                                            "sidecar_exit",
+                                            &[
+                                                ("code", code),
+                                                ("signal", signal),
+                                                ("component", "host".into()),
+                                                ("message", message.clone()),
+                                            ],
                                         );
+                                        log::error!("[zuro] {message} {fields}");
                                         // Drop the stale handle so we don't try to kill
                                         // an already dead process.
-                                        *sidecar_state.0.lock().unwrap_or_else(|e| e.into_inner()) =
-                                            None;
+                                        *sidecar_state
+                                            .0
+                                            .lock()
+                                            .unwrap_or_else(|e| e.into_inner()) = None;
                                     }
                                     _ => {}
                                 }
                             }
                         }
                         Err(e) => {
-                            log::error!("[zuro] sidecar spawn failed: {e}");
+                            host_error(format!("sidecar spawn failed: {e}"));
                         }
                     }
                 });
@@ -423,6 +555,10 @@ pub fn run() {
     app.run(|app_handle, event| {
         // Covers normal quit, last-window-closed and Ctrl+C in dev.
         if let tauri::RunEvent::Exit = event {
+            log::info!(
+                "[zuro] shutting down {}",
+                support::event_fields("app_exit", &[])
+            );
             if let Some(state) = app_handle.try_state::<SidecarProcess>() {
                 kill_sidecar(state.inner());
             }

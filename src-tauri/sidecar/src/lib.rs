@@ -13,8 +13,20 @@
 //! service/ml/    ONNX runtime, model registry, preprocessing, classifier, OCSR
 //! ffi/           extern "C" bindings to native libraries
 //! error.rs       AppError → HTTP status code mapping
+//! observability.rs structured log event fields and privacy scrub helper
 //! state.rs       shared app state (port)
 //! ```
+//!
+//! # Structured logs (ADR 0018)
+//!
+//! Existing tracing messages stay, with lifecycle (`sidecar_start`,
+//! `sidecar_stop`), model-state/download (`model_state`, `download_start`,
+//! `download_complete`, `download_failed`, `download_cancel`) and warn/error
+//! (`event=error component=... message=...`) events carrying stable
+//! `event=<name>` and `key=value` fields via [`observability`]. The host
+//! forwards stdout/stderr line by line and keeps the rotating log at
+//! `<appDataDir>/logs/zuro.log` (2,000,000 bytes × 5 files). Secrets, images
+//! and raw document content are never logged.
 //!
 //! # Endpoints
 //!
@@ -36,6 +48,7 @@
 
 pub mod error;
 pub mod ffi;
+pub mod observability;
 pub mod service;
 pub mod state;
 pub mod transport;

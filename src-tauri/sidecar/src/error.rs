@@ -108,14 +108,29 @@ impl IntoResponse for AppError {
             AppError::ServiceUnavailable(m) => (StatusCode::SERVICE_UNAVAILABLE, m.clone()),
             AppError::Internal(m) => (StatusCode::INTERNAL_SERVER_ERROR, m.clone()),
         };
+        let message = crate::observability::scrub_message(&self.to_string());
         match &self {
             // An incomplete decode and a missing/corrupt model are expected,
             // actionable outcomes, not internal failures: WARN with the cause so
             // the log keeps the message the body reports.
-            AppError::Unprocessable(_) | AppError::ServiceUnavailable(_) => {
-                tracing::warn!("{self}")
+            AppError::Unprocessable(_) => {
+                tracing::warn!(
+                    "{message} {}",
+                    crate::observability::error_event("recognition", &message)
+                )
             }
-            AppError::Internal(_) => tracing::error!("{self}"),
+            AppError::ServiceUnavailable(_) => {
+                tracing::warn!(
+                    "{message} {}",
+                    crate::observability::error_event("ml", &message)
+                )
+            }
+            AppError::Internal(_) => {
+                tracing::error!(
+                    "{message} {}",
+                    crate::observability::error_event("transport", &message)
+                )
+            }
             AppError::BadRequest(_) | AppError::NotFound(_) | AppError::Conflict(_) => {}
         }
         (status, Json(ErrorBody { error: msg })).into_response()
