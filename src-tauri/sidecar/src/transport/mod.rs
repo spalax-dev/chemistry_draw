@@ -7,3 +7,4 @@ pub mod indigo;
 pub mod info;
 pub mod models;
 pub mod ocsr;
+pub mod search;

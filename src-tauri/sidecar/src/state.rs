@@ -9,6 +9,7 @@ use crate::service::ml::catalog::{self, Catalog};
 use crate::service::ml::download::DownloadManager;
 use crate::service::ml::preload::{elapsed_ms, PreloadReport};
 use crate::service::ml::registry::ModelRegistry;
+use crate::service::search::SearchService;
 
 /// Injected into every axum handler.
 ///
@@ -22,6 +23,7 @@ use crate::service::ml::registry::ModelRegistry;
 /// * `catalog` — the bundled model catalog, or the actionable error from a
 ///   broken `CHEMISTRY_MODEL_CATALOG` override.
 /// * `downloads` — the process-wide resumable downloader.
+/// * `search` — the process-wide PubChem search proxy and rate-limit gate.
 ///
 /// The model registry is loaded lazily on first use and cached — including its
 /// failure — for the process lifetime, but the install/verify flow can drop a
@@ -37,6 +39,7 @@ pub struct AppState {
     registry: RegistryCache,
     catalog: Arc<Result<Arc<Catalog>, String>>,
     downloads: DownloadManager,
+    search: SearchService,
 }
 
 impl AppState {
@@ -48,7 +51,8 @@ impl AppState {
     /// unreadable or invalid override is stored as an error instead of
     /// panicking, so Indigo keeps serving and the model routes answer `500`.
     pub fn new(port: u16, models_dir: impl Into<PathBuf>) -> Self {
-        let state = Self::with_catalog_result(port, models_dir, load_catalog());
+        let state =
+            Self::with_catalog_result(port, models_dir, load_catalog(), SearchService::new());
         state.install_preload_hook();
         state
     }
@@ -59,7 +63,12 @@ impl AppState {
     /// artifacts served from loopback, so the suite never reads the checkout's
     /// `models/` and never touches the real network.
     pub fn with_catalog(port: u16, models_dir: impl Into<PathBuf>, catalog: Catalog) -> Self {
-        Self::with_catalog_result(port, models_dir, Ok(Arc::new(catalog)))
+        Self::with_catalog_result(
+            port,
+            models_dir,
+            Ok(Arc::new(catalog)),
+            SearchService::new(),
+        )
     }
 
     /// Creates the state with an explicit catalog error.
@@ -73,13 +82,29 @@ impl AppState {
         models_dir: impl Into<PathBuf>,
         message: impl Into<String>,
     ) -> Self {
-        Self::with_catalog_result(port, models_dir, Err(message.into()))
+        Self::with_catalog_result(port, models_dir, Err(message.into()), SearchService::new())
+    }
+
+    /// Creates the state with an injected search proxy service.
+    ///
+    /// Test seam for the molecule-search suite: the PubChem client points at a
+    /// loopback stub with injected timeout/clock values. Uses the bundled
+    /// catalog and installs no model preload hook.
+    #[cfg(test)]
+    pub fn with_search(port: u16, models_dir: impl Into<PathBuf>, search: SearchService) -> Self {
+        Self::with_catalog_result(
+            port,
+            models_dir,
+            Ok(Arc::new(catalog::bundled_catalog().clone())),
+            search,
+        )
     }
 
     fn with_catalog_result(
         port: u16,
         models_dir: impl Into<PathBuf>,
         catalog: Result<Arc<Catalog>, String>,
+        search: SearchService,
     ) -> Self {
         let models_dir = models_dir.into();
         Self {
@@ -90,6 +115,7 @@ impl AppState {
             registry: RegistryCache::new(models_dir),
             catalog: Arc::new(catalog),
             downloads: DownloadManager::new(),
+            search,
         }
     }
 
@@ -134,6 +160,14 @@ impl AppState {
     /// Cloning the state shares the same run state and cancellation flag.
     pub fn downloads(&self) -> &DownloadManager {
         &self.downloads
+    }
+
+    /// Returns the shared PubChem search proxy service.
+    ///
+    /// Cloning the state shares the same HTTP client and in-process rate-limit
+    /// window, so the in-flight cap and 1 s cooldown are process-wide.
+    pub fn search(&self) -> &SearchService {
+        &self.search
     }
 
     /// Returns the validated model registry, loading it on first use.
