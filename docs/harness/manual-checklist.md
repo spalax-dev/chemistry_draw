@@ -1056,12 +1056,12 @@ replace `<version>` in Package with the exact installed artifact version,
 replace **pending — user-run** in Result with the observed outcome, and replace
 `pending — <details>` in Findings with each failed step (or `none`).
 
-| Platform                 | Runner                                      | Date                     | Package                                                          | Result                                                                                                                                                                                                                  | Findings                                                                                         |
-| ------------------------ | ------------------------------------------- | ------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Windows 11 x64 VM        | Assistant on user VM (Windows 11, quickemu) | 2026-12-21               | `Zuro_0.1.8_x64-setup.exe` (`zuro-windows-nsis` run 50907843958) | **partial — executed flows passed with findings**: install, first run, models download/verify, recognition, Layout/Clean, Save As, PNG export and uninstall passed; Defender and missing MSVC runtime findings recorded | US-010, US-013, US-014; not repeated on Windows: corrupt/Repair UI, offline and legacy migration |
-| Linux VM (Debian/Ubuntu) | Assistant on user VM (Debian 13)            | 2026-12-21               | `Zuro_0.1.8_amd64.deb`                                           | **passed with findings** — install, first run, download/verify/repair, cancel/resume, recognition, offline, uninstall and migration passed; step 3 exports and step 5 Add-to-Canvas caveats recorded                    | US-010, US-011, US-012 (details below)                                                           |
-| Linux VM (Fedora/RHEL)   | User (Linux VM)                             | pending — `<YYYY-MM-DD>` | `Zuro-<version>-1.x86_64.rpm` — pending                          | **pending — user-run** (not run on the Debian VM)                                                                                                                                                                       | pending — `<details>`                                                                            |
-| Linux VM (AppImage)      | Assistant on user VM (Debian 13)            | 2026-12-21               | `zuro_0.1.8_amd64.AppImage`                                      | **passed with note** — clean-root gating, download/cancel/resume and Indigo verified with `--appimage-extract-and-run` (FUSE unavailable in headless Xvfb/SSH)                                                          | none beyond shared US-010/US-011; AppImage extraction note recorded                              |
+| Platform                 | Runner                                      | Date                     | Package                                                          | Result                                                                                                                                                                                                                                                                                                             | Findings                                                                                                       |
+| ------------------------ | ------------------------------------------- | ------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Windows 11 x64 VM        | Assistant on user VM (Windows 11, quickemu) | 2026-12-21               | `Zuro_0.1.8_x64-setup.exe` (`zuro-windows-nsis` run 50907843958) | **passed with findings** — install, first run, models download/verify/corrupt-repair, recognition success/failure, drawing/Layout/Clean, Save As, PNG export, offline download/local recognition, uninstall and legacy migration (first/second launch) passed; Defender and missing MSVC runtime findings recorded | US-010, US-013, US-014; not repeated on Windows: fresh-root cancel/resume and `chemistry-draw.recent` fallback |
+| Linux VM (Debian/Ubuntu) | Assistant on user VM (Debian 13)            | 2026-12-21               | `Zuro_0.1.8_amd64.deb`                                           | **passed with findings** — install, first run, download/verify/repair, cancel/resume, recognition, offline, uninstall and migration passed; step 3 exports and step 5 Add-to-Canvas caveats recorded                                                                                                               | US-010, US-011, US-012 (details below)                                                                         |
+| Linux VM (Fedora/RHEL)   | User (Linux VM)                             | pending — `<YYYY-MM-DD>` | `Zuro-<version>-1.x86_64.rpm` — pending                          | **pending — user-run** (not run on the Debian VM)                                                                                                                                                                                                                                                                  | pending — `<details>`                                                                                          |
+| Linux VM (AppImage)      | Assistant on user VM (Debian 13)            | 2026-12-21               | `zuro_0.1.8_amd64.AppImage`                                      | **passed with note** — clean-root gating, download/cancel/resume and Indigo verified with `--appimage-extract-and-run` (FUSE unavailable in headless Xvfb/SSH)                                                                                                                                                     | none beyond shared US-010/US-011; AppImage extraction note recorded                                            |
 
 **Debian 13 (x86_64) VM run notes — 2026-12-21.** Headless quickemu VM,
 installed `.deb` `Zuro_0.1.8_amd64.deb` (package version 0.1.8), `indigo-server`
@@ -1166,7 +1166,11 @@ matched inside the VM).
   lacks. Installing the Visual C++ x64 redistributable made
   `C:\Windows\System32\msvcp140_1.dll` available; after restarting Zuro, Verify
   returned `ocsr_preload: { status: "loaded" }` and image recognition worked.
-  See US-013. Corrupt-file Verify/Repair UI was not repeated on Windows.
+  See US-013. Corrupting `vocab.json` in place with same-size bytes made Verify
+  show `Repair needed` and offer Repair; closing with Later and reopening from
+  the Models pane kept Repair; Repair ended ready and API Verify reported `ok`
+  with `ocsr_preload: loaded`. The fresh-root Cancel/Resume check was not
+  repeated on Windows (passed on Debian).
 - **Step 3/5 drawing, exports and recognition:** Layout and Clean ran through the
   real Windows sidecar (`/v2/indigo/layout`, `/v2/indigo/clean`) and undo/redo
   responded. With `caffeine.png`, the preview rendered caffeine; Add to Canvas
@@ -1176,13 +1180,35 @@ matched inside the VM).
   Close. Exports tested on Windows: PNG was a valid 553×392 image; **V3000 and
   InChI both wrote V2000 molfiles, reproducing US-010 on Windows**. V2000,
   SMILES and SVG were not separately re-run on Windows.
-- **Step 6/8 not repeated on Windows:** offline and legacy app-data migration
-  checks remain outstanding for the Windows row; they passed on Debian and in
-  the automated/unit coverage.
+- **Step 6 offline on Windows:** an outbound Windows Firewall rule blocked
+  `indigo-server.exe`. With models and legacy data moved aside (clean root), the
+  Download button left the error in the dialog's alert region naming the URL and
+  asking to check the network (no native alert), and Layout/Clean still ran
+  through the local sidecar (`/v2/indigo/layout`, `/v2/indigo/clean`). With the
+  models restored and the firewall rule still active, `caffeine.png` recognition
+  still rendered the caffeine preview locally. The firewall rule was removed
+  afterwards.
+- **Step 8 migration on Windows:** the VM's existing legacy directory was backed
+  up, then a seeded `%APPDATA%\dev.spalax.ChemistryDraw` with two recovery tabs,
+  one broken index entry, the models store and `previews/dummy.svg` was migrated:
+  the log reported `migrated 10 item(s)`, the recovery/model files were copied,
+  the broken entry and preview were skipped, models were ready and the tab
+  restored. On a second launch, a modified current metadata sentinel
+  (`name: CURRENT-WINS`) was preserved, a tab removed from the legacy index was
+  not resurrected, and models stayed ready. The original legacy directory was
+  restored after validation. The Windows WebView2 `chemistry-draw.recent`
+  localStorage fallback was not seeded/repeated on Windows (covered on Debian
+  and unit tests).
+- **Window-size observation (note):** on the 1280×800 VM screen, the default
+  1280×800 Windows window extended behind the taskbar, hiding the Ketcher
+  template bar and the footer buttons of tall dialogs until the window was
+  maximized. Maximizing restored both; this is a small-screen/window-size
+  behavior related to the responsive-layout story.
 - **Step 7 uninstall:** `%LOCALAPPDATA%\Zuro\uninstall.exe /S` removed the
   install directory, both shortcuts and the HKCU uninstall key;
   `%APPDATA%\dev.spalax.zuro` (models, recovery) and the Local log directory were
-  kept.
+  kept. Test-only app-data, firewall rule, Defender allow action, temp folder and
+  the restored original legacy directory were cleaned up/restored afterwards.
 
 #### US-001 findings and follow-ups (pending)
 
@@ -1256,10 +1282,10 @@ the VM rows above beyond the recorded findings.
   though Verify's artifact checks were `ok`. Installing the Visual C++
   redistributable supplied `msvcp140_1.dll` and preload/recognition then worked.
   The Windows installer needs to ship/install the required MSVC runtime DLLs.
-- **Remaining VM rows (pending user-run/assistant follow-up).** Fedora/RHEL
-  `.rpm` validation remains pending. Windows offline, corrupt/Repair UI and
-  legacy migration checks remain outstanding; Windows steps 1/2/3/4/5/7 were
-  executed and recorded above.
+- **Remaining VM rows (pending user-run/follow-up).** Fedora/RHEL `.rpm`
+  validation remains pending. Windows fresh-root Cancel/Resume and the
+  WebView2 `chemistry-draw.recent` fallback were not repeated; all other
+  Windows checklist steps were executed and recorded above.
 
 ---
 
