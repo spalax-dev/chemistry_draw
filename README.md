@@ -19,14 +19,6 @@
 > **Community project.** Zuro is an unofficial desktop packaging of
 > [Ketcher](https://github.com/epam/ketcher) (© EPAM Systems, Apache 2.0). It
 > is not affiliated with or supported by EPAM.
->
-> **Identity.** Zuro ships with the Trazo logo and the Ultramar accent palette
-> (`#3B82F6`) under the bundle identifier `dev.spalax.zuro`. This release was
-> previously packaged as Chemistry Draw: on first launch it copies recovery
-> tabs and the downloaded model cache from the legacy
-> `dev.spalax.ChemistryDraw` app-data directory without deleting the original,
-> and recent documents move to the `zuro.recent` storage key with a one-time
-> fallback read. Release notes and tags keep the earlier name for history.
 
 ## Features
 
