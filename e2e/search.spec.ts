@@ -645,6 +645,7 @@ test.describe("search result placement on the current canvas", () => {
     await expect(searchDialog(page)).toBeHidden();
     const error = errorDialog(page);
     await expect(error).toBeVisible();
+    await expect(error).toHaveAccessibleName("Error");
     await expect(error).toContainText("Could not place Aspirin");
     const errorText = await error.innerText();
     expect(errorText).not.toContain('"error"');

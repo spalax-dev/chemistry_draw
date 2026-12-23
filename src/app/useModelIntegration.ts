@@ -30,8 +30,8 @@ export interface UseModelIntegrationOptions {
   apiBase: string | null;
   /** The mounted editor, read through its ref. */
   ketcherRef: MutableRefObject<Ketcher | null>;
-  /** Inline error text, if any; the one-time auto-open waits for it to clear. */
-  errorText: string | null;
+  /** The inline error dialog is open; the one-time auto-open waits for it to clear. */
+  errorOpen: boolean;
   /** Any base dialog is open, so the Models dialog folds into the mirror. */
   dialogsOpen: boolean;
   /** Mirrors whether any dialog owns the screen. */
@@ -40,8 +40,8 @@ export interface UseModelIntegrationOptions {
   busyRef: MutableRefObject<boolean>;
   /** The last reported error and when it was shown, used to dedupe messages. */
   lastErrorRef: MutableRefObject<{ msg: string; at: number }>;
-  /** Reports a user-visible error. */
-  showError: (text: string) => void;
+  /** Reports a user-visible error with an optional dialog title (default `Error`). */
+  showError: (message: string, title?: string) => void;
   /** Saves the active tab; Save As asks for a destination. */
   saveActiveTab: (mode: "save" | "save-as") => Promise<SaveOutcome>;
   /** Starts a new document from the toolbar. */
@@ -54,7 +54,7 @@ export interface UseModelIntegrationOptions {
 
 /** The model surface plus the editor-error reporter the shell exposes. */
 export interface UseModelIntegrationResult extends ModelSetupController {
-  /** Reports an editor error in the app dialog, deduped within five seconds. */
+  /** Reports an editor error with its mapped dialog title, deduped within five seconds. */
   handleError: (raw: unknown) => void;
 }
 
@@ -68,7 +68,7 @@ export function useModelIntegration({
   ready,
   apiBase,
   ketcherRef,
-  errorText,
+  errorOpen,
   dialogsOpen,
   dialogOpenRef,
   busyRef,
@@ -90,7 +90,7 @@ export function useModelIntegration({
     apiBase,
     apiBaseRef,
     ketcherRef,
-    errorOpen: errorText !== null,
+    errorOpen,
   });
   const { modelsOpen, modelsVisible, openModels, reportModelUnavailable } = model;
 
@@ -108,11 +108,7 @@ export function useModelIntegration({
       if (msg === lastErrorRef.current.msg && now - lastErrorRef.current.at < 5000) return;
       lastErrorRef.current = { msg, at: now };
       const described = describeError(raw);
-      const text =
-        described.title === "Error"
-          ? described.message
-          : `${described.title}: ${described.message}`;
-      showError(text);
+      showError(described.message, described.title);
       // A corrupt-but-present artifact still reports a healthy status (a status
       // read never hashes), so recognition is the only signal that needs repair.
       if (isModelUnavailable(raw)) reportModelUnavailable();

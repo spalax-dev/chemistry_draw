@@ -79,10 +79,12 @@ async function openRecognition(
 async function expectInAppError(page: Page, copy: string): Promise<void> {
   const dialog = errorDialog(page);
   await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAccessibleName("Structure problem");
   await expect(dialog).toContainText(copy);
   const text = await dialog.innerText();
   expect(text).not.toMatch(/"(state|error)":/);
   expect(text).not.toContain("FAILURE");
+  expect(text).not.toContain("Structure problem:");
 }
 
 test("successful recognition uploads the fixture, polls PENDING to SUCCESS and adds the molecule", async ({
@@ -264,10 +266,14 @@ test("an offline upload failure renders the in-app error dialog without a native
 
   const dialog = errorDialog(page);
   await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAccessibleName("Structure problem");
+  await expect(dialog).toContainText(
+    "The chemistry server is not responding. Restart the app or check the connection.",
+  );
   const text = await dialog.innerText();
   expect(text).not.toMatch(/"(state|error)":/);
   expect(text).not.toContain("FAILURE");
-  expect(text).toMatch(/Failed to fetch|Load failed|not responding|check the connection/i);
+  expect(text).not.toMatch(/Failed to fetch|Load failed/);
   expect(nativeDialogs).toEqual([]);
 
   await expect(recognitionDialog(page)).toBeVisible();

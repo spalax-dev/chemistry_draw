@@ -2,7 +2,7 @@
  * Dialog state for the application shell.
  *
  * It owns only the overlay flags the shell renders and the keydown handler
- * consults: the export dialog, the close prompt, the error banner, the notice,
+ * consults: the export dialog, the close prompt, the error dialog, the notice,
  * the Search dialog, the File popup and the dialog-open mirror. It contains no
  * domain decisions: it never decides what to export, whether a tab is dirty or
  * which file to write; the command modules own those rules and only read or set
@@ -29,11 +29,14 @@ export interface UseDialogsResult {
   closePrompt: ClosePrompt | null;
   /** Sets the prompt a close command shows. */
   setClosePrompt: (prompt: ClosePrompt | null) => void;
-  /** The inline error text, or `null` when there is none. */
-  errorText: string | null;
-  /** Shows an inline error. */
-  showError: (text: string) => void;
-  /** Clears the inline error. */
+  /** The inline error dialog content, or `null` when there is none. */
+  error: { title: string; message: string } | null;
+  /**
+   * Shows the inline error dialog. The optional `title` defaults to `Error`;
+   * recognition failures pass `Structure problem` with the friendly message.
+   */
+  showError: (message: string, title?: string) => void;
+  /** Clears the inline error dialog. */
   clearError: () => void;
   /** The already-open notice, or `null` when there is none. */
   notice: { title: string; message: string } | null;
@@ -68,7 +71,7 @@ export interface UseDialogsResult {
 export function useDialogs({ backstageOpen }: { backstageOpen: boolean }): UseDialogsResult {
   const [exportOpen, setExportOpen] = useState(false);
   const [closePrompt, setClosePrompt] = useState<ClosePrompt | null>(null);
-  const [errorText, setErrorText] = useState<string | null>(null);
+  const [error, setError] = useState<{ title: string; message: string } | null>(null);
   /** Already-open notice (§5.10); the caller supplies title and message. */
   const [notice, setNotice] = useState<{ title: string; message: string } | null>(null);
   /** The own Search dialog; counts as an app dialog while open. */
@@ -79,10 +82,10 @@ export function useDialogs({ backstageOpen }: { backstageOpen: boolean }): UseDi
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const fileMenuOpenRef = useRef(false);
 
-  /** Shows an inline error and records it as a recent structured frontend error. */
-  const showError = useCallback((text: string) => {
-    setErrorText(text);
-    logFrontendError(text, "error");
+  /** Shows the inline error dialog and records it as a recent structured frontend error. */
+  const showError = useCallback((message: string, title = "Error") => {
+    setError({ title, message });
+    logFrontendError(message, "error");
   }, []);
 
   /** Keeps the rendered File menu and the shortcut handler in sync. */
@@ -92,7 +95,7 @@ export function useDialogs({ backstageOpen }: { backstageOpen: boolean }): UseDi
   }, []);
 
   const closeExport = useCallback(() => setExportOpen(false), []);
-  const clearError = useCallback(() => setErrorText(null), []);
+  const clearError = useCallback(() => setError(null), []);
   const clearNotice = useCallback(() => setNotice(null), []);
 
   // Keep the keydown handler aware of the dialogs without re-subscribing.
@@ -100,7 +103,7 @@ export function useDialogs({ backstageOpen }: { backstageOpen: boolean }): UseDi
     backstageOpen ||
     exportOpen ||
     closePrompt !== null ||
-    errorText !== null ||
+    error !== null ||
     notice !== null ||
     searchOpen;
   useEffect(() => {
@@ -113,7 +116,7 @@ export function useDialogs({ backstageOpen }: { backstageOpen: boolean }): UseDi
     closeExport,
     closePrompt,
     setClosePrompt,
-    errorText,
+    error,
     showError,
     clearError,
     notice,

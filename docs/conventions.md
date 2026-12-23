@@ -118,8 +118,10 @@ Every dialog this app adds — recovery prompt, close guard, save/export errors,
 recognition failures and the model setup panel — is an **in-app HTML component**,
 never a Tauri native `message` / `confirm` / `ask`. Alerts use
 `src/ui/Dialog.tsx` and `ErrorDialog` (`src/ui/DocumentDialogs.tsx`);
-`ErrorDialog`'s optional `title` defaults to `Error`, and recognition failures
-pass `Structure problem`. Do **not** call `message()` or browser `alert()` /
+`ErrorDialog`'s optional `title` defaults to `Error` for generic document
+failures, and recognition/JSON failures pass `Structure problem` with the
+friendly copy as the body (no `Structure problem:` prefix). Do **not** call
+`message()` or browser `alert()` /
 `confirm()` for in-app errors: an OS dialog cannot carry the Ketcher styling and
 sits outside the webview. Native dialogs are only for file selection — Tauri
 `open` / `save` for Open, Save As and Export destinations. The model setup

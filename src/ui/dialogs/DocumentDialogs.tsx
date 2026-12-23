@@ -132,19 +132,31 @@ export function ExportDialog({ onExport, onCancel }: ExportDialogProps) {
 }
 
 /**
- * Props for {@link ErrorDialog}: the failure `message` shown in the body and
- * `onClose` for the single Close action (Escape dismisses it too).
+ * Props for {@link ErrorDialog}: the optional `title` (defaults to `Error`),
+ * the failure `message` shown in the body and `onClose` for the single Close
+ * action (Escape dismisses it too).
  */
 export interface ErrorDialogProps {
+  /**
+   * Visible title; defaults to `Error` for generic document failures.
+   * Recognition and JSON failures pass `Structure problem`.
+   */
+  title?: string;
+  /** Friendly failure copy shown in the body; never raw JSON or a title prefix. */
   message: string;
   onClose: () => void;
 }
 
-/** In-app replacement for native alerts on new save/export failures. */
-export function ErrorDialog({ message, onClose }: ErrorDialogProps) {
+/**
+ * In-app replacement for native alerts on document and recognition failures.
+ * The optional `title` defaults to `Error`; recognized failures pass
+ * `Structure problem` with the friendly copy as the body (no `Structure
+ * problem:` prefix).
+ */
+export function ErrorDialog({ title = "Error", message, onClose }: ErrorDialogProps) {
   return (
     <Dialog
-      title="Error"
+      title={title}
       onCancel={onClose}
       actions={
         <Button variant="primary" data-autofocus="true" onClick={onClose}>
