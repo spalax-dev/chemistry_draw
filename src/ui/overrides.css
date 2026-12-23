@@ -31,9 +31,10 @@
  */
 
 /*
- * Ketcher always renders an "Imago version" selector in the Recognize dialog.
- * Zuro ships one local OCSR model, so there is no version to pick; the selector
- * (and its query parameter) is meaningless here.
+ * Ketcher always renders an "Imago version" selector in the Import Structure
+ * from Image dialog (opened from the native Open dialog's Open from image
+ * entry). Zuro ships one local OCSR model, so there is no version to pick; the
+ * selector (and its query parameter) is meaningless here.
  * The class is CSS-module hashed (`Recognize-module_imagoVersion__nBIj6`), so
  * match on the stable substring instead of the full class name.
  */

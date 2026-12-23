@@ -386,10 +386,13 @@ parser and the write-generation helper that the tab store and `App.tsx` consume.
 
 ### 5.2 Recognition
 
-`docs/planning/sequences/recognition-flow.puml`. Ketcher's built-in Recognize
-control hardcodes `POST /v2/imago/uploads` and polls
-`GET /v2/imago/uploads/{id}`. The sidecar accepts the image, stores it in the job
-store, and a blocking worker runs:
+`docs/planning/sequences/recognition-flow.puml`. Ketcher 3.21 renders image
+recognition as the native **Open** dialog's **Open from image** file drop
+(which opens **Import Structure from Image**), not as a separate visible
+**Recognize Molecule** toolbar control. Ketcher's built-in recognition flow
+hardcodes `POST /v2/imago/uploads` and polls `GET /v2/imago/uploads/{id}`. The
+sidecar accepts the image, stores it in the job store, and a blocking worker
+runs:
 
 1. the ONNX binary filter (`contains_molecule`), using the calibrated threshold
    from the catalog;
@@ -410,13 +413,15 @@ values live in `docs/benchmarks/threshold-calibration.md` and the model catalog
 
 `docs/planning/sequences/model-setup.puml`. A clean install has an empty model
 root, so `GET /v2/models` reports `ready: false` and `/v2/info` advertises
-`imago_versions: []`, which disables Recognize. The app auto-opens the setup
+`imago_versions: []`, which disables the Open dialog's **Open from image**
+entry. The app auto-opens the setup
 dialog once and offers **Download** (opt-in). The downloader preflights free
 space, streams each artifact to a `.part` file with HTTP Range resume, verifies
 size and SHA-256, installs with an atomic rename and writes the manifest last.
 The dialog polls `GET /v2/models` every 500 ms while a run is active. On `ready`,
 the app copies the freshly advertised capability into Ketcher's option store in
-place, so Recognize enables without a remount or canvas loss.
+place, so image recognition (Open → Open from image) enables without a remount
+or canvas loss.
 
 ### 5.4 Startup
 
@@ -675,7 +680,7 @@ Performance is a recorded, comparable property, not a one-off anecdote
   `ocsr.warm.recognize` p50 1791.688 ms/p95 2026.948 ms
   (`perf/baseline.json`). Only the warm figure
   gates; the cold figure is reported so the first-use cost stays visible. The
-  pair preloads on model install/verify instead of on the first Recognize, so a
+  pair preloads on model install/verify instead of on the first recognition, so a
   ready model store does not charge the cold load to the first user action.
 - **Manual pre-release gate.** The gate is a recorded run on the reference VM
   before a release, compared with `perf/baseline.json`. It is deliberately not a

@@ -2,17 +2,19 @@
  * Ketcher runtime integration seams that are not exposed through the public
  * API. Five private seams meet here:
  *
- * - `app.imagoVersions` (and the derived `Recognize` disabled state) lives in
- *   the Redux store owned by Ketcher's React tree. Ketcher 3.21 narrowed
- *   `ketcher.editor.options()` to render options: `app` is Redux store state,
- *   so passing it to `options()` is rejected by the 3.21 types and never
- *   reaches the toolbar. `applyAppOptionsToStore` dispatches the same
+ * - `app.imagoVersions` (and the derived image-recognition disabled state that
+ *   Ketcher exposes through its native Open dialog → Open from image entry)
+ *   lives in the Redux store owned by Ketcher's React tree. Ketcher 3.21
+ *   narrowed `ketcher.editor.options()` to render options: `app` is Redux
+ *   store state, so passing it to `options()` is rejected by the 3.21 types and
+ *   never reaches the toolbar. `applyAppOptionsToStore` dispatches the same
  *   `APP_OPTIONS` + `UPDATE` pair Ketcher's own `checkServer` thunk uses,
- *   followed by a no-op `ACTION` so the toolbar action state (which gates
- *   Recognize) is recomputed; `applyKetcherAppOptions` resolves the mounted
- *   store first. `initKetcherServerMode` is the editor-init entry point that
- *   applies it and logs a failure. The editor is not remounted and the struct,
- *   selection and undo history survive.
+ *   followed by a no-op `ACTION` so the toolbar action state (which gates the
+ *   Open from image entry in Ketcher's Open dialog) is recomputed;
+ *   `applyKetcherAppOptions` resolves the mounted store first.
+ *   `initKetcherServerMode` is the editor-init entry point that applies it and
+ *   logs a failure. The editor is not remounted and the struct, selection and
+ *   undo history survive.
  * - Ketcher exposes no public "open a dialog" or "clear the armed tool" API.
  *   `openStructureLibrary` dispatches the same `MODAL_OPEN` action as Ketcher's
  *   `template-lib` toolbar button, and `cancelActiveTool` sends the Escape the
@@ -24,7 +26,7 @@
  *   through the Indigo route first. It never creates a tab or replaces the
  *   canvas (`setMolecule`).
  * - The editor needs a struct-service provider pointed at the sidecar, and its
- *   Recognize promise must not replay a stale result; the provider and the
+ *   recognize promise must not replay a stale result; the provider and the
  *   `/v2/info` resolution live here.
  * - Welcome's template cards and the backstage need Ketcher's real Structure
  *   Library, serialized to KET and cached after the first paint.
@@ -34,8 +36,8 @@
  * `getState().options.app` exists, wraps every dispatch in `try`/`catch` and
  * returns `false` on any mismatch. If a future Ketcher version changes the
  * store or the action shapes, the caller keeps working with the capability
- * unapplied (Recognize stays disabled) and the backstage reports that it could
- * not open the library.
+ * unapplied (image recognition / Open from image stays disabled) and the
+ * backstage reports that it could not open the library.
  *
  * A future Ketcher bump must re-check, before the dependency moves: that `app`
  * is still Redux state (not render options); the `APP_OPTIONS`/`UPDATE`/`ACTION`
@@ -252,7 +254,8 @@ export function applyAppOptionsToStore(
     store.dispatch({ type: "APP_OPTIONS", data: { ...app } });
     store.dispatch({ type: "UPDATE" });
     // A no-op action recomputes Ketcher's actionState (and therefore the
-    // Recognize `disabled` flag) without changing the active tool or the struct.
+    // image-recognition `disabled` flag) without changing the active tool or
+    // the struct.
     store.dispatch({ type: "ACTION", action: () => undefined });
     return true;
   } catch {
@@ -627,14 +630,15 @@ export async function resolveApiBase(): Promise<ResolvedApi> {
 /**
  * Struct service provider that discards stale recognition results.
  *
- * Ketcher's Recognize dialog dispatches `setStruct` from every `recognize`
- * promise it starts. Changing the image while a recognition is still running
- * lets the older promise resolve after the newer one, overwriting the fresh
- * preview (or clearing it with an outdated error). Each call takes a monotonic
- * token and only the latest token may settle; stale promises stay pending
- * forever so the Ketcher thunk never dispatches an outdated result. The result
- * also gets a unique molfile title so Ketcher's title-keyed preview cache does
- * not replay an earlier structure.
+ * Ketcher's Import Structure from Image flow (opened from the native Open
+ * dialog's Open from image entry) dispatches `setStruct` from every
+ * `recognize` promise it starts. Changing the image while a recognition is
+ * still running lets the older promise resolve after the newer one, overwriting
+ * the fresh preview (or clearing it with an outdated error). Each call takes a
+ * monotonic token and only the latest token may settle; stale promises stay
+ * pending forever so the Ketcher thunk never dispatches an outdated result. The
+ * result also gets a unique molfile title so Ketcher's title-keyed preview
+ * cache does not replay an earlier structure.
  */
 export class StaleSafeStructServiceProvider extends RemoteStructServiceProvider {
   private recognizeToken = 0;

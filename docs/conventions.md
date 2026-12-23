@@ -258,10 +258,12 @@ not put decisions inline in JSX or in an event handler.
   (`src/ui/editorButtons.ts`). Cast to `ButtonsConfig` only where Ketcher's
   `ButtonName` union is incomplete (`save`), and justify the cast in a comment.
   Never hide native UI with CSS `display: none`, a DOM query or a Ketcher source
-  edit. Ketcher's built-in **Recognize** entry stays visible: the app uses it
-  for the ONNX/OCSR flow; only the native Save As entry is replaced. (The
-  app-registered `Models` control is not native UI; its one sanctioned DOM hook
-  is in §6.5.1.)
+  edit. Ketcher's built-in image-recognition entry stays enabled: the app uses
+  it for the ONNX/OCSR flow; in Ketcher 3.21 it is rendered from the native
+  **Open** dialog → **Open from image** (which opens **Import Structure from
+  Image**), not as a separate visible **Recognize Molecule** toolbar button.
+  Only the native Save As entry is replaced. (The app-registered `Models`
+  control is not native UI; its one sanctioned DOM hook is in §6.5.1.)
 - Register them through the `Editor` `customButtons` prop and handle them as
   `CUSTOM_BUTTON_PRESSED` custom actions. Button ids are namespaced
   `zuro:<command>`; one listener dispatches by id.

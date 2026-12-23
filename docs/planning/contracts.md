@@ -98,7 +98,8 @@ A contract without a consumer is not a contract; delete it.
 
 `imago_versions` is a **synthetic capability list**, not an Imago build. It is
 `["local-ocsr"]` only when the manifest is usable and both models' required
-artifacts exist; otherwise `[]` and Ketcher disables Recognize. The capability
+artifacts exist; otherwise `[]` and Ketcher disables its image-recognition
+entry (Open dialog → **Open from image**). The capability
 check is metadata plus existence only — no hashing, no session. The examples
 above show the shape; a clean install answers `[]` and may report no model ids.
 
@@ -230,7 +231,10 @@ error. Only an incomplete decode is `422`.
 ### 3.5 Ketcher compatibility shim
 
 Ketcher 3.21's `RemoteStructService.recognize()` hardcodes this protocol. The
-route name is Ketcher's; the pipeline behind it is local.
+rendered entry point is Ketcher's native **Open** dialog → **Open from image**
+(which opens **Import Structure from Image**), not a separate visible
+**Recognize Molecule** toolbar control. The route name is Ketcher's; the
+pipeline behind it is local.
 
 | Method | Path                              | Contract                                                                                                                                                                                                                |
 | ------ | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -252,8 +256,8 @@ route name is Ketcher's; the pipeline behind it is local.
   next poll; a resolved job is discarded 600 s after it resolves. The store is
   in-memory and per-process; a restart drops every job. Uploaded bytes are
   dropped as soon as the job resolves.
-- Failure messages and the `ErrorDialog` copy are a contract: the table in
-  `docs/architecture.md` §7, "Recognize Molecule compatibility flow", lists every
+- Failure messages and the `ErrorDialog` copy are a contract: the failure table
+  in `docs/architecture.md` §7 (the recognition compatibility flow) lists every
   condition. `src/recognizeErrors.ts` maps the documented substrings; changing a
   backend message requires changing that mapping and its tests.
 

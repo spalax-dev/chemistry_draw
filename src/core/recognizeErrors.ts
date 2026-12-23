@@ -23,7 +23,7 @@ export const MODEL_UNAVAILABLE = "Recognition models are not available.";
 /**
  * Substring → friendly copy for errors surfaced by Ketcher or the sidecar.
  *
- * Recognize Molecule failures arrive as the stringified `FAILURE` body
+ * Image-recognition failures arrive as the stringified `FAILURE` body
  * (`{"state":"FAILURE","error":"…"}`), so these keys are substrings of the
  * documented sidecar messages, not whole strings. The copy is UI-owned: it
  * must never echo the raw JSON.

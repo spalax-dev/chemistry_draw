@@ -73,14 +73,16 @@ About section carry the same identity.
 
 The sidecar links Indigo and Indigo Renderer on every platform. It ships no
 Imago backend: no Imago library, worker binary or native dependency, and
-`/v2/health` has no Imago fields. Ketcher's built-in **Recognize Molecule**
-control, however, hardcodes the Imago job protocol: `POST
+`/v2/health` has no Imago fields. Ketcher's built-in image-recognition flow —
+rendered as the native **Open** dialog's **Open from image** file drop, which
+opens **Import Structure from Image**, not a separate visible **Recognize
+Molecule** toolbar control — hardcodes the Imago job protocol: `POST
 {apiPath}imago/uploads` followed by `GET {apiPath}imago/uploads/:id`. The
 sidecar registers that pair as a **compatibility shim**: the route name is
 Ketcher's, the pipeline behind it is the local filter + OCSR + Indigo path, and
 the real Imago library never runs. `/v2/info` advertises one synthetic
 `imago_versions` entry (`local-ocsr`) when the required model artifacts are
-installed (B3, §7) because Ketcher disables the control when the list is empty;
+installed (B3, §7) because Ketcher disables that entry when the list is empty;
 it is capability advertisement, not an Imago build.
 
 Phase B1 adds an ONNX Runtime classifier (`POST /v2/filter/classify`) that
@@ -88,7 +90,8 @@ decides whether an image contains a chemical structure. Phase B2 adds OCSR
 inference (image → SMILES) through `POST /v2/ocsr/recognize`, the contract
 activity 8 defines. Activity 9 (`phase-b2-recognize-e2e`) wires them end to end
 — filter gate → OCSR → SMILES → V2000 molfile through Indigo — behind the
-`imago/uploads` job protocol and re-enables the **Recognize Molecule** UI. The
+`imago/uploads` job protocol and re-enables the image-recognition entry (in
+Ketcher 3.21 the native **Open** dialog's **Open from image** path). The
 flow is implemented; section 7 is its contract. B3 adds the opt-in model
 delivery backend (activity 11) — a bundled catalog, a resumable downloader and
 the `/v2/models` routes — and the first-run setup UI (activity 12): a Models
@@ -148,13 +151,16 @@ Pattern rules:
   `http://127.0.0.1:<port>/v2/`; it discards stale recognition results (§7).
 - `src/logging.ts` transparently mirrors `console.*`, uncaught errors and
   unhandled rejections into the Tauri log. It is a no-op outside Tauri.
-- **Recognize Molecule** is Ketcher's built-in "Import Structure from Image"
-  dialog. `App.tsx` removes the `hidden` button option and the sidecar
-  advertises the synthetic `imago_versions` capability when the models are
-  installed (B3); Ketcher POSTs the image and polls the compatibility job. The
+- **Image recognition** is Ketcher's built-in image-recognition flow, rendered
+  from the native **Open** dialog's **Open from image** entry (which opens the
+  **Import Structure from Image** dialog), not a separate toolbar control.
+  `App.tsx` leaves the `recognize` button option unhidden and the sidecar
+  advertises the synthetic
+  `imago_versions` capability when the models are installed (B3); Ketcher POSTs
+  the image and polls the compatibility job. The
   **Models** toolbar entry and its in-app setup dialog are the way the models
   are installed; after a successful download the app copies the advertised list
-  into Ketcher's option store in place, so the control enables without a
+  into Ketcher's option store in place, so the entry enables without a
   remount (§7, "Model setup UI"). Failures reach `errorHandler` as JSON
   text; `src/recognizeErrors.ts` unwraps and maps them, and `App.tsx` renders
   every one in the in-app `ErrorDialog` (title `Structure problem`), never a
@@ -422,9 +428,10 @@ document format, so Save never goes through it: `.ket` defaulting comes from our
 own Save action and its Save As dialog. The app owns Save, New and Export, so the
 native entry is removed from the UI through the `Editor` `buttons` prop supplied
 by `src/ui/editorButtons.ts`:
-`buttons: { save: { hidden: true } }`. Ketcher's built-in **Recognize** entry
-stays visible so the ONNX/OCSR flow is reachable; its unused Imago version
-selector is hidden by `src/overrides.css` (§7).
+`buttons: { save: { hidden: true } }`. Ketcher's built-in image-recognition
+entry stays enabled so the ONNX/OCSR flow is reachable from the **Open** dialog's
+**Open from image** path; its unused Imago version selector is hidden by
+`src/overrides.css` (§7).
 
 Ketcher's `isHidden(options, name)` reads `options.buttons[name]?.hidden`
 (`ketcher-react` `dist/index.js`), the top toolbar derives `hiddenButtons` from
@@ -532,7 +539,7 @@ pair is a compatibility shim for Ketcher's built-in job protocol, not an Imago
 backend: the implementation is the local filter → OCSR → Indigo pipeline, no
 Imago library or worker ships, and `/v2/health` exposes no Imago fields. The
 only Imago-looking field is the synthetic capability list, which Ketcher needs
-to enable its Recognize control.
+to enable the **Open** dialog's **Open from image** entry.
 
 ---
 
@@ -543,8 +550,9 @@ contain a chemical structure?) and an **OCSR** model (image → SMILES). B1
 delivers the runtime foundation, the filter and the shipped ONNX Runtime. B2
 adds OCSR inference: one hand-drawn model, a separate preprocessing pipeline
 and `POST /v2/ocsr/recognize`. Activity 9 (`phase-b2-recognize-e2e`) adds the
-implemented filter gate, the Ketcher-compatible job adapter and the re-enabled
-Recognize UI on top of it. Model download (B3) is delivered by activity 11, its
+implemented filter gate, the Ketcher-compatible job adapter and the enabled
+image-recognition entry (in Ketcher 3.21 the native **Open** dialog's **Open
+from image** path) on top of it. Model download (B3) is delivered by activity 11, its
 first-run setup UI by activity 12 and its packaged clean-install validation by
 activity 13; all three are documented in the Model delivery subsection below.
 **B1, B2 and B3 are delivered on the 1.x line** (B1/B2 complete 2026-11-11/13,
@@ -660,8 +668,9 @@ does not change the classifier entry or the schema version.
 
 A clean install ships **no model weights**. The sidecar owns the catalog and the
 downloader; the Tauri host only supplies the model root. Downloading is
-**opt-in**: startup fetches nothing, and Recognize stays disabled until both
-model families are installed and the setup UI opts in.
+**opt-in**: startup fetches nothing, and the image-recognition entry (Open
+dialog → Open from image) stays disabled until both model families are installed
+and the setup UI opts in.
 
 #### Bundled catalog
 
@@ -973,7 +982,8 @@ older bundled catalog; reinstall the app version that matches it.
 manifest is a usable schema-1 document (the catalog slots name the artifact paths
 and SHA-256 values) and both model ids' required artifacts exist on disk — a
 cheap metadata/existence check with no hash and no session. Otherwise it
-advertises `[]`, so Ketcher disables Recognize on a clean install. `/v2/models`
+advertises `[]`, so Ketcher disables its image-recognition entry (Open dialog
+→ **Open from image**) on a clean install. `/v2/models`
 still answers with the status above, and Indigo keeps working. After a download
 completes, the next `/v2/info` advertises the capability; the setup UI reads it
 and refreshes Ketcher's option store in place ("Model setup UI" below).
@@ -1189,18 +1199,19 @@ and tries again on the next tick; it never raises a native alert. `verify` is a
 single request, not a poll.
 
 **Ready and capability update (no remount).** Until the models are ready,
-`/v2/info` advertises `imago_versions: []`, so Ketcher keeps its built-in
-Recognize control disabled. When a status report becomes `ready: true`, the app
-fetches `/v2/info` and copies its `imago_versions` array into Ketcher's option
-store through `src/ketcherOptions.ts`.
+`/v2/info` advertises `imago_versions: []`, so Ketcher keeps the
+image-recognition entry in its **Open** dialog disabled. When a status report
+becomes `ready: true`, the app fetches `/v2/info` and copies its `imago_versions`
+array into Ketcher's option store through `src/ketcherOptions.ts`.
 
 The published Ketcher's `ketcher.editor.options()` is **not** that store: it
 rebuilds the render (clears the client area and recreates the canvas) and leaves
 the React store's `app.imagoVersions` and the toolbar `actionState` unchanged, so
-the Recognize control stays disabled. The adapter therefore locates the store from
+the image-recognition entry stays disabled. The adapter therefore locates the store from
 the `.Ketcher-root` React container and dispatches Ketcher's own
 `APP_OPTIONS` + `UPDATE` pair, followed by a no-op `ACTION` (the action shape
-the toolbar dispatches) so the derived `recognize.disabled` flag is recomputed:
+the toolbar dispatches) so the derived image-recognition `disabled` flag is
+recomputed:
 
 ```ts
 store.dispatch({ type: "APP_OPTIONS", data: { server: true, imagoVersions } });
@@ -1278,7 +1289,7 @@ rebuilds the render and never updates the toolbar. The adapter is deliberately
 defensive: it optional-chains the `clientArea.closest` lookup, caps the fiber
 walk, accepts only a store whose `getState().options.app` exists, wraps every
 dispatch in `try`/`catch` and returns `false` on any mismatch, so the app keeps
-working with Recognize disabled instead of crashing. A Ketcher upgrade must
+working with image recognition disabled instead of crashing. A Ketcher upgrade must
 re-check the store shape, the `APP_OPTIONS`/`UPDATE`/`ACTION` action types and
 this contract before bumping the dependency.
 
@@ -1304,8 +1315,9 @@ the contract, not an afterthought of the dev checkout:
   size figures are measured but provisional until re-captured for a release),
   both models
   `installed: false` with their `missing` lists and `download.state: "idle"`.
-  `/v2/info` advertises `imago_versions: []`, so Ketcher disables Recognize,
-  while Indigo keeps serving. The setup UI sees `ready: false` and auto-opens
+  `/v2/info` advertises `imago_versions: []`, so Ketcher disables its
+  image-recognition entry (Open dialog → **Open from image**), while Indigo
+  keeps serving. The setup UI sees `ready: false` and auto-opens
   the **Models** dialog exactly once; **Later** leaves the editor fully usable
   and starts no download. The **Models** control is visible in the toolbar
   because the install is not ready.
@@ -1316,8 +1328,9 @@ the contract, not an afterthought of the dev checkout:
   reports `ready: true` with
   `installed_bytes == total_bytes == 323987190`; `POST /v2/models/verify`
   reports `ok: true`; `/v2/info` advertises `["local-ocsr"]`; and the dialog
-  enables Recognize in place without a remount, so the canvas, selection and
-  undo history survive (§7, "Model setup UI"). The **Models** control
+  enables image recognition (Open → Open from image) in place without a remount,
+  so the canvas, selection and undo history survive (§7, "Model setup UI"). The
+  **Models** control
   disappears once this ready state is observed: there is no update and no last
   verify repair.
 - **The packaged sidecar is self-sufficient.** Running
@@ -1697,7 +1710,7 @@ confidence warning, the filter and the molfile conversion belong to the
 compatibility flow below; `/v2/ocsr/recognize` itself keeps returning `200` for
 a complete low-confidence decode.
 
-### Recognize Molecule compatibility flow (Phase B2)
+### Image-recognition compatibility flow (Phase B2 — Ketcher Open → Open from image)
 
 > **Status:** implemented by activity 9 (`phase-b2-recognize-e2e`). This
 > subsection describes the shipped contract and the tests that pin it.
@@ -1807,8 +1820,8 @@ renders in the Ketcher-styled in-app `ErrorDialog` (`src/ui/DocumentDialogs.tsx`
 over `src/ui/Dialog.tsx`): title **Structure problem**, the friendly copy from
 the table, a single **Close** button, and Ketcher's dimmed hatch backdrop above
 the still-mounted editor. It is a webview component, not an OS window: the
-Recognize path never calls the Tauri `message()` dialog and never falls back to
-browser `alert()`. A failure with no mapped copy and no JSON body keeps the
+image-recognition path never calls the Tauri `message()` dialog and never falls
+back to browser `alert()`. A failure with no mapped copy and no JSON body keeps the
 generic **Error** title. Native dialogs remain only for file pickers: Tauri
 `open` / `save` for Open, Save As and Export destinations.
 
@@ -1852,17 +1865,20 @@ listing: it exists only to bridge Ketcher's asynchronous protocol to a
 synchronous pipeline.
 
 **UI re-enabled.** `App.tsx` no longer passes
-`buttons={{ recognize: { hidden: true } }}`. The control is enabled by the
-sidecar's synthetic `imago_versions` list when the models are installed (B3),
-not by a local option: Ketcher recomputes the button's `disabled` state from
-`app.imagoVersions` after `GET /v2/info` and keeps the control disabled when
-the list is empty. The model setup dialog copies the advertised list into
-Ketcher's option store in place after a successful download (no remount, no
-canvas loss; §7 "Model setup UI").
+`buttons={{ recognize: { hidden: true } }}`. Ketcher's image-recognition entry
+is enabled by the sidecar's synthetic `imago_versions` list when the models are
+installed (B3), not by a local option: Ketcher recomputes the entry's
+`disabled` state from `app.imagoVersions` after `GET /v2/info` and keeps it
+disabled when the list is empty. The model setup dialog copies the advertised
+list into Ketcher's option store in place after a successful download (no
+remount, no canvas loss; §7 "Model setup UI"). In Ketcher 3.21 the entry is
+rendered in the native **Open** dialog as **Open from image** (opening
+**Import Structure from Image**), not a separate toolbar control.
 
-Ketcher's built-in dialog still renders an "Imago version" selector, so
-`src/overrides.css` (imported by `App.tsx` after the Ketcher stylesheet) hides
-the label with `label[class*="imagoVersion"] { display: none !important; }`.
+Ketcher's built-in **Import Structure from Image** dialog still renders an
+"Imago version" selector, so `src/overrides.css` (imported by `App.tsx` after
+the Ketcher stylesheet) hides the label with
+`label[class*="imagoVersion"] { display: none !important; }`.
 The selector is meaningless here: Zuro serves one local OCSR model,
 so there is no version choice; the label and the optional `?version=` query are
 Ketcher protocol artifacts, not an Imago dependency. Ketcher defaults the value

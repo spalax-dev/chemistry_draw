@@ -6,9 +6,12 @@ import type { ButtonsConfig } from "ketcher-react";
  * button and its `Mod+s` action, so the app's `chemistry-draw:save` command
  * owns both.
  *
- * `recognize` is deliberately **not** hidden: the app uses Ketcher's built-in
- * Recognize Molecule dialog for the local ONNX/OCSR flow. The unused Imago
- * version selector inside that dialog is hidden by `src/ui/overrides.css`.
+ * `recognize` is deliberately **not** hidden: the app keeps Ketcher 3.21's
+ * built-in image-recognition entry enabled for the local ONNX/OCSR flow. The
+ * rendered entry point is Ketcher's native **Open** dialog → **Open from image**
+ * (which opens **Import Structure from Image**), not a separate visible
+ * **Recognize Molecule** toolbar button. The unused Imago version selector
+ * inside that dialog is hidden by `src/ui/overrides.css`.
  * Ketcher's compiled teal accent palette is mapped onto the Ultramar CSS
  * variables in the same stylesheet (ADR 0016, `docs/conventions.md` §6.2).
  *

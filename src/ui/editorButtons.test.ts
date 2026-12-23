@@ -18,7 +18,7 @@ describe("EDITOR_BUTTONS", () => {
     expect(config.save?.hidden).toBe(true);
   });
 
-  it("keeps Ketcher's built-in Recognize button visible", () => {
+  it("keeps Ketcher's built-in image-recognition entry enabled", () => {
     expect(config.recognize).toBeUndefined();
   });
 

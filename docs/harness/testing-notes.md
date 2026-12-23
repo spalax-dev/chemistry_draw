@@ -186,7 +186,7 @@ Rules:
   only the declared placeholder is substituted. Mutation check: the 3.18/3.21
   `:(\w+)` body yields `http://127.0.0.1undefined/...` and fails the assertion.
 - The test reads the patch and the installed bundle; it does not run Ketcher.
-  The end-to-end behaviour — an explicit-port Recognize poll through the
+  The end-to-end behaviour — an explicit-port image-recognition poll through the
   `/v2/imago/uploads` shim — is the manual step in `docs/verification.md` §2,
   "Ketcher 3.21.0 upgrade and language selector".
 

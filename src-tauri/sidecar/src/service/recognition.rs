@@ -1,8 +1,10 @@
-//! Recognize Molecule pipeline: filter gate → OCSR → SMILES → V2000 molfile.
+//! Image recognition pipeline (Ketcher Open → Open from image):
+//! filter gate → OCSR → SMILES → V2000 molfile.
 //!
-//! Ketcher's built-in Recognize control speaks the Imago job protocol, so the
-//! sidecar runs the local models behind that route pair. This module owns the
-//! decision logic between the ML stages and Indigo:
+//! Ketcher's built-in image-recognition flow (native Open dialog → Open from
+//! image, which opens Import Structure from Image) speaks the Imago job
+//! protocol, so the sidecar runs the local models behind that route pair. This
+//! module owns the decision logic between the ML stages and Indigo:
 //!
 //! 1. the classifier's binary verdict is a hard gate — `no-structure` fails
 //!    with [`RecognitionFailure::NoMolecule`] before OCSR runs;
@@ -35,7 +37,7 @@ use crate::service::ml::registry::ModelRegistry;
 /// Indigo output format of the molfile Ketcher receives.
 const MOLFILE_FORMAT: &str = "chemical/x-mdl-molfile";
 
-/// Why the Recognize pipeline could not produce a molfile.
+/// Why the image-recognition pipeline could not produce a molfile.
 ///
 /// Each variant maps to one documented UI string; the frontend matches the
 /// message verbatim, so a new variant requires a UI mapping.

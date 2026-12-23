@@ -8,7 +8,7 @@
 //! in the background and the client polls `GET /v2/models`.
 //!
 //! The install and verify boundaries also preload the OCSR model pair, per ADR
-//! 0013 (performance baseline and gate): the first Recognize must not pay the
+//! 0013 (performance baseline and gate): the first recognition must not pay the
 //! ~92 s cold load. `POST /v2/models/download` preloads on the already-current
 //! no-op path; the background worker runs the same preload before it reports
 //! `ready`, so the status is the readiness signal. `POST /v2/models/verify`

@@ -1298,17 +1298,13 @@ ACT-03, Debian VM and Windows VM findings recorded here as follow-ups; the
 orchestrator files backlog entries or fixes as needed. None of these changes
 the VM rows above beyond the recorded findings.
 
-- **Recognition entry-point wording (docs follow-up, filed as US-008).** The rendered Ketcher
-  3.21 build exposes image recognition through Ketcher's native **Open**
-  dialog → **Open from image** file drop (which opens **Import Structure from
-  Image**), not through a separate visible **Recognize Molecule** toolbar
-  control. This checklist now uses the rendered path; other docs and comments
-  still name a **Recognize Molecule** control (for example
-  `docs/planning/architecture.md`, `docs/planning/contracts.md`,
-  `docs/testing.md`, `docs/harness/testing-notes.md`, and Ketcher-button
-  comments in `src/ui/editorButtons.ts`/`src/ui/overrides.css`) and need a docs
-  follow-up. Capability gating through `/v2/info` `imago_versions` and the
-  `/v2/imago/uploads` flow are unchanged.
+- **Recognition entry-point wording (docs follow-up, US-008 — resolved).** The
+  rendered Ketcher 3.21 build exposes image recognition through Ketcher's
+  native **Open** dialog → **Open from image** file drop (which opens **Import
+  Structure from Image**), not through a separate visible **Recognize Molecule**
+  toolbar control. This checklist, the planning/testing docs and the code
+  comments now use that rendered path. Capability gating through `/v2/info`
+  `imago_versions` and the `/v2/imago/uploads` flow are unchanged.
 - **Offline recognition error copy (fix pending, filed as US-009).** Offline recognition can show
   the raw Chromium message `Failed to fetch` because
   `src/core/recognizeErrors.ts` maps `"Load failed"` (WebKit) but not Chromium's

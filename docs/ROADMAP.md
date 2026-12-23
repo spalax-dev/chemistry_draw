@@ -1,6 +1,6 @@
 # Zuro — Roadmap
 
-> Living on the `develop` branch. Grounded in the current state of the repo (Nov 2026): Tauri v2 shell + `ketcher-react/core` 3.21.0 (patched for `parametrizeUrl` only; upstream fix ships in `3.22.0-rc.1`, tracked in [epam/ketcher#12552](https://github.com/epam/ketcher/pull/12552)), and a local Rust sidecar exposing **Indigo, the B1 ONNX classifier gate and B2 OCSR recognition**. Phase A shipped Imago-free builds on Windows and Linux; **B1, B2 and B3 are delivered on the 1.x line** (they are not part of the released `0.1.8` 0.x baseline): B2 re-enables _Recognize Molecule_ through the local filter → OCSR → Indigo pipeline and its Ketcher-compatible job shim, and B3 delivers the opt-in model download and first-run setup.
+> Living on the `develop` branch. Grounded in the current state of the repo (Nov 2026): Tauri v2 shell + `ketcher-react/core` 3.21.0 (patched for `parametrizeUrl` only; upstream fix ships in `3.22.0-rc.1`, tracked in [epam/ketcher#12552](https://github.com/epam/ketcher/pull/12552)), and a local Rust sidecar exposing **Indigo, the B1 ONNX classifier gate and B2 OCSR recognition**. Phase A shipped Imago-free builds on Windows and Linux; **B1, B2 and B3 are delivered on the 1.x line** (they are not part of the released `0.1.8` 0.x baseline): B2 re-enables image recognition through the local filter → OCSR → Indigo pipeline and its Ketcher-compatible job shim (rendered in Ketcher 3.21 from the native **Open** dialog → **Open from image**, opening **Import Structure from Image**, not a standalone toolbar control), and B3 delivers the opt-in model download and first-run setup.
 
 ## Overview
 
@@ -21,8 +21,10 @@
 ## A — Remove Imago (fix + release)
 
 **Status: complete (2026-11-10).** Imago is removed end to end (code, routes,
-worker, native libs, packaging, CI, docs); _Recognize Molecule_ is hidden until
-Phase B. The deb/rpm/AppImage artifacts are rebuilt as part of activity 2
+worker, native libs, packaging, CI, docs); the recognition entry is hidden until
+Phase B (in Ketcher 3.21 that entry is rendered in the native **Open** dialog
+as **Open from image**, which opens **Import Structure from Image**). The
+deb/rpm/AppImage artifacts are rebuilt as part of activity 2
 (`purge-imago-artifacts`): the builder image is rebuilt from the patched
 `build-libs.sh`, packaging fails fast when forbidden native libs are present, and
 the payloads are inspected for Imago/OpenCV leftovers. The measured before/after
@@ -56,12 +58,12 @@ package sizes are recorded below.
 
 **Scope / tasks (high level):**
 
-1. **Inventory & removal (code):** remove `ffi::imago` integration (not just stubs), Imago routes (`/v2/imago/*`), `imago-worker` build/bundle, job/status handling, and frontend _Recognize Molecule_ wiring that targets Imago (or gate it behind the new pipeline later).
+1. **Inventory & removal (code):** remove `ffi::imago` integration (not just stubs), Imago routes (`/v2/imago/*`), `imago-worker` build/bundle, job/status handling, and frontend image-recognition wiring that targets Imago (or gate it behind the new pipeline later).
 2. **Build & packaging:** drop Imago native libs from `task libs`/Docker outputs and from `src-tauri/lib/**` packaging; purge `imago-worker` from all bundles (Linux/Windows/AppImage/deb as applicable); verify no `.so`/DLL Imago artifacts remain.
 3. **Docs & contracts:** update `docs/architecture.md`, `docs/DEVELOPMENT.md`, `docs/verification.md`, the checkpoints (`docs/harness/CHECKPOINTS.md` and the 0.x history in `docs/history/0x-checkpoints.md`), and `docs/conventions.md` (e.g., `imago_ops`), and API behavior (`/v2/info` no longer advertises Imago). Remove/retire Imago-specific tests and smoke checks; add/keep smoke tests proving Imago is absent.
 4. **Release:** version bump, changelog, green harness (`node .harness/scripts/harness.mjs`), produce fresh builds for all targets, and confirm package size reduction (record before/after).
 
-**Definition of done:** no Imago code, binaries, routes, or docs references in shipped artifacts; all targets build green; _Recognize Molecule_ is hidden behind a clear UX state until Phase B (filter + OCSR) lands.  
+**Definition of done:** no Imago code, binaries, routes, or docs references in shipped artifacts; all targets build green; the recognition entry is hidden behind a clear UX state until Phase B (filter + OCSR) lands (in Ketcher 3.21 the rendered entry is the native **Open** dialog → **Open from image**, not a standalone toolbar control).  
 **Risks/notes:** this temporarily removes image-recognition capability until B2 lands—call it out in the release notes.
 
 ---
@@ -108,7 +110,9 @@ delivered the rest, final review included: the filter gate, OCSR incomplete
 gating (confidence became informational in ADR 0014), SMILES → V2000 molfile
 through Indigo, Ketcher's compatible
 `POST /v2/imago/uploads` + `GET /v2/imago/uploads/{id}` job protocol, and the
-_Recognize Molecule_ UI with friendly failure dialogs.
+image-recognition UI (rendered in Ketcher 3.21 from the native **Open** dialog
+→ **Open from image**, opening **Import Structure from Image**) with friendly
+failure dialogs.
 
 - **Model selection (decided 2026-11-12):** one model, the DECIMER v2
   **hand-drawn FP32** export (`ocsr-handdrawn-fp32`, provenance
@@ -132,8 +136,10 @@ _Recognize Molecule_ UI with friendly failure dialogs.
   `503`, and a decode that reaches `max_len` without `end_id` is `422` with an
   actionable message. Confidence is the mean chosen-token probability and the
   single-image endpoint does not gate on it.
-- **Recognize compatibility flow (activity 9):** Ketcher's built-in control
-  hardcodes `POST /v2/imago/uploads` + `GET /v2/imago/uploads/{id}`. The sidecar
+- **Image-recognition compatibility flow (activity 9):** Ketcher's built-in
+  image-recognition flow (in Ketcher 3.21 the native **Open** dialog → **Open
+  from image** entry, not a standalone toolbar control) hardcodes
+  `POST /v2/imago/uploads` + `GET /v2/imago/uploads/{id}`. The sidecar
   implements that protocol as a shim — same states, `metadata.mol_str` — with
   no Imago library or worker. The worker runs the filter gate (`no-structure`
   → FAILURE), OCSR (an `incomplete` decode → FAILURE; `confidence < 0.901` is
@@ -141,7 +147,7 @@ _Recognize Molecule_ UI with friendly failure dialogs.
   V2000 molfile through Indigo. Jobs run in `spawn_blocking`, are in-memory and
   expire after 10 minutes; unknown ids are `404`. `/v2/info` advertises one
   synthetic `imago_versions` entry (`local-ocsr`) because Ketcher disables the
-  control when the list is empty; B3 gates the list on the installed models, and
+  entry when the list is empty; B3 gates the list on the installed models, and
   the `?version=` query is ignored.
 - **Confidence threshold:** `confidence_threshold: 0.901` in the manifest is
   **informational** (ADR 0014): it is the retained warning cut from the US-08
@@ -149,8 +155,10 @@ _Recognize Molecule_ UI with friendly failure dialogs.
   `docs/benchmarks/threshold-calibration.md`). The response echoes it and sets
   `below_threshold`, and no complete decode is rejected for confidence. Changing
   the warning cut requires a measured delta plus manifest and docs updates.
-- **UI:** _Recognize Molecule_ is visible again. `App.tsx` drops the hidden
-  button option and maps no-molecule, incomplete-decode, unsupported-image and
+- **UI:** image recognition is enabled again (in Ketcher 3.21 rendered from the
+  native **Open** dialog → **Open from image**, not a standalone toolbar
+  control). `App.tsx` drops the hidden recognition button option and maps
+  no-molecule, incomplete-decode, unsupported-image and
   model-unavailable failures to friendly dialogs with a generic fallback; raw
   JSON never reaches the user.
 - **Preprocessing:** `decimer_ocsr`, a separate pipeline from the classifier's
@@ -162,11 +170,12 @@ _Recognize Molecule_ UI with friendly failure dialogs.
   a partial SMILES. The filter's multi-molecule false negatives (146 of 250,
   ~58%) still apply, so "no molecule" is not proof that no structure exists.
   Session loading is lazy, so startup and health stay fast.
-- **DoD:** Recognize Molecule takes a representative hand-drawn or printed image
+- **DoD:** image recognition (native **Open** dialog → **Open from image**)
+  takes a representative hand-drawn or printed image
   through filter → OCSR → molfile and inserts it into the editor; non-molecule
   images and incomplete decodes fail with clear states (confidence below `0.901`
   is informational, not a failure); missing models fail with the
-  model-unavailable message (B3 gates the control until they are installed);
+  model-unavailable message (B3 gates the entry until they are installed);
   harness + targeted tests green.
 
 ### B3 — Remote model download (Hugging Face) + first-run setup
@@ -184,7 +193,8 @@ Activity 12 (`phase-b3-setup-ui`) delivered the first-run setup UI: the
 conditional **Models** toolbar entry (visible only while setup needs attention),
 the auto-opened in-app dialog with opt-in
 Download/Resume/Repair/Update/Verify, progress polling, in-dialog errors,
-Later, and the in-place `imago_versions` update that enables Recognize without
+Later, and the in-place `imago_versions` update that enables image recognition
+(Open → Open from image) without
 losing the canvas. The post-B3 polish (done in `fb16451`) hides the control on a healthy install,
 keeps it while an update, repair, run or recognition-reported model failure
 needs attention, and removes the redundant licenses/source block (attribution
@@ -217,7 +227,7 @@ GUI check passed on the user's machine.
 
 - **Model registry/manifest:** pin the **filter** and **OCSR** model IDs, revisions/checksums, sizes, and licenses; download from **Hugging Face** (or mirrored URLs) with integrity verification. The catalog is compiled into the sidecar; a successful download writes a schema-1 `models/manifest.json` compatible with the existing registry.
 - **Storage & lifecycle:** the release model root is `<app_data>/models`; downloads stream to `.part` files, resume with Range, verify SHA-256 and install atomically. `catalog_version` drives install/repair/forward update; v1 has no rollback. Offline, disk-space, checksum and cancel states are reported through `GET /v2/models`.
-- **UX (activity 12):** the **Models** entry in Ketcher's toolbar opens an in-app Ketcher-styled dialog. It auto-opens once on a clean install and lists the filter and OCSR families separately with licenses, sizes, installed bytes and total size (~309 MiB / 323,987,190 B); Download is opt-in and progress is polled from `GET /v2/models` (bytes/percent/current file). Download/Resume/Retry/Repair/Update/Verify labels follow the backend state, cancel keeps `.part` files, all offline/disk/checksum errors stay in the dialog, and Later closes it while the app remains usable. When the models become ready the app copies `/v2/info` `imago_versions` into Ketcher's option store in place, enabling Recognize without a remount or canvas loss; until then the control stays disabled (`[]`).
+- **UX (activity 12):** the **Models** entry in Ketcher's toolbar opens an in-app Ketcher-styled dialog. It auto-opens once on a clean install and lists the filter and OCSR families separately with licenses, sizes, installed bytes and total size (~309 MiB / 323,987,190 B); Download is opt-in and progress is polled from `GET /v2/models` (bytes/percent/current file). Download/Resume/Retry/Repair/Update/Verify labels follow the backend state, cancel keeps `.part` files, all offline/disk/checksum errors stay in the dialog, and Later closes it while the app remains usable. When the models become ready the app copies `/v2/info` `imago_versions` into Ketcher's option store in place, enabling image recognition (Open → Open from image) without a remount or canvas loss; until then that entry stays disabled (`[]`).
 - **Privacy & ops:** make network behavior explicit (opt-in/notice as appropriate), log failures for support, and document firewall/offline behavior. Nothing is downloaded at startup, and images/documents never leave the machine.
 - **DoD:** clean install → guided download → working recognition; corrupted/partial downloads recover; packages no longer bundle heavy model weights.
 
@@ -230,7 +240,7 @@ GUI check passed on the user's machine.
 **Objective:** move to a Ketcher release that includes the `parametrizeUrl` fix and ship with the language selector enabled.
 
 - **Track upstream:** monitor a published `ketcher-core`/`ketcher-react` version containing [epam/ketcher#12552](https://github.com/epam/ketcher/pull/12552) (or equivalent). Periodically check (`pnpm info ketcher-core dist-tags`).
-- **Upgrade & depatch:** bump `ketcher-core`/`ketcher-react`, delete `patches/ketcher-core@3.21.0.patch`, remove the `patchedDependencies` entry, and run the full harness plus Recognize/Indigo flows.
+- **Upgrade & depatch:** bump `ketcher-core`/`ketcher-react`, delete `patches/ketcher-core@3.21.0.patch`, remove the `patchedDependencies` entry, and run the full harness plus image-recognition/Indigo flows.
 - **Language selector:** build/configure Ketcher with the i18n/language picker enabled; verify available locales, persistence (if any), and that it doesn’t regress the custom Indigo base URL wiring.
 - **DoD:** no local Ketcher patch; green harness; language selector works in the packaged app.
 
@@ -299,7 +309,7 @@ Upgrade `ketcher-core`/`ketcher-react` to the latest **stable** release
 (3.21.x when it ships; 3.21.0-rc.3 is beta today), remove the local
 `parametrizeUrl` patch, enable the language selector, and pin the native
 Indigo build to a stable tag instead of the current `master` clone. Re-run the
-full harness, the Recognize/Indigo flows and the packaged smoke. This
+full harness, the image-recognition/Indigo flows and the packaged smoke. This
 consolidates and closes Phase C. **Breaking:** library/API/UI behaviour and the
 removal of the local patch; users of the patched build may see changed
 behaviour.
@@ -384,8 +394,10 @@ Phase A is complete (Imago removed, lighter artifacts published), and **B1,
 B2 and B3 are delivered on the 1.x line** (not yet released; `0.1.8` remains the
 released 0.x baseline): B1 ships the ONNX Runtime foundation and the classifier
 endpoint (calibrated threshold `0.9999986834981792`), B2 ships the hand-drawn
-OCSR, the filter, the `imago/uploads` compatibility job and the _Recognize
-Molecule_ UI (with `0.901` as an informational confidence warning), and **B3**
+OCSR, the filter, the `imago/uploads` compatibility job and the image-recognition
+UI (rendered in Ketcher 3.21 from the native **Open** dialog → **Open from
+image**, not a standalone toolbar control) with `0.901` as an informational
+confidence warning, and **B3**
 (2026-11-15) adds the model catalog/downloader, the first-run setup UI and the
 clean-install validation. **Phase D is in progress**: the model-parity pilot and
 the OCSR incomplete-tail fix are complete and committed
