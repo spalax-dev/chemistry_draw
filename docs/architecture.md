@@ -162,9 +162,10 @@ Pattern rules:
   are installed; after a successful download the app copies the advertised list
   into Ketcher's option store in place, so the entry enables without a
   remount (§7, "Model setup UI"). Failures reach `errorHandler` as JSON
-  text; `src/recognizeErrors.ts` unwraps and maps them, and `App.tsx` renders
-  every one in the in-app `ErrorDialog` (title `Structure problem`), never a
-  native OS alert.
+  text; `src/core/recognizeErrors.ts` unwraps and maps them, and `useModelIntegration`
+  passes the mapped title and body to the in-app `ErrorDialog` (title
+  `Structure problem` for recognized/JSON failures, default `Error` for
+  generic failures), never a native OS alert.
 - Hash/`file-saver` shims exist for the webview; do not add Node-only APIs.
   `file-saver` resolves through the Vite alias described in §5.7.
 
@@ -312,7 +313,7 @@ If Save As is cancelled, the close is aborted too. `window.destroy()` bypasses
 | `src/autosaveStore.ts`        | app-data paths, atomic snapshot write, read/clear, original-file `stat`, no-op outside Tauri                                                                                        |
 | `src/fileSaver.ts`            | Vite alias target for `file-saver`: `saveAs` delegates to the registered handler, browser download otherwise; direct text writer for Save                                           |
 | `src/saveRoute.ts`            | pure routing of a saved blob by extension and document state (§5.7.1)                                                                                                               |
-| `src/recognizeErrors.ts`      | pure unwrapping/mapping of editor and recognition errors to dialog copy and title (section 7)                                                                                       |
+| `src/core/recognizeErrors.ts` | pure unwrapping/mapping of editor and recognition errors to dialog copy and title (section 7)                                                                                       |
 | `src/modelSetup.ts`           | pure model-setup helpers plus the `/v2/models` HTTP adapters (byte/percent formatting, status parsing, dialog phase and action labels, download/cancel/verify requests) (section 7) |
 | `src/ketcherOptions.ts`       | narrow adapter that copies `imago_versions` into Ketcher's private option store without a remount; degrades to `false` when the store shape changes (section 7)                     |
 | `src/ui/Dialog.tsx`           | overlay, viewport-capped panel, title, scrollable body and action row                                                                                                               |
@@ -1818,18 +1819,22 @@ timeout and `404` cases, including a JSON body without a usable
 `error`/`message` —
 renders in the Ketcher-styled in-app `ErrorDialog` (`src/ui/DocumentDialogs.tsx`
 over `src/ui/Dialog.tsx`): title **Structure problem**, the friendly copy from
-the table, a single **Close** button, and Ketcher's dimmed hatch backdrop above
+the table as the body (no repeated `Structure problem:` prefix), a single
+**Close** button, and Ketcher's dimmed hatch backdrop above
 the still-mounted editor. It is a webview component, not an OS window: the
 image-recognition path never calls the Tauri `message()` dialog and never falls
 back to browser `alert()`. A failure with no mapped copy and no JSON body keeps the
-generic **Error** title. Native dialogs remain only for file pickers: Tauri
-`open` / `save` for Open, Save As and Export destinations.
+generic **Error** title; the dialog's optional `title` prop defaults to `Error`.
+Native dialogs remain only for file pickers: Tauri `open` / `save` for Open,
+Save As and Export destinations.
 
-The unwrapping and mapping live in `src/recognizeErrors.ts`, a pure module
+The unwrapping and mapping live in `src/core/recognizeErrors.ts`, a pure module
 covered by Vitest (`docs/testing.md` section 6.1): `unwrapError` strips
 Ketcher's `Error:` wrapper and extracts the inner `error`/`message` from a
 stringified `FAILURE` body, `friendly` maps the documented substrings to the
-copy above, and the title selection picks `Structure problem` for a mapped copy
+copy above (including the offline fetch rejection `Load failed` on WebKit and
+`Failed to fetch` on Chromium, both mapped to the connection copy), and the
+title selection picks `Structure problem` for a mapped copy
 or any JSON body and `Error` for anything else. Raw JSON is never shown: an
 unrecognized JSON body gets the generic `Recognition failed. Please try again.`
 copy, and an unrecognized non-JSON failure is shown as the plain error under

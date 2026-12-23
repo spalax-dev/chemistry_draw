@@ -716,11 +716,14 @@ dialog (above) is the supported way to install the models and enable the entry.
   models missing still maps to the setup copy, although B3 disables the control
   when the capability is absent. In every case the title is **Structure
   problem**, the friendly copy replaces the raw message and no native alert
-  appears. An ad-hoc Playwright run against `pnpm dev` (not a committed suite)
-  can make the same check a DOM assertion — a `[role="dialog"]` element titled
-  `Structure problem` — plus `page.on("dialog")` recording no browser `alert()`;
-  a native Tauri `message()` is an OS window outside the webview and satisfies
-  neither. The same temporary flow, run against the dummy catalog and a
+  appears. The committed Playwright suite (`e2e/recognition.spec.ts`) asserts
+  this rendered contract: each recognized failure dialog has accessible name
+  `Structure problem` and its friendly copy, the offline upload failure shows
+  the "not responding" connection copy (not the raw `Failed to fetch` or
+  `Load failed` browser message), raw JSON never appears, and
+  `page.on("dialog")` records no browser `alert()`; a native Tauri `message()`
+  is an OS window outside the webview and satisfies neither. The same flow,
+  run against the dummy catalog and a
   manifest-valid ready root whose artifacts are not loadable, checks the two
   repair paths: (a) a Verify `ok: false` → **Later** → reopen from **Models**
   still shows **Repair** with the control visible, and closing again leaves it

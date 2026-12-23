@@ -100,7 +100,7 @@ export function AppView({ shell }: AppViewProps) {
     exportDocument,
     closePrompt,
     answerCloseChoice,
-    errorText,
+    error,
     clearError,
     notice,
     clearNotice,
@@ -227,7 +227,9 @@ export function AppView({ shell }: AppViewProps) {
           onChoice={answerCloseChoice}
         />
       )}
-      {errorText !== null && <ErrorDialog message={errorText} onClose={clearError} />}
+      {error !== null && (
+        <ErrorDialog title={error.title} message={error.message} onClose={clearError} />
+      )}
       {notice !== null && (
         <NoticeDialog title={notice.title} message={notice.message} onClose={clearNotice} />
       )}

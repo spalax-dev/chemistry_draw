@@ -17,6 +17,8 @@ export const SIMPLE_ERRORS: Record<string, string> = {
   "Indigo load error":
     "Cannot read the structure. The data may be corrupted or in an unsupported format.",
   "Load failed": "The chemistry server is not responding. Restart the app or check the connection.",
+  "Failed to fetch":
+    "The chemistry server is not responding. Restart the app or check the connection.",
   "Connection terminated unexpectedly":
     "The chemistry server stopped unexpectedly. Restart the app.",
 };

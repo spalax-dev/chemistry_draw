@@ -40,6 +40,8 @@ import {
 const NO_MOLECULE = "No molecule was detected in this image.";
 const LOW_CONFIDENCE = "The structure could not be read confidently.";
 const TOO_LARGE = "may be too large";
+const OFFLINE_COPY =
+  "The chemistry server is not responding. Restart the app or check the connection.";
 
 /** Every documented hint must stay reachable through `friendly`. */
 const FRIENDLY_HINTS: Array<[string, string]> = [
@@ -58,6 +60,7 @@ const FRIENDLY_HINTS: Array<[string, string]> = [
   ["already have edge between vertices", "duplicate bonds"],
   ["Indigo load error", "Cannot read the structure"],
   ["Load failed", "not responding"],
+  ["Failed to fetch", "not responding"],
   ["Connection terminated unexpectedly", "stopped unexpectedly"],
 ];
 
@@ -163,6 +166,24 @@ describe("describeError", () => {
 
     expect(title).toBe("Structure problem");
     expect(message).toContain("No chemical structure was detected");
+  });
+
+  it("maps Chromium's plain-text Failed to fetch to the offline connection copy", () => {
+    const { title, message } = describeError("Failed to fetch");
+
+    expect(title).toBe("Structure problem");
+    expect(message).toBe(OFFLINE_COPY);
+    expect(friendly("Failed to fetch")).toBe(friendly("Load failed"));
+  });
+
+  it("maps a stringified FAILURE body containing Failed to fetch to the connection copy", () => {
+    const raw = `Error: {"state":"FAILURE","error":"Failed to fetch"}`;
+
+    const { title, message } = describeError(raw);
+
+    expect(title).toBe("Structure problem");
+    expect(message).toBe(OFFLINE_COPY);
+    expect(message).not.toContain('"state"');
   });
 
   it("uses the generic failure for a JSON body without a usable detail", () => {

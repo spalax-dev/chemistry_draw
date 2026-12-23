@@ -1184,10 +1184,11 @@ bundled by the package.
   preview and a following Save/Export produced an empty document until the
   canvas was clicked; clicking Add while the preview was still loading showed
   `Error: undefined is not an object (evaluating 'sgroups')`** — see US-011.
-  `chinese_character.jpg` failed to `Error` dialog body
-  `Structure problem: No chemical structure was detected in this image. Try a
-clear image of one drawn molecule, or draw the structure in the editor.` with
-  one Close, no native alert/second window/raw JSON. On a clean root
+  `chinese_character.jpg` failed to the in-app dialog titled **Structure
+  problem** with body "No chemical structure was detected in this image. Try a
+  clear image of one drawn molecule, or draw the structure in the editor." (the
+  0.1.8 VM build prefixed the body with `Structure problem:`; US-009 aligned the
+  title) with one Close, no native alert/second window/raw JSON. On a clean root
   `GET /v2/info` advertised `imago_versions: []`, the Open-from-image tile was
   disabled with `Image Recognition service is not available`, and Indigo
   conversion still worked.
@@ -1257,11 +1258,12 @@ matched inside the VM).
   real Windows sidecar (`/v2/indigo/layout`, `/v2/indigo/clean`) and undo/redo
   responded. With `caffeine.png`, the preview rendered caffeine; Add to Canvas
   plus a canvas click placed the structure, Save As wrote `caffeine-win.ket`
-  (5,549 B, valid schema). `chinese_character.jpg` produced the in-app Error
-  dialog with `Structure problem: No chemical structure was detected...` and one
-  Close. Exports tested on Windows: PNG was a valid 553×392 image; **V3000 and
-  InChI both wrote V2000 molfiles, reproducing US-010 on Windows**. V2000,
-  SMILES and SVG were not separately re-run on Windows.
+  (5,549 B, valid schema). `chinese_character.jpg` produced the in-app dialog
+  titled **Structure problem** with `No chemical structure was detected...` and
+  one Close (the 0.1.8 VM build put `Structure problem:` in the body; US-009
+  aligned the title). Exports tested on Windows: PNG was a valid 553×392 image;
+  **V3000 and InChI both wrote V2000 molfiles, reproducing US-010 on Windows**.
+  V2000, SMILES and SVG were not separately re-run on Windows.
 - **Step 6 offline on Windows:** an outbound Windows Firewall rule blocked
   `indigo-server.exe`. With models and legacy data moved aside (clean root), the
   Download button left the error in the dialog's alert region naming the URL and
@@ -1305,18 +1307,20 @@ the VM rows above beyond the recorded findings.
   toolbar control. This checklist, the planning/testing docs and the code
   comments now use that rendered path. Capability gating through `/v2/info`
   `imago_versions` and the `/v2/imago/uploads` flow are unchanged.
-- **Offline recognition error copy (fix pending, filed as US-009).** Offline recognition can show
-  the raw Chromium message `Failed to fetch` because
-  `src/core/recognizeErrors.ts` maps `"Load failed"` (WebKit) but not Chromium's
-  `"Failed to fetch"`. The Playwright offline spec accepts either message while
-  asserting the in-app dialog, no raw JSON and no native alert. Follow-up: map
-  `"Failed to fetch"` to the friendly "not responding" copy and add its unit
-  case.
-- **Recognition error dialog title (docs/copy follow-up, filed as US-009).** The in-app
-  `ErrorDialog` accessible title is **Error** (a recognized failure prefixes
-  the body with `Structure problem: …`), while several docs and checklist lines
-  still call the dialog **Structure problem**. Follow-up: align the docs or the
-  dialog title consistently.
+- **Offline recognition error copy (resolved in US-009).** Offline recognition
+  previously showed the raw Chromium message `Failed to fetch` because
+  `src/core/recognizeErrors.ts` mapped only `"Load failed"` (WebKit). The mapping
+  now sends both `"Load failed"` and `"Failed to fetch"` to the friendly "not
+  responding" copy, with unit cases for plain text and stringified `FAILURE`
+  bodies. The Playwright offline spec asserts the friendly copy (and the
+  `Structure problem` title), no raw browser message, no raw JSON and no native
+  alert.
+- **Recognition error dialog title (aligned in US-009).** The in-app
+  `ErrorDialog` now accepts an optional `title` that defaults to **Error**;
+  recognized and JSON failures pass **Structure problem** with only the friendly
+  copy in the body (no `Structure problem:` prefix), while generic document
+  errors keep the **Error** title. The source contracts, Playwright recognition
+  spec, docs and checklist now agree on that contract.
 - **`below_threshold` coverage boundary (note).** Covered in the UI through the
   `/v2/imago/uploads` `low_confidence` failure fixture; the direct `200`
   `/v2/ocsr/recognize` response with `below_threshold: true` stays covered by

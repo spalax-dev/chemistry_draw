@@ -15,6 +15,12 @@ describe("friendly", () => {
     );
   });
 
+  it("maps Chromium's Failed to fetch to the same restart hint as Load failed", () => {
+    expect(friendly("Failed to fetch")).toBe(
+      "The chemistry server is not responding. Restart the app or check the connection.",
+    );
+  });
+
   it("returns an empty string for an unknown message", () => {
     expect(friendly("something nobody catalogued")).toBe("");
   });

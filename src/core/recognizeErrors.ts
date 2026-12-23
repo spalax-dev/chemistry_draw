@@ -5,9 +5,13 @@
  * for a `FAILURE` job, so the editor's `errorHandler` receives either the
  * stringified `{"state":"FAILURE","error":"…"}` body (sometimes wrapped as
  * `Error: {…}`) or plain text. These helpers turn that into the Ketcher-styled
- * `ErrorDialog` title and copy; `errorMessage` exposes the raw message for the
- * document workflow, which keeps its own copy. The UI never echoes raw JSON.
- * Pure module: no Tauri, no DOM, no React (`docs/testing.md` §6.1).
+ * `ErrorDialog` title and body copy; the title and message are passed to the
+ * dialog separately (the body never repeats a `Structure problem:` prefix).
+ * `errorMessage` exposes the raw message for the document workflow, which keeps
+ * its own copy. Offline recognition can reject with WebKit's `Load failed` or
+ * Chromium's `Failed to fetch`; both map to the same connection copy. The UI
+ * never echoes raw JSON. Pure module: no Tauri, no DOM, no React
+ * (`docs/testing.md` §6.1).
  */
 
 /**
@@ -25,8 +29,10 @@ export const MODEL_UNAVAILABLE = "Recognition models are not available.";
  *
  * Image-recognition failures arrive as the stringified `FAILURE` body
  * (`{"state":"FAILURE","error":"…"}`), so these keys are substrings of the
- * documented sidecar messages, not whole strings. The copy is UI-owned: it
- * must never echo the raw JSON.
+ * documented sidecar messages, not whole strings. The browser's offline fetch
+ * rejection is WebKit's `Load failed` or Chromium's `Failed to fetch`; both
+ * share the connection copy. The copy is UI-owned: it must never echo the raw
+ * JSON.
  */
 export const SIMPLE_ERRORS: Record<string, string> = {
   "No molecule was detected in this image.":
@@ -56,6 +62,8 @@ export const SIMPLE_ERRORS: Record<string, string> = {
   "Indigo load error":
     "Cannot read the structure. The data may be corrupted or in an unsupported format.",
   "Load failed": "The chemistry server is not responding. Restart the app or check the connection.",
+  "Failed to fetch":
+    "The chemistry server is not responding. Restart the app or check the connection.",
   "Connection terminated unexpectedly":
     "The chemistry server stopped unexpectedly. Restart the app.",
 };
@@ -124,6 +132,9 @@ export function isModelUnavailable(raw: unknown): boolean {
  * A documented failure or any parsed JSON body is a `Structure problem`;
  * unknown JSON gets `GENERIC_FAILURE` so raw JSON is never shown, and plain
  * text with no known hint keeps its own message under the `Error` title.
+ * Callers hand `title` and `message` to `ErrorDialog` as separate props, so a
+ * recognized failure shows the title once and the body carries only the
+ * friendly copy.
  */
 export function describeError(raw: unknown): { title: string; message: string } {
   const text = errorMessage(raw);
